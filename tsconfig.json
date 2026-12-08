@@ -1,0 +1,15 @@
+
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "esnext",
+    "lib": ["ES2019", "DOM"],
+    "strict": true,
+    "noImplicitAny": true,
+    "outDir": "dist",
+    "rootDir": "src/backend",
+    "types": ["google-apps-script"],
+    "skipLibCheck": true
+  },
+  "include": ["src/backend/**/*.ts"]
+}

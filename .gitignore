@@ -1,0 +1,17 @@
+
+# Dependencies
+node_modules/
+
+# Local Apps Script configuration
+.clasp.json
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Editor settings
+.vscode/
