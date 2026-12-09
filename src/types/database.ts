@@ -21,6 +21,8 @@ export interface AccessRecord {
   TimeStamp: string;
   Access: AccessRole;
   Email: string;
+  "Employee ID"?: string;
+  Password?: string;
 }
 
 export interface SettingRecord {

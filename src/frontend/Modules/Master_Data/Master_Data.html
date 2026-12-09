@@ -42,8 +42,8 @@
 
           <nav class="tab-bar" aria-label="Master Data Tables">
             <div class="tab-list" role="tablist">
-              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="employees">
-                Employees (121)
+              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="employees" id="tabEmployeesBtn">
+                Employees
               </button>
               <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="compensation">
                 Components &amp; Compensation
@@ -80,7 +80,7 @@
                 </select>
               </div>
               <div class="toolbar-right">
-                <button type="button" class="btn-outline" data-demo-action="Sync Employees Sheet">
+                <button type="button" class="btn-outline" id="btnSyncMaster">
                   Sync Sheet
                 </button>
                 <button type="button" class="btn-primary" data-demo-action="Add Employee">
@@ -248,7 +248,7 @@
                   <h3>System Access Control</h3>
                   <span class="schema-tag">Sheet: Access</span>
                 </div>
-                <button type="button" class="btn-primary" data-demo-action="Grant Access">
+                <button type="button" class="btn-primary" id="btnGrantAccess">
                   + Grant Email
                 </button>
               </div>
@@ -259,6 +259,7 @@
                       <th>Email</th>
                       <th>Access</th>
                       <th>TimeStamp</th>
+                      <th>Actions</th>
                     </tr>
                   </thead>
                   <tbody id="accessTableBody"></tbody>
@@ -276,6 +277,6 @@
 
     <script src="../../js/Sidebar/Sidebar.js"></script>
     <script src="../../js/Header/Header.js"></script>
-    <script src="../../js/Modules/Master_Data/Master_Data.js"></script>
+    <script type="module" src="../../js/Modules/Master_Data/Master_Data.js"></script>
   </body>
 </html>
