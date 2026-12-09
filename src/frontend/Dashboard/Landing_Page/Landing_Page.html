@@ -25,98 +25,106 @@
           data-base-path="../.."
           data-eyebrow="EJDalanon Incorporated"
           data-title="Payroll Dashboard"
-          data-user="Admin"
+          data-user="Payroll Officer"
           data-show-period="true"
         ></div>
 
         <main class="content">
-          <!-- Welcome Banner -->
-          <section class="welcome-banner">
-            <div>
-              <h2>Welcome to EJDI Payroll System</h2>
-              <p>
-                Review workforce headcount, payroll estimates, and cutoff status
-                at a glance. Sample figures are shown while the spreadsheet
-                database is not yet connected.
-              </p>
+          <!-- 5-Stage Payroll Cycle Overview (Flow 1) -->
+          <section class="cycle-banner" aria-label="Payroll Cycle Progress">
+            <div class="cycle-header">
+              <div>
+                <h2>Payroll Cycle Status</h2>
+                <p id="cycleSummaryText">
+                  Stage 3 of 5: Evaluating shifts, disputes, paid leaves, and OT before computation.
+                </p>
+              </div>
+              <span class="preview-badge" id="cycleBadge">DTR Audit</span>
             </div>
-            <span class="preview-badge">Sample Data</span>
+
+            <ol class="cycle-steps" id="cycleSteps">
+              <li class="cycle-step done" data-step="1">1. Master Data</li>
+              <li class="cycle-step done" data-step="2">2. DTR Input</li>
+              <li class="cycle-step current" data-step="3">3. DTR Audit</li>
+              <li class="cycle-step" data-step="4">4. Payroll Engine</li>
+              <li class="cycle-step" data-step="5">5. Distribution</li>
+            </ol>
           </section>
 
           <p id="navNotice" class="nav-notice" role="status" aria-live="polite"></p>
 
-          <!-- Stats KPI Grid -->
+          <!-- Stats KPI Grid (Flow 1 & Flow 2) -->
           <section class="stats-grid" aria-label="Key Payroll Statistics">
             <article class="stat-card stat-card-primary">
-              <span class="stat-label">Total Employees</span>
+              <span class="stat-label">Active Employees</span>
               <strong class="stat-value" id="statEmployees">124</strong>
-              <span class="stat-meta" id="statEmployeesMeta">+4 active this cutoff</span>
+              <span class="stat-meta" id="statEmployeesMeta">Schedules &amp; rates loaded</span>
             </article>
 
             <article class="stat-card">
-              <span class="stat-label">Estimated Gross Pay</span>
-              <strong class="stat-value" id="statGrossPay">₱1,845,200</strong>
-              <span class="stat-meta" id="statGrossMeta">Regular &amp; allowances</span>
+              <span class="stat-label">DTR Audit Flags</span>
+              <strong class="stat-value" id="statAuditFlags">7</strong>
+              <span class="stat-meta" id="statAuditMeta">Late, UT, Overbreak, Missing</span>
             </article>
 
             <article class="stat-card">
-              <span class="stat-label">Pending Timesheets</span>
-              <strong class="stat-value" id="statPending">7</strong>
-              <span class="stat-meta" id="statPendingMeta">Awaiting verification</span>
+              <span class="stat-label">Total Earnings</span>
+              <strong class="stat-value" id="statEarnings">₱1,845,200</strong>
+              <span class="stat-meta" id="statEarningsMeta">Basic + Holiday + OT + Allow.</span>
             </article>
 
             <article class="stat-card">
-              <span class="stat-label">Cutoff Status</span>
-              <strong class="stat-value" id="statStatus">Draft</strong>
-              <span class="stat-meta" id="statStatusMeta">Release: Dec 15, 2026</span>
+              <span class="stat-label">Total Net Pay</span>
+              <strong class="stat-value" id="statNetPay">₱1,612,450</strong>
+              <span class="stat-meta" id="statNetMeta">After statutory &amp; DTR deductions</span>
             </article>
           </section>
 
           <!-- Dashboard Lower Grid -->
           <section class="dashboard-grid">
-            <!-- Department Distribution -->
+            <!-- Payroll Computation Breakdown (Flow 2) -->
             <article class="panel">
               <div class="panel-header">
-                <h3>Payroll by Department</h3>
-                <span class="panel-tag" id="deptPeriodLabel">Dec 1 – 15</span>
+                <h3>Computation Engine Breakdown</h3>
+                <span class="panel-tag" id="enginePeriodLabel">Dec 1 – 15</span>
               </div>
-              <div class="dept-list" id="deptList"></div>
+              <div class="breakdown-list" id="breakdownList"></div>
             </article>
 
-            <!-- Recent Cutoffs -->
+            <!-- Cut-off Audit & Cycle History (Flow 1 Stages 3-5) -->
             <article class="panel">
               <div class="panel-header">
-                <h3>Recent Payroll Cutoffs</h3>
-                <span class="panel-tag">Summary</span>
+                <h3>Cut-off Audit &amp; Run Status</h3>
+                <span class="panel-tag">Cycle History</span>
               </div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Pay Period</th>
-                      <th>Headcount</th>
-                      <th>Net Total</th>
-                      <th>Status</th>
+                      <th>Cut-off Period</th>
+                      <th>DTR Audit</th>
+                      <th>Net Pay</th>
+                      <th>Stage</th>
                     </tr>
                   </thead>
-                  <tbody id="cutoffTableBody">
+                  <tbody>
                     <tr>
                       <td>Dec 1 – Dec 15, 2026</td>
-                      <td>124</td>
+                      <td>7 Flags</td>
                       <td>₱1,612,450</td>
-                      <td><span class="status-pill">Draft</span></td>
+                      <td><span class="status-pill">DTR Audit</span></td>
                     </tr>
                     <tr>
                       <td>Nov 16 – Nov 30, 2026</td>
-                      <td>120</td>
+                      <td>Finalized</td>
                       <td>₱1,588,900</td>
-                      <td><span class="status-pill status-done">Released</span></td>
+                      <td><span class="status-pill status-done">Locked</span></td>
                     </tr>
                     <tr>
                       <td>Nov 1 – Nov 15, 2026</td>
-                      <td>119</td>
+                      <td>Finalized</td>
                       <td>₱1,571,320</td>
-                      <td><span class="status-pill status-done">Released</span></td>
+                      <td><span class="status-pill status-done">Locked</span></td>
                     </tr>
                   </tbody>
                 </table>

@@ -11,10 +11,11 @@
       </div>
       <nav class="sidebar-nav">
         <a href="#dashboard" class="nav-item" data-section="Dashboard">Dashboard</a>
-        <a href="#employees" class="nav-item" data-section="Employees">Employees</a>
-        <a href="#payroll" class="nav-item" data-section="Payroll Runs">Payroll Runs</a>
-        <a href="#attendance" class="nav-item" data-section="Attendance">Attendance</a>
-        <a href="#reports" class="nav-item" data-section="Reports">Reports</a>
+        <a href="#master-data" class="nav-item" data-section="Master Data & Setup">1. Master Data &amp; Setup</a>
+        <a href="#attendance-dtr" class="nav-item" data-section="Attendance / DTR Input">2. Attendance &amp; DTR</a>
+        <a href="#dtr-audit" class="nav-item" data-section="DTR Audit & Adjustments">3. DTR Audit &amp; Disputes</a>
+        <a href="#payroll-run" class="nav-item" data-section="Payroll Generation & Approval">4. Payroll Generation</a>
+        <a href="#distribution" class="nav-item" data-section="Distribution & Reporting">5. Reports &amp; Payslips</a>
       </nav>
       <div class="sidebar-footer">
         <div class="db-status">
@@ -39,6 +40,15 @@
         const logoutLink = container.querySelector("#sidebarLogout");
         if (logoutLink && basePath) {
             logoutLink.setAttribute("href", `${basePath}/Auth/Login.html`);
+            logoutLink.addEventListener("click", () => {
+                try {
+                    sessionStorage.removeItem("ejdi_role");
+                    sessionStorage.removeItem("ejdi_user");
+                }
+                catch {
+                    // Ignore storage errors
+                }
+            });
         }
         navItems.forEach((item) => {
             const section = item.dataset.section || "";

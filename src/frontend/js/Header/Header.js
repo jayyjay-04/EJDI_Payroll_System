@@ -31,9 +31,16 @@
     </header>
   `;
     function initHeader(container) {
+        let savedRole = "";
+        try {
+            savedRole = sessionStorage.getItem("ejdi_role") || "";
+        }
+        catch {
+            savedRole = "";
+        }
         const eyebrow = container.dataset.eyebrow || "EJDalanon Incorporated";
         const title = container.dataset.title || "Payroll Dashboard";
-        const user = container.dataset.user || "Admin";
+        const user = savedRole || container.dataset.user || "Payroll Officer";
         const showPeriod = container.dataset.showPeriod !== "false";
         const eyebrowEl = container.querySelector("#headerEyebrow");
         const titleEl = container.querySelector("#headerTitle");

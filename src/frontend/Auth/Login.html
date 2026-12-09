@@ -42,11 +42,21 @@
         </div>
 
         <div class="login-header">
-          <h1>Sign in</h1>
-          <p>Enter your credentials to access the payroll system.</p>
+          <h1>HR / Payroll Officer Login</h1>
+          <p>Sign in with valid credentials and role to start the payroll cycle.</p>
         </div>
 
         <form id="loginForm" novalidate>
+          <div class="form-group">
+            <label for="role">Access Role</label>
+            <select id="role" name="role" required>
+              <option value="">Select your role</option>
+              <option value="Payroll Officer">Payroll Officer</option>
+              <option value="HR Officer">HR Officer</option>
+              <option value="System Admin">System Admin</option>
+            </select>
+          </div>
+
           <div class="form-group">
             <label for="username">Employee ID or Email</label>
             <input

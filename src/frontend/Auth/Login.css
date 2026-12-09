@@ -187,7 +187,8 @@ label {
 }
 
 input[type="text"],
-input[type="password"] {
+input[type="password"],
+select {
   width: 100%;
   padding: 0.78rem 0.95rem;
   background-color: var(--charcoal);
@@ -199,6 +200,10 @@ input[type="password"] {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
+select {
+  cursor: pointer;
+}
+
 input[type="password"] {
   padding-right: 4rem;
 }
@@ -207,7 +212,8 @@ input::placeholder {
   color: #737373;
 }
 
-input:focus {
+input:focus,
+select:focus {
   border-color: var(--white);
   background-color: #1f1f1f;
 }
