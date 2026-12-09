@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login | EJDI Payroll System</title>
+    <link rel="stylesheet" href="Login.css" />
+  </head>
+  <body>
+    <!-- Left Side: Company Image -->
+    <section class="image-panel" aria-label="EJDalanon Incorporated">
+      <div class="image-panel-top">
+        <span>EJDalanon Incorporated</span>
+        <span>Payroll Portal</span>
+      </div>
+
+      <div class="image-wrapper">
+        <img
+          src="../../../Images/Logo/EJDI_Logo.jpg"
+          alt="EJDalanon Incorporated (EJDI) Logo"
+        />
+      </div>
+
+      <div class="image-panel-footer">
+        <strong>EJDI Payroll System</strong>
+        <span>Est. 2011</span>
+      </div>
+    </section>
+
+    <!-- Right Side: EJDI Logo & Login Form -->
+    <main class="login-panel">
+      <div class="login-box">
+        <div class="right-logo">
+          <div class="ejdi-mark">
+            <div class="ejdi-badge" aria-hidden="true">EJD</div>
+            <div class="ejdi-wordmark">
+              <span class="logo-title">EJDI</span>
+              <span class="logo-sub">EJDalanon Incorporated</span>
+            </div>
+          </div>
+          <span class="est-tag">Est. 2011</span>
+        </div>
+
+        <div class="login-header">
+          <h1>Sign in</h1>
+          <p>Enter your credentials to access the payroll system.</p>
+        </div>
+
+        <form id="loginForm" novalidate>
+          <div class="form-group">
+            <label for="username">Employee ID or Email</label>
+            <input
+              type="text"
+              id="username"
+              name="username"
+              placeholder="e.g. EJDI-001 or name@ejdi.com"
+              autocomplete="username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+            <div class="input-wrap">
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                class="toggle-password"
+                id="togglePassword"
+                aria-label="Show password"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <div class="form-options">
+            <label class="remember">
+              <input type="checkbox" id="remember" name="remember" />
+              <span>Remember me</span>
+            </label>
+            <a href="#" class="forgot-link" id="forgotLink">Forgot password?</a>
+          </div>
+
+          <button type="submit" class="btn-login">Sign In</button>
+          <p id="formMessage" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+
+        <div class="login-footer">
+          <span>&copy; 2026 EJDI</span>
+          <span>Authorized Personnel Only</span>
+        </div>
+      </div>
+    </main>
+
+    <script src="../js/Login.js"></script>
+  </body>
+</html>

@@ -1,0 +1,341 @@
+:root {
+  --black: #0a0a0a;
+  --charcoal: #171717;
+  --border-dark: #2e2e2e;
+  --border-light: #e5e5e5;
+  --white: #ffffff;
+  --muted-dark: #a3a3a3;
+  --muted-light: #525252;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+  background-color: var(--black);
+  color: var(--white);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  line-height: 1.5;
+}
+
+/* Left Side: Company Image Panel (White surface matching EJDI_Logo.jpg) */
+.image-panel {
+  background-color: var(--white);
+  color: var(--black);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 2.5rem;
+  border-right: 1px solid var(--border-light);
+}
+
+.image-panel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-light);
+}
+
+.image-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.image-wrapper img {
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.image-panel-footer {
+  border-top: 1px solid var(--border-light);
+  padding-top: 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.8rem;
+  color: var(--muted-light);
+}
+
+.image-panel-footer strong {
+  color: var(--black);
+  font-weight: 600;
+}
+
+/* Right Side: EJDI Logo + Login Form Panel (Black & White) */
+.login-panel {
+  background-color: var(--black);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 2rem;
+}
+
+.login-box {
+  width: 100%;
+  max-width: 390px;
+}
+
+.right-logo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.75rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--border-dark);
+}
+
+.ejdi-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ejdi-badge {
+  width: 44px;
+  height: 44px;
+  background-color: var(--white);
+  color: var(--black);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  clip-path: polygon(10% 18%, 72% 0%, 100% 38%, 78% 100%, 20% 88%, 0% 62%);
+}
+
+.ejdi-wordmark {
+  display: flex;
+  flex-direction: column;
+}
+
+.ejdi-wordmark .logo-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+}
+
+.ejdi-wordmark .logo-sub {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+  margin-top: 0.2rem;
+}
+
+.est-tag {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-dark);
+  border: 1px solid var(--border-dark);
+  padding: 0.25rem 0.55rem;
+}
+
+.login-header {
+  margin-bottom: 1.75rem;
+}
+
+.login-header h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.35rem;
+}
+
+.login-header p {
+  font-size: 0.9rem;
+  color: var(--muted-dark);
+}
+
+.form-group {
+  margin-bottom: 1.15rem;
+}
+
+label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--white);
+  margin-bottom: 0.45rem;
+}
+
+.input-wrap {
+  position: relative;
+}
+
+input[type="text"],
+input[type="password"] {
+  width: 100%;
+  padding: 0.78rem 0.95rem;
+  background-color: var(--charcoal);
+  border: 1px solid var(--border-dark);
+  border-radius: 4px;
+  color: var(--white);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+input[type="password"] {
+  padding-right: 4rem;
+}
+
+input::placeholder {
+  color: #737373;
+}
+
+input:focus {
+  border-color: var(--white);
+  background-color: #1f1f1f;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--muted-dark);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0.25rem 0.35rem;
+}
+
+.toggle-password:hover {
+  color: var(--white);
+}
+
+.form-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.84rem;
+}
+
+.remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted-dark);
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  margin-bottom: 0;
+}
+
+.remember input[type="checkbox"] {
+  accent-color: var(--white);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.forgot-link {
+  color: var(--white);
+  text-decoration: none;
+  font-weight: 500;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s ease;
+}
+
+.forgot-link:hover {
+  border-bottom-color: var(--white);
+}
+
+.btn-login {
+  width: 100%;
+  padding: 0.85rem 1.25rem;
+  background-color: var(--white);
+  color: var(--black);
+  border: 1px solid var(--white);
+  border-radius: 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-login:hover {
+  background-color: var(--black);
+  color: var(--white);
+}
+
+.form-message {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  min-height: 1.25rem;
+  color: var(--muted-dark);
+}
+
+.form-message.error {
+  color: var(--white);
+  border-left: 2px solid var(--white);
+  padding-left: 0.65rem;
+}
+
+.login-footer {
+  margin-top: 2.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-dark);
+  font-size: 0.78rem;
+  color: var(--muted-dark);
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+@media (max-width: 820px) {
+  body {
+    grid-template-columns: 1fr;
+  }
+
+  .image-panel {
+    border-right: none;
+    border-bottom: 1px solid var(--border-light);
+    padding: 1.75rem 1.5rem;
+  }
+
+  .image-wrapper {
+    padding: 1.25rem 0;
+  }
+
+  .image-wrapper img {
+    max-width: 240px;
+  }
+
+  .login-panel {
+    padding: 2rem 1.5rem 2.5rem;
+  }
+}
