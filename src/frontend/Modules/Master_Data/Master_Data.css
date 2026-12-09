@@ -100,6 +100,31 @@ body {
   flex-shrink: 0;
 }
 
+[data-tab-panel][hidden] {
+  display: none !important;
+}
+
+#panel-employees .table-scroll {
+  height: 460px;
+  max-height: 460px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.split-grid .table-scroll {
+  height: 420px;
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.db-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--white);
+}
+
 .module-grid {
   flex: 1;
   min-height: 0;
