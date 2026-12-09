@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DTR Audit &amp; Disputes | EJDI Payroll System</title>
+    <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
+    <link rel="stylesheet" href="../../Header/Header.css" />
+    <link rel="stylesheet" href="DTR_Audit.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div
+        id="sidebar-container"
+        data-base-path="../.."
+        data-active="DTR Audit & Adjustments"
+      ></div>
+
+      <div class="main-wrapper">
+        <div
+          id="header-container"
+          data-base-path="../.."
+          data-eyebrow="Stage 3 · Flow 1"
+          data-title="DTR Audit & Adjustments"
+          data-user="Payroll Officer"
+          data-show-period="false"
+        ></div>
+
+        <main class="content">
+          <section class="module-banner">
+            <div>
+              <h2>DTR Audit &amp; Adjustments</h2>
+              <p>
+                Evaluate shifts for late, overbreak, undertime, overtime, and
+                incomplete logs, then resolve disputes before finalizing DTR.
+              </p>
+            </div>
+            <span class="stage-badge">Placeholder · Stage 3</span>
+          </section>
+
+          <section class="module-grid" aria-label="DTR Audit Modules">
+            <article class="module-card">
+              <span class="card-step">3.1</span>
+              <h3>Evaluate Shifts</h3>
+              <p>
+                Flag late arrivals, overbreaks (custom break rules),
+                undertime, overtime, and incomplete daily punches.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+
+            <article class="module-card">
+              <span class="card-step">3.2</span>
+              <h3>Disputes, Paid Leaves &amp; OT Requests</h3>
+              <p>
+                File and approve missing-punch disputes, paid leaves (exempt
+                from Late/UT/Overbreak), and approved OT requests.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+
+            <article class="module-card module-card-wide">
+              <span class="card-step">3.3</span>
+              <h3>DTR Finalized for Cut-off Period</h3>
+              <p>
+                Confirm zero unresolved discrepancies and lock finalized DTR
+                records for the payroll computation engine.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script src="../../js/Sidebar/Sidebar.js"></script>
+    <script src="../../js/Header/Header.js"></script>
+    <script src="../../js/Modules/DTR_Audit/DTR_Audit.js"></script>
+  </body>
+</html>

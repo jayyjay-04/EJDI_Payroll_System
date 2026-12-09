@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Master Data &amp; Setup | EJDI Payroll System</title>
+    <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
+    <link rel="stylesheet" href="../../Header/Header.css" />
+    <link rel="stylesheet" href="Master_Data.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div
+        id="sidebar-container"
+        data-base-path="../.."
+        data-active="Master Data & Setup"
+      ></div>
+
+      <div class="main-wrapper">
+        <div
+          id="header-container"
+          data-base-path="../.."
+          data-eyebrow="Stage 1 · Flow 1"
+          data-title="Master Data & Policy Setup"
+          data-user="Payroll Officer"
+          data-show-period="false"
+        ></div>
+
+        <main class="content">
+          <section class="module-banner">
+            <div>
+              <h2>Master Data &amp; Policy Setup</h2>
+              <p>
+                Configure pay components, employee profiles, shift schedules,
+                and statutory payroll rules before processing attendance.
+              </p>
+            </div>
+            <span class="stage-badge">Placeholder · Stage 1</span>
+          </section>
+
+          <section class="module-grid" aria-label="Master Data Modules">
+            <article class="module-card">
+              <span class="card-step">1.1</span>
+              <h3>Pay Components &amp; Compensation</h3>
+              <p>
+                Manage basic rates, allowances, and recurring deductions
+                assigned to active employees.
+              </p>
+              <span class="card-status">Awaiting Spreadsheet DB</span>
+            </article>
+
+            <article class="module-card">
+              <span class="card-step">1.2</span>
+              <h3>Employees</h3>
+              <p>
+                Maintain employee profiles, pay types (daily/monthly),
+                departments, and active status.
+              </p>
+              <span class="card-status">Awaiting Spreadsheet DB</span>
+            </article>
+
+            <article class="module-card">
+              <span class="card-step">1.3</span>
+              <h3>Shift Schedules &amp; Effective Dates</h3>
+              <p>
+                Assign default shifts, custom break rules, and schedule
+                history overrides per effective date.
+              </p>
+              <span class="card-status">Awaiting Spreadsheet DB</span>
+            </article>
+
+            <article class="module-card">
+              <span class="card-step">1.4</span>
+              <h3>Payroll Settings</h3>
+              <p>
+                Configure tax tables, SSS/PhilHealth/Pag-IBIG rates, OT
+                multipliers, and holiday calendar.
+              </p>
+              <span class="card-status">Awaiting Spreadsheet DB</span>
+            </article>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script src="../../js/Sidebar/Sidebar.js"></script>
+    <script src="../../js/Header/Header.js"></script>
+    <script src="../../js/Modules/Master_Data/Master_Data.js"></script>
+  </body>
+</html>

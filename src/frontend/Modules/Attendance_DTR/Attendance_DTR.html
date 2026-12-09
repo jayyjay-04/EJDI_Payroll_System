@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Attendance &amp; DTR | EJDI Payroll System</title>
+    <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
+    <link rel="stylesheet" href="../../Header/Header.css" />
+    <link rel="stylesheet" href="Attendance_DTR.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div
+        id="sidebar-container"
+        data-base-path="../.."
+        data-active="Attendance / DTR Input"
+      ></div>
+
+      <div class="main-wrapper">
+        <div
+          id="header-container"
+          data-base-path="../.."
+          data-eyebrow="Stage 2 · Flow 1"
+          data-title="Attendance & DTR Input"
+          data-user="Payroll Officer"
+          data-show-period="false"
+        ></div>
+
+        <main class="content">
+          <section class="module-banner">
+            <div>
+              <h2>Attendance / DTR Input (No Biometrics)</h2>
+              <p>
+                Import raw time logs from CSV/Excel or external DTR databases,
+                then validate, clean, and pivot daily time entries.
+              </p>
+            </div>
+            <span class="stage-badge">Placeholder · Stage 2</span>
+          </section>
+
+          <section class="module-grid" aria-label="Attendance and DTR Modules">
+            <article class="module-card">
+              <span class="card-step">2.1</span>
+              <h3>Upload Attendance CSV / Excel</h3>
+              <p>
+                Import exported attendance logs and map employee IDs and
+                timestamps for the cut-off period.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+
+            <article class="module-card">
+              <span class="card-step">2.2</span>
+              <h3>Manual DTR Entry / External Sync</h3>
+              <p>
+                Enter missing daily punches manually or sync attendance records
+                from an external DTR database.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+
+            <article class="module-card module-card-wide">
+              <span class="card-step">2.3</span>
+              <h3>Validate, Clean &amp; Pivot Daily Time Entries</h3>
+              <p>
+                Sort punches chronologically, apply the 10-minute anti-spam
+                filter, and pivot logs into daily shift rows ready for audit.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script src="../../js/Sidebar/Sidebar.js"></script>
+    <script src="../../js/Header/Header.js"></script>
+    <script src="../../js/Modules/Attendance_DTR/Attendance_DTR.js"></script>
+  </body>
+</html>

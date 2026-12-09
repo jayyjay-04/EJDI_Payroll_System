@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reports &amp; Payslips | EJDI Payroll System</title>
+    <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
+    <link rel="stylesheet" href="../../Header/Header.css" />
+    <link rel="stylesheet" href="Reports_Payslips.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div
+        id="sidebar-container"
+        data-base-path="../.."
+        data-active="Distribution & Reporting"
+      ></div>
+
+      <div class="main-wrapper">
+        <div
+          id="header-container"
+          data-base-path="../.."
+          data-eyebrow="Stage 5 · Flow 1"
+          data-title="Distribution & Reporting"
+          data-user="Payroll Officer"
+          data-show-period="true"
+        ></div>
+
+        <main class="content">
+          <section class="module-banner">
+            <div>
+              <h2>Distribution &amp; Reporting</h2>
+              <p>
+                Search employee payroll cards, export PDF payslips, and download
+                payroll registers and government remittance reports.
+              </p>
+            </div>
+            <span class="stage-badge">Placeholder · Stage 5</span>
+          </section>
+
+          <section class="module-grid" aria-label="Distribution and Reporting Modules">
+            <article class="module-card">
+              <span class="card-step">5.1</span>
+              <h3>View / Search Employee Payroll Cards</h3>
+              <p>
+                Inspect individual employee earnings, holiday premiums,
+                deductions, and net pay per locked payroll run.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+
+            <article class="module-card">
+              <span class="card-step">5.2</span>
+              <h3>Generate &amp; Export PDF Payslips</h3>
+              <p>
+                Produce formatted black-and-white EJDI PDF payslips for
+                distribution to employees.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+
+            <article class="module-card module-card-wide">
+              <span class="card-step">5.3</span>
+              <h3>Export Payroll Register &amp; Gov Remittance Reports</h3>
+              <p>
+                Export cut-off payroll registers and SSS, PhilHealth, Pag-IBIG,
+                and BIR remittance summaries in CSV or Excel format.
+              </p>
+              <span class="card-status">Awaiting Backend</span>
+            </article>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script src="../../js/Sidebar/Sidebar.js"></script>
+    <script src="../../js/Header/Header.js"></script>
+    <script src="../../js/Modules/Reports_Payslips/Reports_Payslips.js"></script>
+  </body>
+</html>

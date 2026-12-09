@@ -9,12 +9,12 @@
         </div>
       </div>
       <nav class="sidebar-nav">
-        <a href="#dashboard" class="nav-item" data-section="Dashboard">Dashboard</a>
-        <a href="#master-data" class="nav-item" data-section="Master Data & Setup">1. Master Data &amp; Setup</a>
-        <a href="#attendance-dtr" class="nav-item" data-section="Attendance / DTR Input">2. Attendance &amp; DTR</a>
-        <a href="#dtr-audit" class="nav-item" data-section="DTR Audit & Adjustments">3. DTR Audit &amp; Disputes</a>
-        <a href="#payroll-run" class="nav-item" data-section="Payroll Generation & Approval">4. Payroll Generation</a>
-        <a href="#distribution" class="nav-item" data-section="Distribution & Reporting">5. Reports &amp; Payslips</a>
+        <a href="../../Dashboard/Landing_Page/Landing_Page.html" class="nav-item" data-section="Dashboard" data-route="/Dashboard/Landing_Page/Landing_Page.html">Dashboard</a>
+        <a href="../../Modules/Master_Data/Master_Data.html" class="nav-item" data-section="Master Data & Setup" data-route="/Modules/Master_Data/Master_Data.html">1. Master Data &amp; Setup</a>
+        <a href="../../Modules/Attendance_DTR/Attendance_DTR.html" class="nav-item" data-section="Attendance / DTR Input" data-route="/Modules/Attendance_DTR/Attendance_DTR.html">2. Attendance &amp; DTR</a>
+        <a href="../../Modules/DTR_Audit/DTR_Audit.html" class="nav-item" data-section="DTR Audit & Adjustments" data-route="/Modules/DTR_Audit/DTR_Audit.html">3. DTR Audit &amp; Disputes</a>
+        <a href="../../Modules/Payroll_Generation/Payroll_Generation.html" class="nav-item" data-section="Payroll Generation & Approval" data-route="/Modules/Payroll_Generation/Payroll_Generation.html">4. Payroll Generation</a>
+        <a href="../../Modules/Reports_Payslips/Reports_Payslips.html" class="nav-item" data-section="Distribution & Reporting" data-route="/Modules/Reports_Payslips/Reports_Payslips.html">5. Reports &amp; Payslips</a>
       </nav>
       <div class="sidebar-footer">
         <div class="db-status">
@@ -41,7 +41,6 @@
   ): void {
     const sidebar = container.querySelector<HTMLElement>("#sidebar");
     const navItems = container.querySelectorAll<HTMLAnchorElement>(".nav-item");
-    const navNotice = document.getElementById("navNotice");
     const logoutLink = container.querySelector<HTMLAnchorElement>("#sidebarLogout");
 
     if (logoutLink && basePath) {
@@ -58,22 +57,18 @@
 
     navItems.forEach((item) => {
       const section = item.dataset.section || "";
-      if (section === activeSection) {
-        item.classList.add("active");
+      const route = item.dataset.route || "";
+
+      if (basePath && route) {
+        item.setAttribute("href", `${basePath}${route}`);
       }
 
-      item.addEventListener("click", (event: MouseEvent) => {
-        event.preventDefault();
-        navItems.forEach((link) => link.classList.remove("active"));
+      if (section === activeSection) {
         item.classList.add("active");
+        item.setAttribute("aria-current", "page");
+      }
 
-        if (navNotice) {
-          navNotice.textContent =
-            section === activeSection
-              ? ""
-              : `${section} module is not connected yet (frontend preview).`;
-        }
-
+      item.addEventListener("click", () => {
         if (sidebar && sidebar.classList.contains("open")) {
           setDrawerOpen(sidebar, false);
         }
