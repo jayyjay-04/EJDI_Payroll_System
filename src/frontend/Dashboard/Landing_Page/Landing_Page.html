@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard | EJDI Payroll System</title>
+    <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
+    <link rel="stylesheet" href="Landing_Page.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Reusable Sidebar Component -->
+      <div
+        id="sidebar-container"
+        data-base-path="../.."
+        data-active="Dashboard"
+      ></div>
+
+      <!-- Main Area -->
+      <div class="main-wrapper">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              type="button"
+              class="menu-toggle"
+              id="menuToggle"
+              aria-label="Toggle navigation"
+              aria-expanded="false"
+            >
+              Menu
+            </button>
+            <div>
+              <span class="eyebrow">EJDalanon Incorporated</span>
+              <h1 class="page-title">Payroll Dashboard</h1>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <label for="periodSelect" class="sr-only">Select Pay Period</label>
+            <select id="periodSelect" class="period-select">
+              <option value="dec-1">Dec 1 – Dec 15, 2026</option>
+              <option value="nov-2">Nov 16 – Nov 30, 2026</option>
+              <option value="nov-1">Nov 1 – Nov 15, 2026</option>
+            </select>
+            <span class="user-pill">Admin</span>
+          </div>
+        </header>
+
+        <main class="content">
+          <!-- Welcome Banner -->
+          <section class="welcome-banner">
+            <div>
+              <h2>Welcome to EJDI Payroll System</h2>
+              <p>
+                Review workforce headcount, payroll estimates, and cutoff status
+                at a glance. Sample figures are shown while the spreadsheet
+                database is not yet connected.
+              </p>
+            </div>
+            <span class="preview-badge">Sample Data</span>
+          </section>
+
+          <p id="navNotice" class="nav-notice" role="status" aria-live="polite"></p>
+
+          <!-- Stats KPI Grid -->
+          <section class="stats-grid" aria-label="Key Payroll Statistics">
+            <article class="stat-card stat-card-primary">
+              <span class="stat-label">Total Employees</span>
+              <strong class="stat-value" id="statEmployees">124</strong>
+              <span class="stat-meta" id="statEmployeesMeta">+4 active this cutoff</span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-label">Estimated Gross Pay</span>
+              <strong class="stat-value" id="statGrossPay">₱1,845,200</strong>
+              <span class="stat-meta" id="statGrossMeta">Regular &amp; allowances</span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-label">Pending Timesheets</span>
+              <strong class="stat-value" id="statPending">7</strong>
+              <span class="stat-meta" id="statPendingMeta">Awaiting verification</span>
+            </article>
+
+            <article class="stat-card">
+              <span class="stat-label">Cutoff Status</span>
+              <strong class="stat-value" id="statStatus">Draft</strong>
+              <span class="stat-meta" id="statStatusMeta">Release: Dec 15, 2026</span>
+            </article>
+          </section>
+
+          <!-- Dashboard Lower Grid -->
+          <section class="dashboard-grid">
+            <!-- Department Distribution -->
+            <article class="panel">
+              <div class="panel-header">
+                <h3>Payroll by Department</h3>
+                <span class="panel-tag" id="deptPeriodLabel">Dec 1 – 15</span>
+              </div>
+              <div class="dept-list" id="deptList"></div>
+            </article>
+
+            <!-- Recent Cutoffs -->
+            <article class="panel">
+              <div class="panel-header">
+                <h3>Recent Payroll Cutoffs</h3>
+                <span class="panel-tag">Summary</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Pay Period</th>
+                      <th>Headcount</th>
+                      <th>Net Total</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cutoffTableBody">
+                    <tr>
+                      <td>Dec 1 – Dec 15, 2026</td>
+                      <td>124</td>
+                      <td>₱1,612,450</td>
+                      <td><span class="status-pill">Draft</span></td>
+                    </tr>
+                    <tr>
+                      <td>Nov 16 – Nov 30, 2026</td>
+                      <td>120</td>
+                      <td>₱1,588,900</td>
+                      <td><span class="status-pill status-done">Released</span></td>
+                    </tr>
+                    <tr>
+                      <td>Nov 1 – Nov 15, 2026</td>
+                      <td>119</td>
+                      <td>₱1,571,320</td>
+                      <td><span class="status-pill status-done">Released</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script src="../../js/Sidebar.js"></script>
+    <script src="../../js/Landing_Page.js"></script>
+  </body>
+</html>
