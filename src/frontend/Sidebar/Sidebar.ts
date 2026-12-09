@@ -1,4 +1,4 @@
-(function () {
+(() => {
   const FALLBACK_SIDEBAR_HTML = `
     <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
       <div class="sidebar-brand">
@@ -25,82 +25,83 @@
     </aside>
   `;
 
-  function initSidebar(container, basePath, activeSection) {
-    const sidebar = container.querySelector("#sidebar");
+  function setDrawerOpen(sidebar: HTMLElement, isOpen: boolean): void {
+    sidebar.classList.toggle("open", isOpen);
     const menuToggle = document.getElementById("menuToggle");
-    const navItems = container.querySelectorAll(".nav-item");
+    if (menuToggle) {
+      menuToggle.setAttribute("aria-expanded", String(isOpen));
+    }
+  }
+
+  function initSidebar(
+    container: HTMLElement,
+    basePath: string,
+    activeSection: string
+  ): void {
+    const sidebar = container.querySelector<HTMLElement>("#sidebar");
+    const navItems = container.querySelectorAll<HTMLAnchorElement>(".nav-item");
     const navNotice = document.getElementById("navNotice");
-    const logoutLink = container.querySelector("#sidebarLogout");
+    const logoutLink = container.querySelector<HTMLAnchorElement>("#sidebarLogout");
 
     if (logoutLink && basePath) {
-      logoutLink.setAttribute("href", basePath + "/Auth/Login.html");
+      logoutLink.setAttribute("href", `${basePath}/Auth/Login.html`);
     }
 
-    navItems.forEach(function (item) {
-      const section = item.getAttribute("data-section") || "";
+    navItems.forEach((item) => {
+      const section = item.dataset.section || "";
       if (section === activeSection) {
         item.classList.add("active");
       }
 
-      item.addEventListener("click", function (event) {
+      item.addEventListener("click", (event: MouseEvent) => {
         event.preventDefault();
-        navItems.forEach(function (link) {
-          link.classList.remove("active");
-        });
+        navItems.forEach((link) => link.classList.remove("active"));
         item.classList.add("active");
 
         if (navNotice) {
           navNotice.textContent =
             section === activeSection
               ? ""
-              : section + " module is not connected yet (frontend preview).";
+              : `${section} module is not connected yet (frontend preview).`;
         }
 
         if (sidebar && sidebar.classList.contains("open")) {
-          sidebar.classList.remove("open");
-          if (menuToggle) {
-            menuToggle.setAttribute("aria-expanded", "false");
-          }
+          setDrawerOpen(sidebar, false);
         }
       });
     });
 
-    if (menuToggle && sidebar) {
-      menuToggle.addEventListener("click", function (event) {
-        event.stopPropagation();
-        const isOpen = sidebar.classList.toggle("open");
-        menuToggle.setAttribute("aria-expanded", String(isOpen));
-      });
+    if (sidebar) {
+      document.addEventListener("click", (event: MouseEvent) => {
+        const target = event.target as HTMLElement | null;
+        if (!target) return;
 
-      document.addEventListener("click", function (event) {
-        if (
-          sidebar.classList.contains("open") &&
-          !sidebar.contains(event.target) &&
-          event.target !== menuToggle
-        ) {
-          sidebar.classList.remove("open");
-          menuToggle.setAttribute("aria-expanded", "false");
+        if (target.closest("#menuToggle")) {
+          event.stopPropagation();
+          setDrawerOpen(sidebar, !sidebar.classList.contains("open"));
+          return;
+        }
+
+        if (sidebar.classList.contains("open") && !sidebar.contains(target)) {
+          setDrawerOpen(sidebar, false);
         }
       });
 
-      document.addEventListener("keydown", function (event) {
+      document.addEventListener("keydown", (event: KeyboardEvent) => {
         if (event.key === "Escape" && sidebar.classList.contains("open")) {
-          sidebar.classList.remove("open");
-          menuToggle.setAttribute("aria-expanded", "false");
+          setDrawerOpen(sidebar, false);
         }
       });
     }
   }
 
-  function mountSidebar() {
+  function mountSidebar(): void {
     const container = document.getElementById("sidebar-container");
-    if (!container) {
-      return;
-    }
+    if (!container) return;
 
-    const basePath = (container.getAttribute("data-base-path") || "../..").replace(/\/+$/, "");
-    const activeSection = container.getAttribute("data-active") || "Dashboard";
-    const sidebarUrl = basePath + "/Sidebar/Sidebar.html";
+    const basePath = (container.dataset.basePath || "../..").replace(/\/+$/, "");
+    const activeSection = container.dataset.active || "Dashboard";
+    const sidebarUrl = `${basePath}/Sidebar/Sidebar.html`;
 
     if (window.location.protocol === "file:") {
       container.innerHTML = FALLBACK_SIDEBAR_HTML;
@@ -109,17 +110,17 @@
     }
 
     fetch(sidebarUrl)
-      .then(function (response) {
+      .then((response) => {
         if (!response.ok) {
           throw new Error("Failed to load Sidebar.html");
         }
         return response.text();
       })
-      .then(function (html) {
+      .then((html) => {
         container.innerHTML = html;
         initSidebar(container, basePath, activeSection);
       })
-      .catch(function () {
+      .catch(() => {
         container.innerHTML = FALLBACK_SIDEBAR_HTML;
         initSidebar(container, basePath, activeSection);
       });

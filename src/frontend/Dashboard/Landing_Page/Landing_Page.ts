@@ -1,5 +1,24 @@
-(function () {
-  const periodData = {
+(() => {
+  interface DepartmentStat {
+    name: string;
+    amount: string;
+    share: number;
+  }
+
+  interface PeriodSummary {
+    label: string;
+    employees: string;
+    employeesMeta: string;
+    grossPay: string;
+    grossMeta: string;
+    pending: string;
+    pendingMeta: string;
+    status: string;
+    statusMeta: string;
+    departments: DepartmentStat[];
+  }
+
+  const periodData: Record<string, PeriodSummary> = {
     "dec-1": {
       label: "Dec 1 – 15",
       employees: "124",
@@ -56,7 +75,6 @@
     },
   };
 
-  const periodSelect = document.getElementById("periodSelect");
   const deptList = document.getElementById("deptList");
   const deptPeriodLabel = document.getElementById("deptPeriodLabel");
   const statEmployees = document.getElementById("statEmployees");
@@ -68,11 +86,9 @@
   const statStatus = document.getElementById("statStatus");
   const statStatusMeta = document.getElementById("statStatusMeta");
 
-  function renderPeriod(periodKey) {
+  function renderPeriod(periodKey: string): void {
     const data = periodData[periodKey];
-    if (!data || !deptList) {
-      return;
-    }
+    if (!data || !deptList) return;
 
     if (statEmployees) statEmployees.textContent = data.employees;
     if (statEmployeesMeta) statEmployeesMeta.textContent = data.employeesMeta;
@@ -85,7 +101,7 @@
     if (deptPeriodLabel) deptPeriodLabel.textContent = data.label;
 
     deptList.innerHTML = "";
-    data.departments.forEach(function (dept) {
+    data.departments.forEach((dept) => {
       const row = document.createElement("div");
       row.className = "dept-row";
 
@@ -108,7 +124,7 @@
 
       const fill = document.createElement("div");
       fill.className = "bar-fill";
-      fill.style.width = dept.share + "%";
+      fill.style.width = `${dept.share}%`;
 
       track.appendChild(fill);
       row.appendChild(top);
@@ -117,10 +133,19 @@
     });
   }
 
-  if (periodSelect) {
-    renderPeriod(periodSelect.value);
-    periodSelect.addEventListener("change", function () {
-      renderPeriod(periodSelect.value);
-    });
-  }
+  renderPeriod("dec-1");
+
+  document.addEventListener("headerready", (event: Event) => {
+    const customEvent = event as CustomEvent<{ period: string }>;
+    if (customEvent.detail?.period) {
+      renderPeriod(customEvent.detail.period);
+    }
+  });
+
+  document.addEventListener("periodchange", (event: Event) => {
+    const customEvent = event as CustomEvent<{ period: string }>;
+    if (customEvent.detail?.period) {
+      renderPeriod(customEvent.detail.period);
+    }
+  });
 })();

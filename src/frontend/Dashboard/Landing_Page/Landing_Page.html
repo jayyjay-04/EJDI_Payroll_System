@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Dashboard | EJDI Payroll System</title>
     <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
+    <link rel="stylesheet" href="../../Header/Header.css" />
     <link rel="stylesheet" href="Landing_Page.css" />
   </head>
   <body>
@@ -18,33 +19,15 @@
 
       <!-- Main Area -->
       <div class="main-wrapper">
-        <header class="topbar">
-          <div class="topbar-left">
-            <button
-              type="button"
-              class="menu-toggle"
-              id="menuToggle"
-              aria-label="Toggle navigation"
-              aria-expanded="false"
-            >
-              Menu
-            </button>
-            <div>
-              <span class="eyebrow">EJDalanon Incorporated</span>
-              <h1 class="page-title">Payroll Dashboard</h1>
-            </div>
-          </div>
-
-          <div class="topbar-right">
-            <label for="periodSelect" class="sr-only">Select Pay Period</label>
-            <select id="periodSelect" class="period-select">
-              <option value="dec-1">Dec 1 – Dec 15, 2026</option>
-              <option value="nov-2">Nov 16 – Nov 30, 2026</option>
-              <option value="nov-1">Nov 1 – Nov 15, 2026</option>
-            </select>
-            <span class="user-pill">Admin</span>
-          </div>
-        </header>
+        <!-- Reusable Header Component -->
+        <div
+          id="header-container"
+          data-base-path="../.."
+          data-eyebrow="EJDalanon Incorporated"
+          data-title="Payroll Dashboard"
+          data-user="Admin"
+          data-show-period="true"
+        ></div>
 
         <main class="content">
           <!-- Welcome Banner -->
@@ -144,7 +127,8 @@
       </div>
     </div>
 
-    <script src="../../js/Sidebar.js"></script>
-    <script src="../../js/Landing_Page.js"></script>
+    <script src="../../js/Sidebar/Sidebar.js"></script>
+    <script src="../../js/Header/Header.js"></script>
+    <script src="../../js/Dashboard/Landing_Page/Landing_Page.js"></script>
   </body>
 </html>

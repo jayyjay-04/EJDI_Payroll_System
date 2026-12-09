@@ -1,16 +1,25 @@
-(function () {
-  const form = document.getElementById("loginForm");
-  const usernameInput = document.getElementById("username");
-  const passwordInput = document.getElementById("password");
-  const togglePasswordBtn = document.getElementById("togglePassword");
-  const forgotLink = document.getElementById("forgotLink");
-  const formMessage = document.getElementById("formMessage");
+(() => {
+  const form = document.getElementById("loginForm") as HTMLFormElement | null;
+  const usernameInput = document.getElementById("username") as HTMLInputElement | null;
+  const passwordInput = document.getElementById("password") as HTMLInputElement | null;
+  const togglePasswordBtn = document.getElementById(
+    "togglePassword"
+  ) as HTMLButtonElement | null;
+  const forgotLink = document.getElementById("forgotLink") as HTMLAnchorElement | null;
+  const formMessage = document.getElementById("formMessage") as HTMLElement | null;
 
-  if (!form || !usernameInput || !passwordInput || !togglePasswordBtn || !forgotLink || !formMessage) {
+  if (
+    !form ||
+    !usernameInput ||
+    !passwordInput ||
+    !togglePasswordBtn ||
+    !forgotLink ||
+    !formMessage
+  ) {
     return;
   }
 
-  togglePasswordBtn.addEventListener("click", function () {
+  togglePasswordBtn.addEventListener("click", () => {
     const isHidden = passwordInput.type === "password";
     passwordInput.type = isHidden ? "text" : "password";
     togglePasswordBtn.textContent = isHidden ? "Hide" : "Show";
@@ -20,14 +29,14 @@
     );
   });
 
-  forgotLink.addEventListener("click", function (event) {
+  forgotLink.addEventListener("click", (event: MouseEvent) => {
     event.preventDefault();
     formMessage.className = "form-message";
     formMessage.textContent =
       "Please contact your EJDI Payroll administrator to reset your password.";
   });
 
-  form.addEventListener("submit", function (event) {
+  form.addEventListener("submit", (event: SubmitEvent) => {
     event.preventDefault();
     const username = usernameInput.value.trim();
     const password = passwordInput.value;
