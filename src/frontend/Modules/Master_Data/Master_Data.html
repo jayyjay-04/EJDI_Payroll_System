@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
     <link rel="stylesheet" href="../../Header/Header.css" />
     <link rel="stylesheet" href="Master_Data.css" />
+    <link rel="stylesheet" href="../Module_Shared.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -31,54 +32,244 @@
             <div>
               <h2>Master Data &amp; Policy Setup</h2>
               <p>
-                Configure pay components, employee profiles, shift schedules,
-                and statutory payroll rules before processing attendance.
+                Spreadsheet DB placeholders for Employees, Pay Components,
+                Compensation, Schedules, Custom Breaks, Holidays, Settings, and
+                Access Control.
               </p>
             </div>
-            <span class="stage-badge">Placeholder · Stage 1</span>
+            <span class="stage-badge">DB Placeholder · Stage 1</span>
           </section>
 
-          <section class="module-grid" aria-label="Master Data Modules">
-            <article class="module-card">
-              <span class="card-step">1.1</span>
-              <h3>Pay Components &amp; Compensation</h3>
-              <p>
-                Manage basic rates, allowances, and recurring deductions
-                assigned to active employees.
-              </p>
-              <span class="card-status">Awaiting Spreadsheet DB</span>
+          <nav class="tab-bar" aria-label="Master Data Tables">
+            <div class="tab-list" role="tablist">
+              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="employees">
+                Employees (121)
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="compensation">
+                Components &amp; Compensation
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="schedules">
+                Schedules &amp; Breaks
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="settings">
+                Settings, Holidays &amp; Access
+              </button>
+            </div>
+            <span class="tab-meta" id="masterTabMeta">Source: TIMELOGS DEMO.xlsx</span>
+          </nav>
+
+          <!-- TAB 1: Employees -->
+          <section class="data-panel" id="panel-employees" data-tab-panel="employees">
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>Employee Masterlist</h3>
+                  <span class="schema-tag">Sheet: Employees</span>
+                </div>
+                <input
+                  type="search"
+                  id="empSearch"
+                  class="filter-input"
+                  placeholder="Search ID or Name..."
+                  aria-label="Search employees"
+                />
+                <select id="empStatusFilter" class="filter-select" aria-label="Filter by status">
+                  <option value="ALL">All Status</option>
+                  <option value="Active">Active Only</option>
+                  <option value="Inactive">Inactive Only</option>
+                </select>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" class="btn-outline" data-demo-action="Sync Employees Sheet">
+                  Sync Sheet
+                </button>
+                <button type="button" class="btn-primary" data-demo-action="Add Employee">
+                  + Add Employee
+                </button>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="db-table">
+                <thead>
+                  <tr>
+                    <th>Employee ID</th>
+                    <th>Name (UI Formatted)</th>
+                    <th>Raw Sheet Name</th>
+                    <th>Role</th>
+                    <th>Base_Schedule</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="employeesTableBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- TAB 2: Pay Components & Compensation -->
+          <section class="split-grid" id="panel-compensation" data-tab-panel="compensation" hidden>
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Pay Components</h3>
+                  <span class="schema-tag">Sheet: Pay_Components</span>
+                </div>
+                <button type="button" class="btn-primary" data-demo-action="New Pay Component">
+                  + Component
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Component_Name</th>
+                      <th>Type</th>
+                      <th>Default_Frequency</th>
+                      <th>Description</th>
+                    </tr>
+                  </thead>
+                  <tbody id="componentsTableBody"></tbody>
+                </table>
+              </div>
             </article>
 
-            <article class="module-card">
-              <span class="card-step">1.2</span>
-              <h3>Employees</h3>
-              <p>
-                Maintain employee profiles, pay types (daily/monthly),
-                departments, and active status.
-              </p>
-              <span class="card-status">Awaiting Spreadsheet DB</span>
-            </article>
-
-            <article class="module-card">
-              <span class="card-step">1.3</span>
-              <h3>Shift Schedules &amp; Effective Dates</h3>
-              <p>
-                Assign default shifts, custom break rules, and schedule
-                history overrides per effective date.
-              </p>
-              <span class="card-status">Awaiting Spreadsheet DB</span>
-            </article>
-
-            <article class="module-card">
-              <span class="card-step">1.4</span>
-              <h3>Payroll Settings</h3>
-              <p>
-                Configure tax tables, SSS/PhilHealth/Pag-IBIG rates, OT
-                multipliers, and holiday calendar.
-              </p>
-              <span class="card-status">Awaiting Spreadsheet DB</span>
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Employee Compensation</h3>
+                  <span class="schema-tag">Sheet: Compensation</span>
+                </div>
+                <button type="button" class="btn-primary" data-demo-action="Assign Compensation">
+                  + Assign Item
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Employee ID</th>
+                      <th>Type</th>
+                      <th>Description</th>
+                      <th class="num">Amount</th>
+                      <th>Frequency</th>
+                      <th>Effective_Date</th>
+                    </tr>
+                  </thead>
+                  <tbody id="compensationTableBody"></tbody>
+                </table>
+              </div>
             </article>
           </section>
+
+          <!-- TAB 3: Schedules & Custom Breaks -->
+          <section class="split-grid" id="panel-schedules" data-tab-panel="schedules" hidden>
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Shift Templates</h3>
+                  <span class="schema-tag">Sheet: Schedules</span>
+                </div>
+                <button type="button" class="btn-primary" data-demo-action="Add Schedule Template">
+                  + Template
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Schedule ID</th>
+                      <th>Mon – Fri</th>
+                      <th>Sat</th>
+                      <th>Sun</th>
+                      <th class="num">Grace (mins)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="schedulesTableBody"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Overrides &amp; Custom Breaks</h3>
+                  <span class="schema-tag">Schedule_History / Custom_Breaks</span>
+                </div>
+                <button type="button" class="btn-outline" data-demo-action="Add Schedule Override">
+                  + Override / Break
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Table</th>
+                      <th>Employee ID</th>
+                      <th>Rule / Schedule</th>
+                      <th>Effective_From</th>
+                      <th>Effective_To</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overridesTableBody"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <!-- TAB 4: Settings, Holidays & Access -->
+          <section class="split-grid" id="panel-settings" data-tab-panel="settings" hidden>
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Global Settings &amp; Holidays</h3>
+                  <span class="schema-tag">Settings / Holidays</span>
+                </div>
+                <button type="button" class="btn-primary" data-demo-action="Save Settings">
+                  Save Rates
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Source</th>
+                      <th>Parameter / Date</th>
+                      <th>Value / Holiday Name</th>
+                      <th>Type / Unit</th>
+                    </tr>
+                  </thead>
+                  <tbody id="settingsTableBody"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>System Access Control</h3>
+                  <span class="schema-tag">Sheet: Access</span>
+                </div>
+                <button type="button" class="btn-primary" data-demo-action="Grant Access">
+                  + Grant Email
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Email</th>
+                      <th>Access</th>
+                      <th>TimeStamp</th>
+                    </tr>
+                  </thead>
+                  <tbody id="accessTableBody"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <p class="notice-bar" id="masterNotice" role="status" aria-live="polite">
+            Placeholder preview: showing sample rows mapped to the spreadsheet schema. Connect Apps Script backend to load live data.
+          </p>
         </main>
       </div>
     </div>

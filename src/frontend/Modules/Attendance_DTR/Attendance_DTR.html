@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
     <link rel="stylesheet" href="../../Header/Header.css" />
     <link rel="stylesheet" href="Attendance_DTR.css" />
+    <link rel="stylesheet" href="../Module_Shared.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -23,52 +24,131 @@
           data-eyebrow="Stage 2 · Flow 1"
           data-title="Attendance & DTR Input"
           data-user="Payroll Officer"
-          data-show-period="false"
+          data-show-period="true"
         ></div>
 
         <main class="content">
           <section class="module-banner">
             <div>
-              <h2>Attendance / DTR Input (No Biometrics)</h2>
+              <h2>Attendance &amp; DTR Input</h2>
               <p>
-                Import raw time logs from CSV/Excel or external DTR databases,
-                then validate, clean, and pivot daily time entries.
+                Spreadsheet DB placeholders for raw <code>Time_Entries</code> punches,
+                10-minute anti-spam filtering, and 6-slot pivoted daily DTR rows.
               </p>
             </div>
-            <span class="stage-badge">Placeholder · Stage 2</span>
+            <span class="stage-badge">DB Placeholder · Stage 2</span>
           </section>
 
-          <section class="module-grid" aria-label="Attendance and DTR Modules">
-            <article class="module-card">
-              <span class="card-step">2.1</span>
-              <h3>Upload Attendance CSV / Excel</h3>
-              <p>
-                Import exported attendance logs and map employee IDs and
-                timestamps for the cut-off period.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+          <section class="kpi-strip" aria-label="Attendance Summary">
+            <article class="kpi-box kpi-dark">
+              <span class="kpi-label">Total Time_Entries</span>
+              <strong class="kpi-value">18,817</strong>
+              <span class="kpi-sub">Raw biometric &amp; uploaded punches</span>
             </article>
-
-            <article class="module-card">
-              <span class="card-step">2.2</span>
-              <h3>Manual DTR Entry / External Sync</h3>
-              <p>
-                Enter missing daily punches manually or sync attendance records
-                from an external DTR database.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+            <article class="kpi-box">
+              <span class="kpi-label">Last Sync Source</span>
+              <strong class="kpi-value">Biometrics_Sync</strong>
+              <span class="kpi-sub">Tracked via Updates table</span>
             </article>
-
-            <article class="module-card module-card-wide">
-              <span class="card-step">2.3</span>
-              <h3>Validate, Clean &amp; Pivot Daily Time Entries</h3>
-              <p>
-                Sort punches chronologically, apply the 10-minute anti-spam
-                filter, and pivot logs into daily shift rows ready for audit.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+            <article class="kpi-box">
+              <span class="kpi-label">Punch Slots / Day</span>
+              <strong class="kpi-value">6 Slots</strong>
+              <span class="kpi-sub">In, Brk1 Out/In, Brk2 Out/In, Out</span>
+            </article>
+            <article class="kpi-box">
+              <span class="kpi-label">Incomplete Days</span>
+              <strong class="kpi-value">4</strong>
+              <span class="kpi-sub">Routed to Stage 3 DTR Audit</span>
             </article>
           </section>
+
+          <nav class="tab-bar" aria-label="Attendance Views">
+            <div class="tab-list" role="tablist">
+              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="pivoted">
+                Pivoted Daily DTR (6 Slots)
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="raw">
+                Raw Time_Entries (18,817)
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <button type="button" class="btn-outline" data-demo-action="Upload Attendance CSV">
+                Upload CSV / Excel
+              </button>
+              <button type="button" class="btn-primary" data-demo-action="Run 10-Min Clean & Pivot">
+                Clean &amp; Pivot Logs
+              </button>
+            </div>
+          </nav>
+
+          <!-- TAB 1: Pivoted Daily DTR -->
+          <section class="data-panel" id="panel-pivoted" data-tab-panel="pivoted">
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>Pivoted Daily Time Entries</h3>
+                  <span class="schema-tag">Time_Entries → 6-Slot Pivot</span>
+                </div>
+                <input
+                  type="search"
+                  id="dtrSearch"
+                  class="filter-input"
+                  placeholder="Filter Employee ID or Name..."
+                  aria-label="Filter DTR records"
+                />
+              </div>
+              <span class="tab-meta">10-minute anti-spam punch filter applied</span>
+            </div>
+            <div class="table-scroll">
+              <table class="db-table">
+                <thead>
+                  <tr>
+                    <th>Employee ID</th>
+                    <th>Employee</th>
+                    <th>Date</th>
+                    <th>1. Time In</th>
+                    <th>2. Brk1 Out</th>
+                    <th>3. Brk1 In</th>
+                    <th>4. Brk2 Out</th>
+                    <th>5. Brk2 In</th>
+                    <th>6. Time Out</th>
+                    <th>State</th>
+                  </tr>
+                </thead>
+                <tbody id="pivotedDtrBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- TAB 2: Raw Time_Entries -->
+          <section class="data-panel" id="panel-raw" data-tab-panel="raw" hidden>
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>Raw Time_Entries Log</h3>
+                  <span class="schema-tag">Sheet: Time_Entries</span>
+                </div>
+              </div>
+              <span class="tab-meta">PK: ID (Employee ID + MMDDYYYY)</span>
+            </div>
+            <div class="table-scroll">
+              <table class="db-table">
+                <thead>
+                  <tr>
+                    <th>ID (Composite PK)</th>
+                    <th>Employee ID</th>
+                    <th>Employee Name</th>
+                    <th>Time Entry</th>
+                  </tr>
+                </thead>
+                <tbody id="rawEntriesBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <p class="notice-bar" id="attendanceNotice" role="status" aria-live="polite">
+            Placeholder preview: displaying sample Time_Entries and 6-slot pivoted DTR rows.
+          </p>
         </main>
       </div>
     </div>

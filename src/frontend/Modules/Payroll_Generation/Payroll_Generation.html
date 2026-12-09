@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
     <link rel="stylesheet" href="../../Header/Header.css" />
     <link rel="stylesheet" href="Payroll_Generation.css" />
+    <link rel="stylesheet" href="../Module_Shared.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -31,54 +32,92 @@
             <div>
               <h2>Payroll Generation &amp; Computation Engine</h2>
               <p>
-                Select cut-off dates, toggle statutory deductions, execute the
-                day-by-day computation engine, and verify draft registers.
+                Spreadsheet DB placeholders for active employee computation using
+                <code>Settings</code> rates, <code>Compensation</code>, <code>Holidays</code>,
+                <code>Overtime</code>, and locking to <code>Generated_Payroll</code>.
               </p>
             </div>
-            <span class="stage-badge">Placeholder · Stage 4</span>
+            <span class="stage-badge">DB Placeholder · Stage 4</span>
           </section>
 
-          <section class="module-grid" aria-label="Payroll Generation Modules">
-            <article class="module-card">
-              <span class="card-step">4.1</span>
-              <h3>Cut-off Dates &amp; Statutory Toggles</h3>
-              <p>
-                Choose the payroll period and enable or exclude SSS, PhilHealth,
-                Pag-IBIG, and withholding tax deductions.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+          <section class="kpi-strip" aria-label="Payroll Run Totals">
+            <article class="kpi-box kpi-dark">
+              <span class="kpi-label">Active Employees</span>
+              <strong class="kpi-value">118</strong>
+              <span class="kpi-sub">Status = "Active" only</span>
             </article>
-
-            <article class="module-card">
-              <span class="card-step">4.2 · Flow 2</span>
-              <h3>Payroll Computation Engine</h3>
-              <p>
-                Run the day-by-day loop: schedule overrides, 10-min anti-spam
-                punches, holiday premiums (+30% / +100%), and 3-day lookback.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+            <article class="kpi-box">
+              <span class="kpi-label">Gross Earnings</span>
+              <strong class="kpi-value">₱1,845,200</strong>
+              <span class="kpi-sub">Basic + Holiday + OT + Allow.</span>
             </article>
-
-            <article class="module-card">
-              <span class="card-step">4.3</span>
-              <h3>Draft Payroll Register &amp; Breakdown</h3>
-              <p>
-                Review Gross Basic, Total Earnings, Total Deductions, and Net
-                Pay per employee or return to DTR Audit if corrections are needed.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+            <article class="kpi-box">
+              <span class="kpi-label">Total Deductions</span>
+              <strong class="kpi-value" id="totalDeductionsKpi">₱232,750</strong>
+              <span class="kpi-sub">Statutory + DTR + Loans</span>
             </article>
-
-            <article class="module-card">
-              <span class="card-step">4.4</span>
-              <h3>Lock &amp; Save Payroll Run</h3>
-              <p>
-                Approve verified payroll registers and lock final employee
-                payroll records to history.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+            <article class="kpi-box">
+              <span class="kpi-label">Draft Net Pay</span>
+              <strong class="kpi-value" id="netPayKpi">₱1,612,450</strong>
+              <span class="kpi-sub">Ready for verification</span>
             </article>
           </section>
+
+          <section class="data-panel">
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>Draft Payroll Register</h3>
+                  <span class="schema-tag">Employees + Compensation + Settings</span>
+                </div>
+                <div class="toggle-group" aria-label="Statutory Toggles">
+                  <label class="toggle-check">
+                    <input type="checkbox" id="toggleSSS" checked />
+                    SSS (12.0%)
+                  </label>
+                  <label class="toggle-check">
+                    <input type="checkbox" id="togglePhilHealth" checked />
+                    PhilHealth (5.0%)
+                  </label>
+                  <label class="toggle-check">
+                    <input type="checkbox" id="togglePagIBIG" checked />
+                    Pag-IBIG (2.0%)
+                  </label>
+                </div>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" class="btn-outline" data-demo-action="Run Computation Engine">
+                  Recompute Draft
+                </button>
+                <button type="button" class="btn-primary" data-demo-action="Lock & Save to Generated_Payroll">
+                  Lock &amp; Save Run
+                </button>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="db-table">
+                <thead>
+                  <tr>
+                    <th>Employee ID</th>
+                    <th>Name</th>
+                    <th class="num">Days</th>
+                    <th class="num">Basic Pay</th>
+                    <th class="num">Holiday / OT</th>
+                    <th class="num">Allowances</th>
+                    <th class="num">Statutory</th>
+                    <th class="num">DTR Ded.</th>
+                    <th class="num">Net Pay</th>
+                  </tr>
+                </thead>
+                <tbody id="payrollRegisterBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <p class="notice-bar" id="payrollGenNotice" role="status" aria-live="polite">
+            Placeholder preview: toggle statutory checkboxes to preview draft Net Pay recalculation.
+          </p>
         </main>
       </div>
     </div>

@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
     <link rel="stylesheet" href="../../Header/Header.css" />
     <link rel="stylesheet" href="Reports_Payslips.css" />
+    <link rel="stylesheet" href="../Module_Shared.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -29,46 +30,132 @@
         <main class="content">
           <section class="module-banner">
             <div>
-              <h2>Distribution &amp; Reporting</h2>
+              <h2>Distribution, Reporting &amp; System Audit</h2>
               <p>
-                Search employee payroll cards, export PDF payslips, and download
-                payroll registers and government remittance reports.
+                Spreadsheet DB placeholders for <code>Generated_Payroll</code> locked runs,
+                employee payslip previews, <code>Updates</code> cache tracker, and
+                <code>Logs</code> audit trail.
               </p>
             </div>
-            <span class="stage-badge">Placeholder · Stage 5</span>
+            <span class="stage-badge">DB Placeholder · Stage 5</span>
           </section>
 
-          <section class="module-grid" aria-label="Distribution and Reporting Modules">
-            <article class="module-card">
-              <span class="card-step">5.1</span>
-              <h3>View / Search Employee Payroll Cards</h3>
-              <p>
-                Inspect individual employee earnings, holiday premiums,
-                deductions, and net pay per locked payroll run.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+          <nav class="tab-bar" aria-label="Reports and System Tables">
+            <div class="tab-list" role="tablist">
+              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="runs">
+                Generated_Payroll &amp; Payslips
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="updates">
+                Updates (Cache Tracker)
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="logs">
+                Logs (Audit Trail)
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <button type="button" class="btn-outline" data-demo-action="Export Gov Remittance CSV">
+                Export Gov Remittances
+              </button>
+              <button type="button" class="btn-primary" data-demo-action="Export PDF Payslips">
+                Export PDF Payslips
+              </button>
+            </div>
+          </nav>
+
+          <!-- TAB 1: Generated_Payroll & Payslip Preview -->
+          <section class="split-grid" id="panel-runs" data-tab-panel="runs">
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Locked Payroll Runs</h3>
+                  <span class="schema-tag">Sheet: Generated_Payroll</span>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>TimeStamp</th>
+                      <th>SSID (Export Sheet ID)</th>
+                      <th>actionBy</th>
+                    </tr>
+                  </thead>
+                  <tbody id="generatedPayrollBody"></tbody>
+                </table>
+              </div>
             </article>
 
-            <article class="module-card">
-              <span class="card-step">5.2</span>
-              <h3>Generate &amp; Export PDF Payslips</h3>
-              <p>
-                Produce formatted black-and-white EJDI PDF payslips for
-                distribution to employees.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
-            </article>
-
-            <article class="module-card module-card-wide">
-              <span class="card-step">5.3</span>
-              <h3>Export Payroll Register &amp; Gov Remittance Reports</h3>
-              <p>
-                Export cut-off payroll registers and SSS, PhilHealth, Pag-IBIG,
-                and BIR remittance summaries in CSV or Excel format.
-              </p>
-              <span class="card-status">Awaiting Backend</span>
+            <article class="data-panel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Employee Payslip Preview</h3>
+                  <span class="schema-tag">B&amp;W Print Layout</span>
+                </div>
+                <select id="payslipEmpSelect" class="filter-select" aria-label="Select employee for payslip">
+                  <option value="21020019">21020019 · Angelica Talucod</option>
+                  <option value="25060121">25060121 · Mark Villanueva</option>
+                  <option value="23040088">23040088 · Clarisse Mendoza</option>
+                </select>
+              </div>
+              <div class="payslip-card" id="payslipPreviewCard"></div>
             </article>
           </section>
+
+          <!-- TAB 2: Updates -->
+          <section class="data-panel" id="panel-updates" data-tab-panel="updates" hidden>
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>Cache Invalidation Tracker</h3>
+                  <span class="schema-tag">Sheet: Updates (7 rows)</span>
+                </div>
+              </div>
+              <span class="tab-meta">Used by PayrollStore to skip unchanged tabs</span>
+            </div>
+            <div class="table-scroll">
+              <table class="db-table">
+                <thead>
+                  <tr>
+                    <th>Table (PK)</th>
+                    <th>UpdatedBy</th>
+                    <th>TimeStamp</th>
+                    <th>Cache State</th>
+                  </tr>
+                </thead>
+                <tbody id="updatesBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- TAB 3: Logs -->
+          <section class="data-panel" id="panel-logs" data-tab-panel="logs" hidden>
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>System Audit Trail</h3>
+                  <span class="schema-tag">Sheet: Logs (0 rows in seed)</span>
+                </div>
+              </div>
+              <span class="tab-meta">Sample preview rows shown</span>
+            </div>
+            <div class="table-scroll">
+              <table class="db-table">
+                <thead>
+                  <tr>
+                    <th>TimeStamp</th>
+                    <th>ActionBy</th>
+                    <th>Type</th>
+                    <th>Data</th>
+                  </tr>
+                </thead>
+                <tbody id="logsBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <p class="notice-bar" id="reportsNotice" role="status" aria-live="polite">
+            Placeholder preview: displaying Generated_Payroll, Updates cache tracker, and Logs audit trail.
+          </p>
         </main>
       </div>
     </div>
