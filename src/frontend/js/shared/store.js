@@ -9,25 +9,37 @@ class PayrollStoreManager {
         this.memoryCache = new Map();
         this.remoteUpdates = new Map();
         this.updatesLoaded = false;
+        this.pendingUpdatesSync = null;
         this.pendingRequests = new Map();
     }
     /**
-     * Fetches the Updates sheet once to obtain the latest remote timestamp per table.
+     * Fetches the Updates sheet once to obtain the latest remote timestamp per table, coalescing concurrent callers.
      */
     async syncUpdates(force = false) {
         if (this.updatesLoaded && !force) {
             return this.remoteUpdates;
         }
-        const rows = await fetchSheetTable("Updates");
-        this.remoteUpdates.clear();
-        for (const row of rows) {
-            if (row.Table) {
-                this.remoteUpdates.set(String(row.Table).trim(), String(row.TimeStamp ?? "").trim());
-            }
+        if (this.pendingUpdatesSync && !force) {
+            return this.pendingUpdatesSync;
         }
-        this.memoryCache.set("Updates", rows);
-        this.updatesLoaded = true;
-        return this.remoteUpdates;
+        this.pendingUpdatesSync = (async () => {
+            try {
+                const rows = await fetchSheetTable("Updates");
+                this.remoteUpdates.clear();
+                for (const row of rows) {
+                    if (row.Table) {
+                        this.remoteUpdates.set(String(row.Table).trim(), String(row.TimeStamp ?? "").trim());
+                    }
+                }
+                this.memoryCache.set("Updates", rows);
+                this.updatesLoaded = true;
+                return this.remoteUpdates;
+            }
+            finally {
+                this.pendingUpdatesSync = null;
+            }
+        })();
+        return this.pendingUpdatesSync;
     }
     /**
      * Returns rows for the requested sheet tab, serving from cache when the remote Updates timestamp matches.

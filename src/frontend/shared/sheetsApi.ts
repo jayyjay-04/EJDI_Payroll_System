@@ -30,20 +30,6 @@ export async function fetchAllSheetTables(): Promise<Record<string, unknown[]>> 
 }
 
 /**
- * Fetches all Google Sheet tabs in a single batch request from Apps Script.
- */
-export async function fetchAllSheetTables(): Promise<Record<string, unknown[]>> {
-  const url = `${APPS_SCRIPT_URL}?action=getAll`;
-  const res = await fetch(url);
-  const json = await res.json();
-
-  if (!json.ok) {
-    throw new Error(json.error || "Failed to load all tables");
-  }
-  return json.data as Record<string, unknown[]>;
-}
-
-/**
  * Sends row mutations (append, update, or replace) to Google Apps Script using text/plain to bypass CORS preflight.
  */
 export async function postSheetMutation(payload: {
