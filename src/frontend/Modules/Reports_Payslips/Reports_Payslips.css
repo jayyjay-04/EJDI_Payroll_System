@@ -183,3 +183,6 @@ body {
     display: none;
   }
 }
+
+.table-scroll { flex: none; min-height: auto; overflow: visible; }
+.content { overflow: visible; }
