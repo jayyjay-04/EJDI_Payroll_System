@@ -212,3 +212,5 @@ async function initLandingPage() {
     setNotice(`Loaded ${activeEmployees.length} active employees across ${cutoffs.length} cutoff periods.`);
 }
 void initLandingPage();
+import { initTheme } from "../../shared/theme.js";
+initTheme();

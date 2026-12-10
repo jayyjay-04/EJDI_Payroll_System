@@ -352,3 +352,6 @@ async function initAttendanceDtr(): Promise<void> {
 }
 
 void initAttendanceDtr();
+
+import { initTheme } from "../../shared/theme.js";
+initTheme();

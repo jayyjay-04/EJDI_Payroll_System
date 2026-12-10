@@ -324,3 +324,5 @@ async function initDtrAudit() {
     });
 }
 void initDtrAudit();
+import { initTheme } from "../../shared/theme.js";
+initTheme();

@@ -209,3 +209,5 @@ async function initPayrollGeneration() {
     });
 }
 void initPayrollGeneration();
+import { initTheme } from "../../shared/theme.js";
+initTheme();

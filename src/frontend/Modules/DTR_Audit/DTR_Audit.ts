@@ -408,3 +408,6 @@ async function initDtrAudit(): Promise<void> {
 }
 
 void initDtrAudit();
+
+import { initTheme } from "../../shared/theme.js";
+initTheme();

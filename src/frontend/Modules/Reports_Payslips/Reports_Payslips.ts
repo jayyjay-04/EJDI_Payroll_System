@@ -197,3 +197,6 @@ async function initReportsPayslips(): Promise<void> {
 }
 
 void initReportsPayslips();
+
+import { initTheme } from "../../shared/theme.js";
+initTheme();

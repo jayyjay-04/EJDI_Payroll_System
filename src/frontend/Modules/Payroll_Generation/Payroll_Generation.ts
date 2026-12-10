@@ -267,3 +267,6 @@ async function initPayrollGeneration(): Promise<void> {
 }
 
 void initPayrollGeneration();
+
+import { initTheme } from "../../shared/theme.js";
+initTheme();

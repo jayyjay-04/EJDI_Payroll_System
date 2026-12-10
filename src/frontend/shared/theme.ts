@@ -3,6 +3,7 @@ export function initTheme(): void {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
   const theme = stored === "dark" || stored === "light" ? stored : prefersDark ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", theme);
+  mountThemeToggle();
   syncThemeToggle(theme);
 }
 
@@ -19,11 +20,61 @@ export function getActiveTheme(): string {
 }
 
 function syncThemeToggle(theme: string): void {
-  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]");
-  buttons.forEach((btn) => {
+  const btn = document.getElementById("ejdi-global-theme-toggle");
+  if (btn) {
     btn.textContent = theme === "dark" ? "LIGHT MODE" : "DARK MODE";
     btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
-  });
+  }
 }
 
-initTheme();
+function injectToggleStyle(): void {
+  if (document.getElementById("ejdi-theme-toggle-style")) return;
+  const style = document.createElement("style");
+  style.id = "ejdi-theme-toggle-style";
+  style.textContent = "@media print { #ejdi-global-theme-toggle { display: none !important; } }";
+  document.head.appendChild(style);
+}
+
+function mountThemeToggle(): void {
+  injectToggleStyle();
+  if (document.getElementById("ejdi-global-theme-toggle")) return;
+  const create = (): void => {
+    if (document.getElementById("ejdi-global-theme-toggle")) return;
+    const btn = document.createElement("button");
+    btn.id = "ejdi-global-theme-toggle";
+    btn.type = "button";
+    btn.setAttribute("data-theme-toggle", "");
+    btn.style.position = "fixed";
+    btn.style.bottom = "16px";
+    btn.style.right = "16px";
+    btn.style.zIndex = "9999";
+    btn.style.background = "var(--accent-fill, #0a0a0a)";
+    btn.style.color = "var(--accent-text, #ffffff)";
+    btn.style.border = "1px solid var(--border-strong, #0a0a0a)";
+    btn.style.padding = "8px 14px";
+    btn.style.fontSize = "11px";
+    btn.style.fontWeight = "700";
+    btn.style.letterSpacing = "0.08em";
+    btn.style.textTransform = "uppercase";
+    btn.style.cursor = "pointer";
+    btn.addEventListener("click", toggleTheme);
+    document.body.appendChild(btn);
+    syncThemeToggle(getActiveTheme());
+  };
+  if (document.body) {
+    create();
+  } else {
+    document.addEventListener("DOMContentLoaded", create, { once: true });
+  }
+}
+
+const stored = localStorage.getItem("ejdi_theme");
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+const initial = stored === "dark" || stored === "light" ? stored : prefersDark ? "dark" : "light";
+document.documentElement.setAttribute("data-theme", initial);
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => mountThemeToggle(), { once: true });
+} else {
+  mountThemeToggle();
+}

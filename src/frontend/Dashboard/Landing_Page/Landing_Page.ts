@@ -271,3 +271,6 @@ async function initLandingPage(): Promise<void> {
 }
 
 void initLandingPage();
+
+import { initTheme } from "../../shared/theme.js";
+initTheme();

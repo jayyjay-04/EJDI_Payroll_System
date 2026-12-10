@@ -616,3 +616,6 @@ async function initMasterData(): Promise<void> {
 }
 
 void initMasterData();
+
+import { initTheme } from "../../shared/theme.js";
+initTheme();

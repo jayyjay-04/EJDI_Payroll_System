@@ -472,3 +472,5 @@ async function initMasterData() {
     await loadAllStage1Tables(false);
 }
 void initMasterData();
+import { initTheme } from "../../shared/theme.js";
+initTheme();

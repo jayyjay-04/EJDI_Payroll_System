@@ -162,3 +162,5 @@ async function initReportsPayslips() {
     });
 }
 void initReportsPayslips();
+import { initTheme } from "../../shared/theme.js";
+initTheme();

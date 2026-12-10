@@ -255,3 +255,5 @@ async function initAttendanceDtr() {
     searchInput?.addEventListener("input", () => renderPivoted(rows));
 }
 void initAttendanceDtr();
+import { initTheme } from "../../shared/theme.js";
+initTheme();

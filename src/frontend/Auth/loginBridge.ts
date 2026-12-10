@@ -244,3 +244,6 @@ async function initLoginBridge(): Promise<void> {
 }
 
 void initLoginBridge();
+
+import { initTheme } from "../shared/theme.js";
+initTheme();
