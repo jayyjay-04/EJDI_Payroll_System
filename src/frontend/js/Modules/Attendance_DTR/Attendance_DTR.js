@@ -205,15 +205,33 @@ async function initAttendanceDtr() {
     let entries = [];
     let employees = [];
     let rows = [];
-    const reload = async () => {
-        setNotice("Loading Time_Entries and Employees from Google Sheets...");
+    const reload = async (forceRefresh = false) => {
+        setNotice(forceRefresh
+            ? "Force refreshing Time_Entries and Employees from Google Sheets..."
+            : "Loading Time_Entries and Employees from Google Sheets...");
         try {
             const [entryData, empData] = await Promise.all([
                 PayrollStore.getTable("Time_Entries", {
-                    forceRefresh: true,
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        entries = freshRows;
+                        rows = pivotTimeEntries(entries, employees);
+                        populateKpis(entries, rows);
+                        renderPivoted(rows);
+                        renderRaw(entries);
+                        setNotice(`Revalidated Time_Entries: ${entries.length} time entries, ${employees.length} employees.`);
+                    },
                 }),
                 PayrollStore.getTable("Employees", {
-                    forceRefresh: true,
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        employees = freshRows;
+                        rows = pivotTimeEntries(entries, employees);
+                        populateKpis(entries, rows);
+                        renderPivoted(rows);
+                        renderRaw(entries);
+                        setNotice(`Revalidated Employees: ${entries.length} time entries, ${employees.length} employees.`);
+                    },
                 }),
             ]);
             entries = entryData;
@@ -230,9 +248,9 @@ async function initAttendanceDtr() {
     };
     await reload();
     setupTabs();
-    setupBiometricsSync(notice, reload);
+    setupBiometricsSync(notice, () => reload(true));
     setupCsvUpload();
-    setupCleanPivot(reload);
+    setupCleanPivot(() => reload(true));
     const searchInput = document.getElementById("dtrSearch");
     searchInput?.addEventListener("input", () => renderPivoted(rows));
 }

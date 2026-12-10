@@ -290,15 +290,39 @@ async function initAttendanceDtr(): Promise<void> {
   let employees: EmployeeRow[] = [];
   let rows: PivotedDtrRow[] = [];
 
-  const reload = async (): Promise<void> => {
-    setNotice("Loading Time_Entries and Employees from Google Sheets...");
+  const reload = async (forceRefresh = false): Promise<void> => {
+    setNotice(
+      forceRefresh
+        ? "Force refreshing Time_Entries and Employees from Google Sheets..."
+        : "Loading Time_Entries and Employees from Google Sheets..."
+    );
     try {
       const [entryData, empData] = await Promise.all([
         PayrollStore.getTable<RawTimeEntryRow>("Time_Entries", {
-          forceRefresh: true,
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            entries = freshRows as RawTimeEntryRow[];
+            rows = pivotTimeEntries(entries, employees);
+            populateKpis(entries, rows);
+            renderPivoted(rows);
+            renderRaw(entries);
+            setNotice(
+              `Revalidated Time_Entries: ${entries.length} time entries, ${employees.length} employees.`
+            );
+          },
         }),
         PayrollStore.getTable<EmployeeRow>("Employees", {
-          forceRefresh: true,
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            employees = freshRows as EmployeeRow[];
+            rows = pivotTimeEntries(entries, employees);
+            populateKpis(entries, rows);
+            renderPivoted(rows);
+            renderRaw(entries);
+            setNotice(
+              `Revalidated Employees: ${entries.length} time entries, ${employees.length} employees.`
+            );
+          },
         }),
       ]);
       entries = entryData;
@@ -318,9 +342,9 @@ async function initAttendanceDtr(): Promise<void> {
   await reload();
 
   setupTabs();
-  setupBiometricsSync(notice, reload);
+  setupBiometricsSync(notice, () => reload(true));
   setupCsvUpload();
-  setupCleanPivot(reload);
+  setupCleanPivot(() => reload(true));
 
   const searchInput = document.getElementById("dtrSearch") as HTMLInputElement | null;
   searchInput?.addEventListener("input", () => renderPivoted(rows));
