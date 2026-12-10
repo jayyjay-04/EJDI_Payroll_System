@@ -186,3 +186,5 @@ body {
 
 .table-scroll { flex: none; min-height: auto; overflow: visible; }
 .content { overflow: visible; }
+
+[data-tab-panel][hidden] { display: none !important; }
