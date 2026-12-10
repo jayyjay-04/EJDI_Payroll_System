@@ -14,10 +14,16 @@ export function toggleTheme(): void {
   syncThemeToggle(next);
 }
 
+export function getActiveTheme(): string {
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
 function syncThemeToggle(theme: string): void {
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]");
   buttons.forEach((btn) => {
-    btn.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+    btn.textContent = theme === "dark" ? "LIGHT MODE" : "DARK MODE";
     btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
   });
 }
+
+initTheme();

@@ -12,10 +12,14 @@ export function toggleTheme() {
     localStorage.setItem("ejdi_theme", next);
     syncThemeToggle(next);
 }
+export function getActiveTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
 function syncThemeToggle(theme) {
     const buttons = document.querySelectorAll("[data-theme-toggle]");
     buttons.forEach((btn) => {
-        btn.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+        btn.textContent = theme === "dark" ? "LIGHT MODE" : "DARK MODE";
         btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
     });
 }
+initTheme();
