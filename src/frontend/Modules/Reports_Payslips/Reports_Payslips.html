@@ -32,12 +32,11 @@
             <div>
               <h2>Distribution, Reporting &amp; System Audit</h2>
               <p>
-                Spreadsheet DB placeholders for <code>Generated_Payroll</code> locked runs,
-                employee payslip previews, <code>Updates</code> cache tracker, and
-                <code>Logs</code> audit trail.
+                Live <code>Generated_Payroll</code> locked runs, employee payslip
+                previews, <code>Updates</code> cache tracker, and <code>Logs</code>
+                audit trail from Google Sheets.
               </p>
             </div>
-            <span class="stage-badge">DB Placeholder · Stage 5</span>
           </section>
 
           <nav class="tab-bar" aria-label="Reports and System Tables">
@@ -53,10 +52,10 @@
               </button>
             </div>
             <div class="toolbar-right">
-              <button type="button" class="btn-outline" data-demo-action="Export Gov Remittance CSV">
+              <button type="button" class="btn-outline" data-action="export-gov-csv">
                 Export Gov Remittances
               </button>
-              <button type="button" class="btn-primary" data-demo-action="Export PDF Payslips">
+              <button type="button" class="btn-primary" data-action="export-pdf-payslips">
                 Export PDF Payslips
               </button>
             </div>
@@ -107,7 +106,7 @@
               <div class="toolbar-left">
                 <div class="panel-title-group">
                   <h3>Cache Invalidation Tracker</h3>
-                  <span class="schema-tag">Sheet: Updates (7 rows)</span>
+                  <span class="schema-tag">Sheet: Updates</span>
                 </div>
               </div>
               <span class="tab-meta">Used by PayrollStore to skip unchanged tabs</span>
@@ -133,10 +132,10 @@
               <div class="toolbar-left">
                 <div class="panel-title-group">
                   <h3>System Audit Trail</h3>
-                  <span class="schema-tag">Sheet: Logs (0 rows in seed)</span>
+                  <span class="schema-tag">Sheet: Logs</span>
                 </div>
               </div>
-              <span class="tab-meta">Sample preview rows shown</span>
+              <span class="tab-meta">Live audit trail from Google Sheets</span>
             </div>
             <div class="table-scroll">
               <table class="db-table">
@@ -154,7 +153,7 @@
           </section>
 
           <p class="notice-bar" id="reportsNotice" role="status" aria-live="polite">
-            Placeholder preview: displaying Generated_Payroll, Updates cache tracker, and Logs audit trail.
+            Live reporting data loading from Google Sheets...
           </p>
         </main>
       </div>
@@ -162,6 +161,6 @@
 
     <script src="../../js/Sidebar/Sidebar.js"></script>
     <script src="../../js/Header/Header.js"></script>
-    <script src="../../js/Modules/Reports_Payslips/Reports_Payslips.js"></script>
+    <script type="module" src="../../js/Modules/Reports_Payslips/Reports_Payslips.js"></script>
   </body>
 </html>
