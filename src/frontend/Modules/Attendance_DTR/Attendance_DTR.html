@@ -32,32 +32,31 @@
             <div>
               <h2>Attendance &amp; DTR Input</h2>
               <p>
-                Spreadsheet DB placeholders for raw <code>Time_Entries</code> punches,
-                10-minute anti-spam filtering, and 6-slot pivoted daily DTR rows.
+                Live biometric punch ingestion with 10-minute anti-spam filtering
+                and 6-slot pivoted daily DTR rows from Google Sheets.
               </p>
             </div>
-            <span class="stage-badge">DB Placeholder · Stage 2</span>
           </section>
 
           <section class="kpi-strip" aria-label="Attendance Summary">
             <article class="kpi-box kpi-dark">
               <span class="kpi-label">Total Time_Entries</span>
-              <strong class="kpi-value">18,817</strong>
+              <strong class="kpi-value" id="totalEntriesValue">18,817</strong>
               <span class="kpi-sub">Raw biometric &amp; uploaded punches</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Last Sync Source</span>
-              <strong class="kpi-value">Biometrics_Sync</strong>
+              <strong class="kpi-value" id="lastSyncSourceValue">Biometrics_Sync</strong>
               <span class="kpi-sub">Tracked via Updates table</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Punch Slots / Day</span>
-              <strong class="kpi-value">6 Slots</strong>
+              <strong class="kpi-value" id="slotsPerDayValue">6 Slots</strong>
               <span class="kpi-sub">In, Brk1 Out/In, Brk2 Out/In, Out</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Incomplete Days</span>
-              <strong class="kpi-value">4</strong>
+              <strong class="kpi-value" id="incompleteDaysValue">4</strong>
               <span class="kpi-sub">Routed to Stage 3 DTR Audit</span>
             </article>
           </section>
@@ -72,11 +71,14 @@
               </button>
             </div>
             <div class="toolbar-right">
-              <button type="button" class="btn-outline" data-demo-action="Upload Attendance CSV">
+              <button type="button" class="btn-outline" data-action="upload-csv">
                 Upload CSV / Excel
               </button>
-              <button type="button" class="btn-primary" data-demo-action="Run 10-Min Clean & Pivot">
+              <button type="button" class="btn-primary" data-action="clean-pivot">
                 Clean &amp; Pivot Logs
+              </button>
+              <button type="button" class="btn-primary" data-action="sync-biometrics">
+                Sync from Device
               </button>
             </div>
           </nav>
@@ -147,7 +149,7 @@
           </section>
 
           <p class="notice-bar" id="attendanceNotice" role="status" aria-live="polite">
-            Placeholder preview: displaying sample Time_Entries and 6-slot pivoted DTR rows.
+            Loading live Time_Entries from Google Sheets...
           </p>
         </main>
       </div>
