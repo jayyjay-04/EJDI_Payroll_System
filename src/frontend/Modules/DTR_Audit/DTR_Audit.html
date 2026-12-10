@@ -32,28 +32,26 @@
             <div>
               <h2>DTR Audit &amp; Adjustments</h2>
               <p>
-                Spreadsheet DB placeholders for shift evaluation flags,
-                <code>TimeEntry_Dispute</code> (Corrections &amp; Paid Leaves), and
-                approved <code>Overtime</code> hours.
+                Live shift evaluation flags, <code>TimeEntry_Dispute</code> corrections
+                and paid leaves, and approved <code>Overtime</code> hours from Google Sheets.
               </p>
             </div>
-            <span class="stage-badge">DB Placeholder · Stage 3</span>
           </section>
 
           <section class="kpi-strip" aria-label="DTR Audit Metrics">
             <article class="kpi-box kpi-dark">
               <span class="kpi-label">Flagged Shifts</span>
-              <strong class="kpi-value">7</strong>
+              <strong class="kpi-value" id="flaggedShiftsValue">7</strong>
               <span class="kpi-sub">Late, UT, Overbreak, Missing</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">TimeEntry_Dispute</span>
-              <strong class="kpi-value">94</strong>
+              <strong class="kpi-value" id="disputeCountValue">94</strong>
               <span class="kpi-sub">Correction &amp; LEAVE rows</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Approved Overtime</span>
-              <strong class="kpi-value">663</strong>
+              <strong class="kpi-value" id="overtimeCountValue">663</strong>
               <span class="kpi-sub">Rows in Overtime sheet</span>
             </article>
             <article class="kpi-box">
@@ -69,17 +67,17 @@
                 Shift Evaluation Flags
               </button>
               <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="disputes">
-                TimeEntry_Dispute (94)
+                TimeEntry_Dispute
               </button>
               <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="overtime">
-                Overtime (663)
+                Overtime
               </button>
             </div>
             <div class="toolbar-right">
-              <button type="button" class="btn-outline" data-demo-action="File Dispute / Leave">
+              <button type="button" class="btn-outline" data-action="file-dispute">
                 + Dispute / Leave
               </button>
-              <button type="button" class="btn-primary" data-demo-action="Finalize DTR for Cut-off">
+              <button type="button" class="btn-primary" data-action="finalize-dtr">
                 Finalize DTR
               </button>
             </div>
@@ -159,7 +157,7 @@
                   <span class="schema-tag">Sheet: Overtime</span>
                 </div>
               </div>
-              <button type="button" class="btn-outline" data-demo-action="Add Approved OT">
+              <button type="button" class="btn-outline" data-action="add-ot-record">
                 + Add OT Record
               </button>
             </div>
@@ -180,7 +178,7 @@
           </section>
 
           <p class="notice-bar" id="auditNotice" role="status" aria-live="polite">
-            Placeholder preview: displaying sample Shift Flags, TimeEntry_Dispute, and Overtime records.
+            Live audit data loading from Google Sheets...
           </p>
         </main>
       </div>
@@ -188,6 +186,6 @@
 
     <script src="../../js/Sidebar/Sidebar.js"></script>
     <script src="../../js/Header/Header.js"></script>
-    <script src="../../js/Modules/DTR_Audit/DTR_Audit.js"></script>
+    <script type="module" src="../../js/Modules/DTR_Audit/DTR_Audit.js"></script>
   </body>
 </html>
