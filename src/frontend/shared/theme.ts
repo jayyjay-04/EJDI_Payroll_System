@@ -35,36 +35,42 @@ function injectToggleStyle(): void {
   document.head.appendChild(style);
 }
 
+function createFixed(): void {
+  if (document.getElementById("ejdi-global-theme-toggle")) return;
+  const btn = document.createElement("button");
+  btn.id = "ejdi-global-theme-toggle";
+  btn.type = "button";
+  btn.setAttribute("data-theme-toggle", "");
+  btn.style.position = "fixed";
+  btn.style.top = "16px";
+  btn.style.right = "16px";
+  btn.style.zIndex = "9999";
+  btn.style.background = "var(--accent-fill, #0a0a0a)";
+  btn.style.color = "var(--accent-text, #ffffff)";
+  btn.style.border = "1px solid var(--border-strong, #0a0a0a)";
+  btn.style.padding = "8px 14px";
+  btn.style.fontSize = "11px";
+  btn.style.fontWeight = "700";
+  btn.style.letterSpacing = "0.08em";
+  btn.style.textTransform = "uppercase";
+  btn.style.cursor = "pointer";
+  btn.addEventListener("click", toggleTheme);
+  document.body.appendChild(btn);
+  syncThemeToggle(getActiveTheme());
+}
+
 function mountThemeToggle(): void {
   injectToggleStyle();
-  if (document.getElementById("ejdi-global-theme-toggle")) return;
-  const create = (): void => {
-    if (document.getElementById("ejdi-global-theme-toggle")) return;
-    const btn = document.createElement("button");
-    btn.id = "ejdi-global-theme-toggle";
-    btn.type = "button";
-    btn.setAttribute("data-theme-toggle", "");
-    btn.style.position = "fixed";
-    btn.style.top = "16px";
-    btn.style.right = "16px";
-    btn.style.zIndex = "9999";
-    btn.style.background = "var(--accent-fill, #0a0a0a)";
-    btn.style.color = "var(--accent-text, #ffffff)";
-    btn.style.border = "1px solid var(--border-strong, #0a0a0a)";
-    btn.style.padding = "8px 14px";
-    btn.style.fontSize = "11px";
-    btn.style.fontWeight = "700";
-    btn.style.letterSpacing = "0.08em";
-    btn.style.textTransform = "uppercase";
-    btn.style.cursor = "pointer";
-    btn.addEventListener("click", toggleTheme);
-    document.body.appendChild(btn);
+  const existing = document.getElementById("ejdi-global-theme-toggle");
+  if (existing) {
     syncThemeToggle(getActiveTheme());
-  };
+    existing.addEventListener("click", toggleTheme);
+    return;
+  }
   if (document.body) {
-    create();
+    createFixed();
   } else {
-    document.addEventListener("DOMContentLoaded", create, { once: true });
+    document.addEventListener("DOMContentLoaded", createFixed, { once: true });
   }
 }
 
