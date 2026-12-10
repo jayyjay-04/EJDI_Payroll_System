@@ -170,25 +170,20 @@ async function initLoginBridge() {
                 return;
             }
         }
-        const matchedUser = accessRecords.find((rec) => {
-            const recRole = String(rec.Access ?? "").trim();
-            const recEmail = String(rec.Email ?? "").trim().toLowerCase();
-            const recEmpId = String(rec["Employee ID"] ?? "").trim().toLowerCase();
-            return recRole === role && (recEmail === identifier || (recEmpId !== "" && recEmpId === identifier));
+        const response = await fetch("https://script.google.com/macros/s/AKfycbxE9_fxaI-tnj6PWQa1Rbfhq0zc2QOhMF9JnjONtHPcoIHxH4XOyXauXrEZwVdXqvWNtQ/exec", {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "verifyLogin", role, email: identifier, password }),
         });
-        if (!matchedUser) {
-            showMessage("Invalid role or unregistered Email / Employee ID.", true);
-            return;
-        }
-        const expectedPassword = String(matchedUser.Password ?? "");
-        if (expectedPassword && password !== expectedPassword) {
-            showMessage("Incorrect password for this account. Please retry.", true);
+        const result = await response.json();
+        if (!result.ok || !result.authorized) {
+            showMessage("Invalid credentials. Please retry.", true);
             passwordInput.focus();
             return;
         }
-        showMessage(`Verified (${matchedUser.Access}). Entering EJDI Payroll System...`);
+        showMessage(`Verified (${result.role}). Entering EJDI Payroll System...`);
         window.setTimeout(() => {
-            createSessionAndRedirect(matchedUser.Access, matchedUser.Email, Boolean(rememberCheckbox?.checked));
+            createSessionAndRedirect(result.role, result.email, Boolean(rememberCheckbox?.checked));
         }, 250);
     });
 }
