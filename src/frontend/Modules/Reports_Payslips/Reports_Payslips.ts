@@ -1,171 +1,198 @@
-(() => {
-  interface PayslipSample {
-    name: string;
-    role: string;
-    basic: string;
-    holidayOt: string;
-    allowances: string;
-    statutory: string;
-    dtrDed: string;
-    net: string;
-  }
+import { PayrollStore } from "../../shared/store.js";
+import { formatEmployeeName } from "../../shared/dateUtils.js";
 
-  const payslips: Record<string, PayslipSample> = {
-    "21020019": {
-      name: "Angelica Talucod",
-      role: "Role 14 · Schedule: Default",
-      basic: "₱8,250.00",
-      holidayOt: "₱1,481.25",
-      allowances: "₱1,500.00",
-      statutory: "−₱910.00",
-      dtrDed: "₱0.00",
-      net: "₱10,321.25",
-    },
-    "25060121": {
-      name: "Mark Villanueva",
-      role: "Role 0 · Schedule: A",
-      basic: "₱6,800.00",
-      holidayOt: "₱1,275.00",
-      allowances: "₱1,000.00",
-      statutory: "−₱885.00",
-      dtrDed: "−₱140.00",
-      net: "₱8,050.00",
-    },
-    "23040088": {
-      name: "Clarisse Mendoza",
-      role: "Role 4 · Schedule: Default",
-      basic: "₱7,700.00",
-      holidayOt: "₱0.00",
-      allowances: "₱1,200.00",
-      statutory: "−₱900.00",
-      dtrDed: "−₱85.00",
-      net: "₱7,915.00",
-    },
-  };
+interface GeneratedPayrollRow {
+  TimeStamp: string;
+  SSID: string;
+  actionBy: string;
+}
 
-  function renderGeneratedPayroll(): void {
-    const tbody = document.getElementById("generatedPayrollBody");
-    if (!tbody) return;
-    tbody.innerHTML = `
+interface UpdateRow {
+  Table: string;
+  UpdatedBy: string;
+  TimeStamp: string;
+}
+
+interface LogRow {
+  TimeStamp: string;
+  ActionBy: string;
+  Type: string;
+  Data: string;
+}
+
+interface EmployeeRow {
+  "Employee ID": number;
+  Name: string;
+}
+
+function renderGeneratedPayroll(rows: GeneratedPayrollRow[]): void {
+  const tbody = document.getElementById("generatedPayrollBody");
+  if (!tbody) return;
+  tbody.innerHTML = rows
+    .map(
+      (r) => `
       <tr>
-        <td class="mono">2026-11-30 18:10:22</td>
-        <td class="mono">1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms</td>
-        <td>lsantos.ejdalanon@gmail.com</td>
-      </tr>
+        <td class="mono">${r.TimeStamp}</td>
+        <td class="mono">${r.SSID}</td>
+        <td>${r.actionBy}</td>
+      </tr>`
+    )
+    .join("");
+}
+
+function renderUpdates(rows: UpdateRow[]): void {
+  const tbody = document.getElementById("updatesBody");
+  if (!tbody) return;
+  tbody.innerHTML = rows
+    .map(
+      (r) => `
       <tr>
-        <td class="mono">2026-11-15 17:45:09</td>
-        <td class="mono">1AbCdEfG9876543210ZyXwVuTsRqPoNmLkJiHgFeDcBa</td>
-        <td>hr.manager@ejdalanon.com</td>
-      </tr>
+        <td class="mono"><strong>${r.Table}</strong></td>
+        <td>${r.UpdatedBy}</td>
+        <td class="mono">${r.TimeStamp}</td>
+        <td><span class="pill pill-dark">Cached</span></td>
+      </tr>`
+    )
+    .join("");
+}
+
+function renderLogs(rows: LogRow[]): void {
+  const tbody = document.getElementById("logsBody");
+  if (!tbody) return;
+  tbody.innerHTML = rows
+    .map(
+      (r) => `
       <tr>
-        <td class="mono">2026-10-31 18:02:41</td>
-        <td class="mono">1QwErTyUiOpAsDfGhJkLzXcVbNm1234567890AbCdEf</td>
-        <td>lsantos.ejdalanon@gmail.com</td>
-      </tr>
-    `;
-  }
+        <td class="mono">${r.TimeStamp}</td>
+        <td>${r.ActionBy}</td>
+        <td><span class="pill pill-outline">${r.Type}</span></td>
+        <td class="mono">${r.Data}</td>
+      </tr>`
+    )
+    .join("");
+}
 
-  function renderPayslip(): void {
-    const select = document.getElementById("payslipEmpSelect") as HTMLSelectElement | null;
-    const card = document.getElementById("payslipPreviewCard");
-    if (!select || !card) return;
+function populatePayslipSelect(employees: EmployeeRow[]): void {
+  const select = document.getElementById("payslipEmpSelect") as HTMLSelectElement | null;
+  if (!select) return;
+  select.innerHTML = employees
+    .map((e) => `<option value="${e["Employee ID"]}">${formatEmployeeName(e.Name)} (${e["Employee ID"]})</option>`)
+    .join("");
+}
 
-    const id = select.value;
-    const p = payslips[id] || payslips["21020019"];
-
-    card.innerHTML = `
-      <div class="payslip-header">
-        <div>
-          <strong>EJDalanon Incorporated</strong>
-          <div class="tab-meta">${p.name} (ID: ${id})</div>
-          <div class="tab-meta">${p.role}</div>
-        </div>
-        <span class="pill pill-dark">NET: ${p.net}</span>
+function renderPayslip(employees: EmployeeRow[]): void {
+  const select = document.getElementById("payslipEmpSelect") as HTMLSelectElement | null;
+  const card = document.getElementById("payslipPreviewCard");
+  if (!select || !card) return;
+  const id = select.value;
+  const emp = employees.find((e) => String(e["Employee ID"]) === id);
+  const name = emp ? formatEmployeeName(emp.Name) : id;
+  card.innerHTML = `
+    <div class="payslip-header">
+      <div>
+        <strong>EJDalanon Incorporated</strong>
+        <div class="tab-meta">${name} (ID: ${id})</div>
       </div>
-      <div class="payslip-rows">
-        <div>
-          <div class="payslip-line"><span>Basic Pay</span><strong>${p.basic}</strong></div>
-          <div class="payslip-line"><span>Holiday &amp; OT</span><strong>${p.holidayOt}</strong></div>
-          <div class="payslip-line"><span>Allowances</span><strong>${p.allowances}</strong></div>
-        </div>
-        <div>
-          <div class="payslip-line"><span>Statutory (SSS/PH/PI)</span><strong>${p.statutory}</strong></div>
-          <div class="payslip-line"><span>DTR Deductions</span><strong>${p.dtrDed}</strong></div>
-          <div class="payslip-line"><span><strong>Net Take-Home</strong></span><strong>${p.net}</strong></div>
-        </div>
-      </div>
-    `;
-  }
+      <span class="pill pill-dark">NET: —</span>
+    </div>
+    <div class="payslip-rows">
+      <div><div class="payslip-line"><span>Basic Pay</span><strong>—</strong></div></div>
+      <div><div class="payslip-line"><span>Net Take-Home</span><strong>—</strong></div></div>
+    </div>
+  `;
+}
 
-  function renderUpdates(): void {
-    const tbody = document.getElementById("updatesBody");
-    if (!tbody) return;
-    const rows = [
-      { table: "Employees", by: "HR_App", ts: "2026-12-09 08:15:00" },
-      { table: "Time_Entries", by: "Biometrics_Sync", ts: "2026-12-09 09:00:12" },
-      { table: "TimeEntry_Dispute", by: "App_Upload", ts: "2026-12-09 09:20:44" },
-      { table: "Overtime", by: "HR_App_Batch", ts: "2026-12-08 18:12:00" },
-      { table: "Compensation", by: "HR_App", ts: "2026-12-01 10:05:33" },
-      { table: "Schedules", by: "HR_App", ts: "2026-11-28 14:22:10" },
-      { table: "Generated_Payroll", by: "lsantos.ejdalanon@gmail.com", ts: "2026-11-30 18:10:22" },
-    ];
-    tbody.innerHTML = rows
-      .map(
-        (r) => `
-        <tr>
-          <td class="mono"><strong>${r.table}</strong></td>
-          <td>${r.by}</td>
-          <td class="mono">${r.ts}</td>
-          <td><span class="pill pill-dark">Cached</span></td>
-        </tr>`
-      )
-      .join("");
-  }
-
-  function renderLogs(): void {
-    const tbody = document.getElementById("logsBody");
-    if (!tbody) return;
-    tbody.innerHTML = `
-      <tr>
-        <td class="mono">2026-12-09 09:21:00</td>
-        <td>lsantos.ejdalanon@gmail.com</td>
-        <td><span class="pill pill-outline">SCHEMA_INIT</span></td>
-        <td class="mono">{"status":"placeholder","tables":15}</td>
-      </tr>
-    `;
-  }
-
-  function setupTabs(): void {
-    const tabButtons = document.querySelectorAll<HTMLButtonElement>(".tab-btn[data-tab]");
-    const panels = document.querySelectorAll<HTMLElement>("[data-tab-panel]");
-    tabButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = btn.dataset.tab;
-        tabButtons.forEach((b) => {
-          const match = b.dataset.tab === target;
-          b.classList.toggle("active", match);
-          b.setAttribute("aria-selected", String(match));
-        });
-        panels.forEach((p) => {
-          p.hidden = p.dataset.tabPanel !== target;
-        });
+function setupTabs(): void {
+  const tabButtons = document.querySelectorAll<HTMLButtonElement>(".tab-btn[data-tab]");
+  const panels = document.querySelectorAll<HTMLElement>("[data-tab-panel]");
+  tabButtons.forEach((btn) => {
+    const target = btn.dataset.tab;
+    btn.addEventListener("click", () => {
+      tabButtons.forEach((b) => {
+        const match = b.dataset.tab === target;
+        b.classList.toggle("active", match);
+        b.setAttribute("aria-selected", String(match));
+      });
+      panels.forEach((p) => {
+        p.hidden = p.dataset.tabPanel !== target;
       });
     });
-  }
-
-  const notice = document.getElementById("reportsNotice");
-  document.querySelectorAll<HTMLButtonElement>("[data-demo-action]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (notice) {
-        notice.textContent = `Placeholder action "${btn.dataset.demoAction}" triggered — awaiting PDF/CSV export backend.`;
-      }
-    });
   });
+}
 
-  renderGeneratedPayroll();
-  renderPayslip();
-  renderUpdates();
-  renderLogs();
+async function initReportsPayslips(): Promise<void> {
+  const notice = document.getElementById("reportsNotice");
+  const setNotice = (message: string): void => {
+    if (notice) notice.textContent = message;
+  };
+  setNotice("Loading reports data from Google Sheets...");
+
+  let generated: GeneratedPayrollRow[] = [];
+  let updates: UpdateRow[] = [];
+  let logs: LogRow[] = [];
+  let employees: EmployeeRow[] = [];
+
+  const reload = async (forceRefresh = false): Promise<void> => {
+    setNotice("Loading reports data from Google Sheets...");
+    try {
+      const [gpData, updData, logData, empData] = await Promise.all([
+        PayrollStore.getTable<GeneratedPayrollRow>("Generated_Payroll", {
+          forceRefresh,
+          onRevalidated: (fresh) => {
+            generated = fresh as GeneratedPayrollRow[];
+            renderGeneratedPayroll(generated);
+          },
+        }),
+        PayrollStore.getTable<UpdateRow>("Updates", {
+          forceRefresh,
+          onRevalidated: (fresh) => {
+            updates = fresh as UpdateRow[];
+            renderUpdates(updates);
+          },
+        }),
+        PayrollStore.getTable<LogRow>("Logs", {
+          forceRefresh,
+          onRevalidated: (fresh) => {
+            logs = fresh as LogRow[];
+            renderLogs(logs);
+          },
+        }),
+        PayrollStore.getTable<EmployeeRow>("Employees", {
+          forceRefresh,
+          onRevalidated: (fresh) => {
+            employees = fresh as EmployeeRow[];
+            populatePayslipSelect(employees);
+          },
+        }),
+      ]);
+      generated = gpData;
+      updates = updData;
+      logs = logData;
+      employees = empData;
+      renderGeneratedPayroll(generated);
+      renderUpdates(updates);
+      renderLogs(logs);
+      populatePayslipSelect(employees);
+      renderPayslip(employees);
+      setNotice(`Loaded ${generated.length} payroll runs, ${updates.length} updates, ${logs.length} logs.`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Failed to load reports data.");
+    }
+  };
+
+  await reload();
+
   setupTabs();
-  document.getElementById("payslipEmpSelect")?.addEventListener("change", renderPayslip);
-})();
+  document.getElementById("payslipEmpSelect")?.addEventListener("change", () => renderPayslip(employees));
+
+  const exportCsv = document.querySelector<HTMLButtonElement>('[data-action="export-gov-csv"]');
+  exportCsv?.addEventListener("click", () => {
+    if (notice) notice.textContent = "Gov Remittance CSV export not yet implemented.";
+  });
+  const exportPdf = document.querySelector<HTMLButtonElement>('[data-action="export-pdf-payslips"]');
+  exportPdf?.addEventListener("click", () => {
+    if (notice) notice.textContent = "PDF payslip export not yet implemented.";
+  });
+}
+
+void initReportsPayslips();
