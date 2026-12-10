@@ -466,11 +466,6 @@ async function initMasterData() {
     document.getElementById("btnSyncMaster")?.addEventListener("click", () => {
         void loadAllStage1Tables(true);
     });
-    document.querySelectorAll("[data-demo-action]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            setNotice(`Action "${btn.dataset.demoAction}" ready for sheet mutation wiring.`);
-        });
-    });
     empSearch?.addEventListener("input", renderEmployees);
     empStatusFilter?.addEventListener("change", renderEmployees);
     setupTabs();

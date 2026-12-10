@@ -32,12 +32,10 @@
             <div>
               <h2>Master Data &amp; Policy Setup</h2>
               <p>
-                Spreadsheet DB placeholders for Employees, Pay Components,
-                Compensation, Schedules, Custom Breaks, Holidays, Settings, and
-                Access Control.
+                Live employee, pay component, compensation, schedule, custom break,
+                holiday, settings, and access control tables from Google Sheets.
               </p>
             </div>
-            <span class="stage-badge">DB Placeholder · Stage 1</span>
           </section>
 
           <nav class="tab-bar" aria-label="Master Data Tables">
@@ -55,7 +53,7 @@
                 Settings, Holidays &amp; Access
               </button>
             </div>
-            <span class="tab-meta" id="masterTabMeta">Source: TIMELOGS DEMO.xlsx</span>
+            <span class="tab-meta">Live from Google Sheets</span>
           </nav>
 
           <!-- TAB 1: Employees -->
@@ -83,7 +81,7 @@
                 <button type="button" class="btn-outline" id="btnSyncMaster">
                   Sync Sheet
                 </button>
-                <button type="button" class="btn-primary" data-demo-action="Add Employee">
+                <button type="button" class="btn-primary" data-action="add-employee">
                   + Add Employee
                 </button>
               </div>
@@ -113,7 +111,7 @@
                   <h3>Pay Components</h3>
                   <span class="schema-tag">Sheet: Pay_Components</span>
                 </div>
-                <button type="button" class="btn-primary" data-demo-action="New Pay Component">
+                <button type="button" class="btn-primary" data-action="new-component">
                   + Component
                 </button>
               </div>
@@ -138,7 +136,7 @@
                   <h3>Employee Compensation</h3>
                   <span class="schema-tag">Sheet: Compensation</span>
                 </div>
-                <button type="button" class="btn-primary" data-demo-action="Assign Compensation">
+                <button type="button" class="btn-primary" data-action="assign-compensation">
                   + Assign Item
                 </button>
               </div>
@@ -168,7 +166,7 @@
                   <h3>Shift Templates</h3>
                   <span class="schema-tag">Sheet: Schedules</span>
                 </div>
-                <button type="button" class="btn-primary" data-demo-action="Add Schedule Template">
+                <button type="button" class="btn-primary" data-action="add-schedule-template">
                   + Template
                 </button>
               </div>
@@ -194,7 +192,7 @@
                   <h3>Overrides &amp; Custom Breaks</h3>
                   <span class="schema-tag">Schedule_History / Custom_Breaks</span>
                 </div>
-                <button type="button" class="btn-outline" data-demo-action="Add Schedule Override">
+                <button type="button" class="btn-outline" data-action="add-schedule-override">
                   + Override / Break
                 </button>
               </div>
@@ -223,7 +221,7 @@
                   <h3>Global Settings &amp; Holidays</h3>
                   <span class="schema-tag">Settings / Holidays</span>
                 </div>
-                <button type="button" class="btn-primary" data-demo-action="Save Settings">
+                <button type="button" class="btn-primary" data-action="save-settings">
                   Save Rates
                 </button>
               </div>
@@ -269,7 +267,7 @@
           </section>
 
           <p class="notice-bar" id="masterNotice" role="status" aria-live="polite">
-            Placeholder preview: showing sample rows mapped to the spreadsheet schema. Connect Apps Script backend to load live data.
+            Live data loading from Google Sheets...
           </p>
         </main>
       </div>

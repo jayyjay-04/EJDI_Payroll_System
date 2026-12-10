@@ -608,12 +608,6 @@ async function initMasterData(): Promise<void> {
     void loadAllStage1Tables(true);
   });
 
-  document.querySelectorAll<HTMLButtonElement>("[data-demo-action]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      setNotice(`Action "${btn.dataset.demoAction}" ready for sheet mutation wiring.`);
-    });
-  });
-
   empSearch?.addEventListener("input", renderEmployees);
   empStatusFilter?.addEventListener("change", renderEmployees);
 
