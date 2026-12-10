@@ -45,7 +45,7 @@ function mountThemeToggle(): void {
     btn.type = "button";
     btn.setAttribute("data-theme-toggle", "");
     btn.style.position = "fixed";
-    btn.style.bottom = "16px";
+    btn.style.top = "16px";
     btn.style.right = "16px";
     btn.style.zIndex = "9999";
     btn.style.background = "var(--accent-fill, #0a0a0a)";
