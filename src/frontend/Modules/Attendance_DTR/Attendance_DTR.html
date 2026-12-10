@@ -105,16 +105,16 @@
               <table class="db-table">
                 <thead>
                   <tr>
-                    <th>Employee ID</th>
-                    <th>Employee</th>
-                    <th>Date</th>
-                    <th>1. Time In</th>
-                    <th>2. Brk1 Out</th>
-                    <th>3. Brk1 In</th>
-                    <th>4. Brk2 Out</th>
-                    <th>5. Brk2 In</th>
-                    <th>6. Time Out</th>
-                    <th>State</th>
+                    <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
+                    <th data-sort-key="name" data-sort-type="string">Employee</th>
+                    <th data-sort-key="date" data-sort-type="date">Date</th>
+                    <th data-sort-key="t1" data-sort-type="string">1. Time In</th>
+                    <th data-sort-key="t2" data-sort-type="string">2. Brk1 Out</th>
+                    <th data-sort-key="t3" data-sort-type="string">3. Brk1 In</th>
+                    <th data-sort-key="t4" data-sort-type="string">4. Brk2 Out</th>
+                    <th data-sort-key="t5" data-sort-type="string">5. Brk2 In</th>
+                    <th data-sort-key="t6" data-sort-type="string">6. Time Out</th>
+                    <th data-sort-key="state" data-sort-type="string">State</th>
                   </tr>
                 </thead>
                 <tbody id="pivotedDtrBody"></tbody>
@@ -138,7 +138,7 @@
                 <thead>
                   <tr>
                     <th>ID (Composite PK)</th>
-                    <th>Employee ID</th>
+                    <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
                     <th>Employee Name</th>
                     <th>Time Entry</th>
                   </tr>
