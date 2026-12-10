@@ -396,3 +396,6 @@
     --border-subtle: #d4d4d8;
   }
 }
+th[data-sort-key] { cursor: pointer; user-select: none; }
+th[data-sort-key]:hover { background: var(--bg-elevated); }
+.sort-indicator { margin-left: 6px; font-size: 0.75rem; color: var(--text-muted); }
