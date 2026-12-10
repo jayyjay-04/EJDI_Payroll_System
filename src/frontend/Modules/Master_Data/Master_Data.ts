@@ -371,7 +371,13 @@ async function initMasterData(): Promise<void> {
             row: updatedRow,
             updatedBy: getCurrentActor(),
           });
-          accessRows = await PayrollStore.getTable<AccessRow>("Access", true);
+          accessRows = await PayrollStore.getTable<AccessRow>("Access", {
+            forceRefresh: true,
+            onRevalidated: (freshRows) => {
+              accessRows = freshRows as AccessRow[];
+              renderSettingsAndAccess();
+            },
+          });
           renderSettingsAndAccess();
           setNotice(`Updated access for ${target.Email}.`);
         } catch (err) {
@@ -446,15 +452,69 @@ async function initMasterData(): Promise<void> {
         holidayData,
         accessData,
       ] = await Promise.all([
-        PayrollStore.getTable<EmployeeRow>("Employees", forceRefresh),
-        PayrollStore.getTable<PayComponentRow>("Pay_Components", forceRefresh),
-        PayrollStore.getTable<CompensationRow>("Compensation", forceRefresh),
-        PayrollStore.getTable<ScheduleRow>("Schedules", forceRefresh),
-        PayrollStore.getTable<ScheduleHistoryRow>("Schedule_History", forceRefresh),
-        PayrollStore.getTable<CustomBreakRow>("Custom_Breaks", forceRefresh),
-        PayrollStore.getTable<SettingRow>("Settings", forceRefresh),
-        PayrollStore.getTable<HolidayRow>("Holidays", forceRefresh),
-        PayrollStore.getTable<AccessRow>("Access", forceRefresh),
+        PayrollStore.getTable<EmployeeRow>("Employees", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            employees = freshRows as EmployeeRow[];
+            renderEmployees();
+          },
+        }),
+        PayrollStore.getTable<PayComponentRow>("Pay_Components", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            components = freshRows as PayComponentRow[];
+            renderCompensation();
+          },
+        }),
+        PayrollStore.getTable<CompensationRow>("Compensation", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            compensation = freshRows as CompensationRow[];
+            renderCompensation();
+          },
+        }),
+        PayrollStore.getTable<ScheduleRow>("Schedules", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            schedules = freshRows as ScheduleRow[];
+            renderSchedules();
+          },
+        }),
+        PayrollStore.getTable<ScheduleHistoryRow>("Schedule_History", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            scheduleHistory = freshRows as ScheduleHistoryRow[];
+            renderSchedules();
+          },
+        }),
+        PayrollStore.getTable<CustomBreakRow>("Custom_Breaks", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            customBreaks = freshRows as CustomBreakRow[];
+            renderSchedules();
+          },
+        }),
+        PayrollStore.getTable<SettingRow>("Settings", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            settings = freshRows as SettingRow[];
+            renderSettingsAndAccess();
+          },
+        }),
+        PayrollStore.getTable<HolidayRow>("Holidays", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            holidays = freshRows as HolidayRow[];
+            renderSettingsAndAccess();
+          },
+        }),
+        PayrollStore.getTable<AccessRow>("Access", {
+          forceRefresh,
+          onRevalidated: (freshRows) => {
+            accessRows = freshRows as AccessRow[];
+            renderSettingsAndAccess();
+          },
+        }),
       ]);
 
       employees = empData;
@@ -530,7 +590,13 @@ async function initMasterData(): Promise<void> {
         row: newRecord,
         updatedBy: getCurrentActor(),
       });
-      accessRows = await PayrollStore.getTable<AccessRow>("Access", true);
+      accessRows = await PayrollStore.getTable<AccessRow>("Access", {
+        forceRefresh: true,
+        onRevalidated: (freshRows) => {
+          accessRows = freshRows as AccessRow[];
+          renderSettingsAndAccess();
+        },
+      });
       renderSettingsAndAccess();
       setNotice(`Access granted to ${email.trim()} (${cleanRole}).`);
     } catch (err) {

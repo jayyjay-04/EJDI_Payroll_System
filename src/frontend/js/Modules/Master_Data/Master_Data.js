@@ -258,7 +258,13 @@ async function initMasterData() {
                         row: updatedRow,
                         updatedBy: getCurrentActor(),
                     });
-                    accessRows = await PayrollStore.getTable("Access", true);
+                    accessRows = await PayrollStore.getTable("Access", {
+                        forceRefresh: true,
+                        onRevalidated: (freshRows) => {
+                            accessRows = freshRows;
+                            renderSettingsAndAccess();
+                        },
+                    });
                     renderSettingsAndAccess();
                     setNotice(`Updated access for ${target.Email}.`);
                 }
@@ -312,15 +318,69 @@ async function initMasterData() {
         setNotice("Syncing Stage 1 Master Data from Google Sheets...");
         try {
             const [empData, compDefData, compData, schedData, schedHistData, breakData, settingsData, holidayData, accessData,] = await Promise.all([
-                PayrollStore.getTable("Employees", forceRefresh),
-                PayrollStore.getTable("Pay_Components", forceRefresh),
-                PayrollStore.getTable("Compensation", forceRefresh),
-                PayrollStore.getTable("Schedules", forceRefresh),
-                PayrollStore.getTable("Schedule_History", forceRefresh),
-                PayrollStore.getTable("Custom_Breaks", forceRefresh),
-                PayrollStore.getTable("Settings", forceRefresh),
-                PayrollStore.getTable("Holidays", forceRefresh),
-                PayrollStore.getTable("Access", forceRefresh),
+                PayrollStore.getTable("Employees", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        employees = freshRows;
+                        renderEmployees();
+                    },
+                }),
+                PayrollStore.getTable("Pay_Components", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        components = freshRows;
+                        renderCompensation();
+                    },
+                }),
+                PayrollStore.getTable("Compensation", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        compensation = freshRows;
+                        renderCompensation();
+                    },
+                }),
+                PayrollStore.getTable("Schedules", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        schedules = freshRows;
+                        renderSchedules();
+                    },
+                }),
+                PayrollStore.getTable("Schedule_History", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        scheduleHistory = freshRows;
+                        renderSchedules();
+                    },
+                }),
+                PayrollStore.getTable("Custom_Breaks", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        customBreaks = freshRows;
+                        renderSchedules();
+                    },
+                }),
+                PayrollStore.getTable("Settings", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        settings = freshRows;
+                        renderSettingsAndAccess();
+                    },
+                }),
+                PayrollStore.getTable("Holidays", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        holidays = freshRows;
+                        renderSettingsAndAccess();
+                    },
+                }),
+                PayrollStore.getTable("Access", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        accessRows = freshRows;
+                        renderSettingsAndAccess();
+                    },
+                }),
             ]);
             employees = empData;
             components = compDefData;
@@ -389,7 +449,13 @@ async function initMasterData() {
                 row: newRecord,
                 updatedBy: getCurrentActor(),
             });
-            accessRows = await PayrollStore.getTable("Access", true);
+            accessRows = await PayrollStore.getTable("Access", {
+                forceRefresh: true,
+                onRevalidated: (freshRows) => {
+                    accessRows = freshRows;
+                    renderSettingsAndAccess();
+                },
+            });
             renderSettingsAndAccess();
             setNotice(`Access granted to ${email.trim()} (${cleanRole}).`);
         }

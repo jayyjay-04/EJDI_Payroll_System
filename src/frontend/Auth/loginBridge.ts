@@ -215,7 +215,9 @@ async function initLoginBridge(): Promise<void> {
 
     if (accessRecords.length === 0) {
       try {
-        accessRecords = await PayrollStore.getTable<AccessRecord>("Access", true);
+        accessRecords = await PayrollStore.getTable<AccessRecord>("Access", {
+          forceRefresh: true,
+        });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to load Access table.";
         showMessage(message, true);

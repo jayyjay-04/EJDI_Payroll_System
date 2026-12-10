@@ -160,7 +160,9 @@ async function initLoginBridge() {
         }
         if (accessRecords.length === 0) {
             try {
-                accessRecords = await PayrollStore.getTable("Access", true);
+                accessRecords = await PayrollStore.getTable("Access", {
+                    forceRefresh: true,
+                });
             }
             catch (err) {
                 const message = err instanceof Error ? err.message : "Failed to load Access table.";

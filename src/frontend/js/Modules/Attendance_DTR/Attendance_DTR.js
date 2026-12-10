@@ -209,8 +209,12 @@ async function initAttendanceDtr() {
         setNotice("Loading Time_Entries and Employees from Google Sheets...");
         try {
             const [entryData, empData] = await Promise.all([
-                PayrollStore.getTable("Time_Entries", true),
-                PayrollStore.getTable("Employees", true),
+                PayrollStore.getTable("Time_Entries", {
+                    forceRefresh: true,
+                }),
+                PayrollStore.getTable("Employees", {
+                    forceRefresh: true,
+                }),
             ]);
             entries = entryData;
             employees = empData;

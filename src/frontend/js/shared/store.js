@@ -1,81 +1,175 @@
 import { fetchSheetTable, postSheetMutation } from "./sheetsApi.js";
+const DB_NAME = "ejdi_payroll_cache_db";
+const STORE_NAME = "tables";
 const STORAGE_PREFIX = "ejdi_cache_v1_";
-const UPDATES_KEY = "ejdi_cache_v1_updates";
 /**
- * Client-side cache and Google Sheets synchronization store backed by an in-memory Map and localStorage.
+ * Client-side cache and Google Sheets synchronization store backed by an
+ * in-memory Map and IndexedDB for persistent, quota-safe storage of all
+ * 15 sheets including the 18,817-row Time_Entries table.
  */
 class PayrollStoreManager {
     constructor() {
         this.memoryCache = new Map();
-        this.remoteUpdates = new Map();
-        this.updatesLoaded = false;
-        this.pendingUpdatesSync = null;
-        this.pendingRequests = new Map();
+        this.pendingTimestamps = null;
+        this.pendingFetches = new Map();
     }
     /**
-     * Fetches the Updates sheet once to obtain the latest remote timestamp per table, coalescing concurrent callers.
+     * Opens (or creates) the IndexedDB database and ensures the tables object store exists.
      */
-    async syncUpdates(force = false) {
-        if (this.updatesLoaded && !force) {
-            return this.remoteUpdates;
+    openIndexedDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, 1);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => resolve(request.result);
+            request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains(STORE_NAME)) {
+                    db.createObjectStore(STORE_NAME, { keyPath: "table" });
+                }
+            };
+        });
+    }
+    /**
+     * Reads a cached table entry from IndexedDB by table name.
+     */
+    async readFromIndexedDB(tableName) {
+        try {
+            const db = await this.openIndexedDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readonly");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.get(tableName);
+                req.onsuccess = () => {
+                    const result = req.result;
+                    resolve(result ?? null);
+                };
+                req.onerror = () => reject(req.error);
+            });
         }
-        if (this.pendingUpdatesSync && !force) {
-            return this.pendingUpdatesSync;
+        catch {
+            return null;
         }
-        this.pendingUpdatesSync = (async () => {
+    }
+    /**
+     * Writes a cached table entry to IndexedDB by table name.
+     */
+    async writeToIndexedDB(tableName, entry) {
+        try {
+            const db = await this.openIndexedDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.put({ table: tableName, ...entry });
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+        catch {
+            /* Ignore IndexedDB write failures in restricted contexts */
+        }
+    }
+    /**
+     * Deletes a cached table entry from IndexedDB by table name.
+     */
+    async deleteFromIndexedDB(tableName) {
+        try {
+            const db = await this.openIndexedDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.delete(tableName);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+        catch {
+            /* Ignore IndexedDB delete failures in restricted contexts */
+        }
+    }
+    /**
+     * Fetches the Updates sheet once to obtain the latest remote timestamp per table,
+     * deduplicating concurrent callers behind a single in-flight Promise.
+     */
+    async fetchRemoteTimestamps() {
+        if (this.pendingTimestamps) {
+            return this.pendingTimestamps;
+        }
+        this.pendingTimestamps = (async () => {
             try {
                 const rows = await fetchSheetTable("Updates");
-                this.remoteUpdates.clear();
+                const timestamps = new Map();
                 for (const row of rows) {
                     if (row.Table) {
-                        this.remoteUpdates.set(String(row.Table).trim(), String(row.TimeStamp ?? "").trim());
+                        timestamps.set(String(row.Table).trim(), String(row.TimeStamp ?? "").trim());
                     }
                 }
-                this.memoryCache.set("Updates", rows);
-                this.updatesLoaded = true;
-                return this.remoteUpdates;
+                return timestamps;
             }
             finally {
-                this.pendingUpdatesSync = null;
+                this.pendingTimestamps = null;
             }
         })();
-        return this.pendingUpdatesSync;
+        return this.pendingTimestamps;
     }
     /**
-     * Returns rows for the requested sheet tab, serving from cache when the remote Updates timestamp matches.
+     * Persists a table payload and its Updates timestamp to RAM and IndexedDB.
      */
-    async getTable(tableName, forceRefresh = false) {
+    saveToCache(tableName, rows, timestamp) {
+        const entry = { timestamp, rows };
+        this.memoryCache.set(tableName, entry);
+        void this.writeToIndexedDB(tableName, entry);
+    }
+    /**
+     * Returns rows for the requested sheet tab using a stale-while-revalidate strategy.
+     * Cached rows (RAM or IndexedDB) render immediately; remote timestamp verification
+     * happens in the background and triggers onRevalidated only when the timestamp changed.
+     */
+    async getTable(tableName, options = {}) {
+        const { forceRefresh = false, onRevalidated } = options;
         if (!forceRefresh) {
-            await this.syncUpdates();
-            const remoteTs = this.remoteUpdates.get(tableName) ?? "";
-            const memRows = this.memoryCache.get(tableName);
-            const localEntry = this.readLocalCache(tableName);
-            if (memRows && (!remoteTs || localEntry?.timestamp === remoteTs)) {
-                return memRows;
-            }
-            if (localEntry && (!remoteTs || localEntry.timestamp === remoteTs)) {
-                this.memoryCache.set(tableName, localEntry.rows);
-                return localEntry.rows;
+            const cached = this.memoryCache.get(tableName) ?? (await this.readFromIndexedDB(tableName));
+            if (cached) {
+                this.memoryCache.set(tableName, cached);
+                void this.revalidateInBackground(tableName, cached.timestamp, onRevalidated);
+                return cached.rows;
             }
         }
-        const existingPromise = this.pendingRequests.get(tableName);
+        const existingPromise = this.pendingFetches.get(tableName);
         if (existingPromise) {
             return existingPromise;
         }
         const request = (async () => {
             try {
                 const rows = await fetchSheetTable(tableName);
-                this.memoryCache.set(tableName, rows);
-                const remoteTs = this.remoteUpdates.get(tableName) ?? new Date().toISOString();
-                this.writeLocalCache(tableName, remoteTs, rows);
+                const timestamps = await this.fetchRemoteTimestamps();
+                const remoteTs = timestamps.get(tableName) ?? new Date().toISOString();
+                this.saveToCache(tableName, rows, remoteTs);
                 return rows;
             }
             finally {
-                this.pendingRequests.delete(tableName);
+                this.pendingFetches.delete(tableName);
             }
         })();
-        this.pendingRequests.set(tableName, request);
+        this.pendingFetches.set(tableName, request);
         return request;
+    }
+    /**
+     * Background revalidation: compares the remote timestamp against the cached timestamp
+     * and fetches fresh rows only when they differ, then invokes onRevalidated.
+     */
+    async revalidateInBackground(tableName, cachedTimestamp, onRevalidated) {
+        try {
+            const timestamps = await this.fetchRemoteTimestamps();
+            const remoteTs = timestamps.get(tableName);
+            if (remoteTs && remoteTs !== cachedTimestamp) {
+                const freshRows = await fetchSheetTable(tableName);
+                this.saveToCache(tableName, freshRows, remoteTs);
+                onRevalidated(freshRows);
+            }
+        }
+        catch {
+            /* Ignore background revalidation failures; cached data remains valid */
+        }
     }
     /**
      * Mutates a Google Sheet tab via Apps Script and refreshes the local cache timestamp.
@@ -83,49 +177,14 @@ class PayrollStoreManager {
     async mutateTable(payload) {
         const result = await postSheetMutation(payload);
         this.invalidateTable(payload.table);
-        this.updatesLoaded = false;
         return result;
     }
     /**
-     * Clears cached data for a specific table from memory and localStorage.
+     * Clears cached data for a specific table from RAM and IndexedDB.
      */
     invalidateTable(tableName) {
         this.memoryCache.delete(tableName);
-        try {
-            localStorage.removeItem(`${STORAGE_PREFIX}${tableName}`);
-            localStorage.removeItem(UPDATES_KEY);
-        }
-        catch {
-            /* Ignore storage access restrictions */
-        }
-    }
-    /**
-     * Reads a cached table payload and timestamp from localStorage if available.
-     */
-    readLocalCache(tableName) {
-        try {
-            const raw = localStorage.getItem(`${STORAGE_PREFIX}${tableName}`);
-            if (!raw)
-                return null;
-            const parsed = JSON.parse(raw);
-            if (!Array.isArray(parsed.rows))
-                return null;
-            return { timestamp: String(parsed.timestamp ?? ""), rows: parsed.rows };
-        }
-        catch {
-            return null;
-        }
-    }
-    /**
-     * Persists a table payload and its Updates timestamp to localStorage, ignoring quota overflow for oversized sheets.
-     */
-    writeLocalCache(tableName, timestamp, rows) {
-        try {
-            localStorage.setItem(`${STORAGE_PREFIX}${tableName}`, JSON.stringify({ timestamp, rows }));
-        }
-        catch {
-            /* Skip localStorage persistence when oversized tables exceed quota */
-        }
+        void this.deleteFromIndexedDB(tableName);
     }
 }
 export const PayrollStore = new PayrollStoreManager();
