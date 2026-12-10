@@ -364,3 +364,35 @@
     grid-template-columns: 1fr;
   }
 }
+:root {
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --text-primary: #0a0a0a;
+  --text-secondary: #262626;
+  --text-muted: #525252;
+  --border-subtle: #e5e5e5;
+  --border-strong: #0a0a0a;
+  --accent-fill: #0a0a0a;
+  --accent-text: #ffffff;
+}
+:root[data-theme="dark"] {
+  --bg-canvas: #09090b;
+  --bg-surface: #121215;
+  --bg-elevated: #1c1c21;
+  --text-primary: #fafafa;
+  --text-secondary: #e4e4e7;
+  --text-muted: #a1a1aa;
+  --border-subtle: #27272a;
+  --border-strong: #fafafa;
+  --accent-fill: #fafafa;
+  --accent-text: #09090b;
+}
+@media print {
+  :root {
+    --bg-canvas: #ffffff;
+    --bg-surface: #ffffff;
+    --text-primary: #000000;
+    --border-subtle: #d4d4d8;
+  }
+}
