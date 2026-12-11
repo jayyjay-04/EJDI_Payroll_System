@@ -11,7 +11,7 @@ Last updated: 2026-12-11
 | 1 | Header | ✅ Checked — `190dabf` |
 | 2 | Sidebar | ✅ Checked — `3d742c2` |
 | 3 | Dashboard (Landing_Page) | ✅ Checked — `479422e` |
-| 4 | Master_Data | ⏳ Pending |
+| 4 | Master_Data | ✅ Checked — `e124c76` |
 | 5 | Attendance_DTR | ⏳ Pending |
 | 6 | DTR_Audit | ⏳ Pending |
 | 7 | Payroll_Generation | ⏳ Pending |
@@ -75,6 +75,7 @@ Last updated: 2026-12-11
 ## Update log (newest first)
 
 ### 2026-12-11
+- `e124c76` — **Master_Data**: replaced 5× `new Date().toISOString().slice(0, 10)` form date defaults (effective dates, holiday/override forms) and 2× `toISOString()` Access timestamps with `normalizeDate`/`normalizeTimestamp` (Asia/Manila) — same UTC off-by-one bug class fixed in Attendance (`64f454a`). Modal Escape close, `[hidden]` tab panels, role gating verified OK.
 - `479422e` — **Dashboard (Landing_Page)**: added missing `periodchange` listener (panels now re-sync when the Header cutoff changes, not only on `headerready`/direct select change).
 - `3d742c2` — **Sidebar**: sign-out now also clears `ejdi_preview_role`; dispatches `ejdi:sidebar-mounted` so theme label syncs; mobile drawer focuses first nav item on open. **Shared `theme.ts`**: replaced direct toggle binding with delegated `[data-theme-toggle]` clicks (fixes dead sidebar toggle + duplicate-ID floating button race when sidebar mounts async); floating toggle only created when no `#sidebar-container`.
 - `190dabf` — **Header**: period options were hardcoded `dec-1`/`nov-2`/`nov-1` (never matched `YYYY-MM-01|16` cutoff keys, picks ignored downstream) — now generated in JS (latest 12 semi-monthly cutoffs) with corrected static placeholder; **DTR_Audit + Payroll_Generation**: role precedence swapped to preview-first (`ejdi_preview_role` before `ejdi_role`); Header CSS: added `.sr-only`, `:focus-visible` outlines, narrower period select ≤768px.
