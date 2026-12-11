@@ -1,5 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
-import { formatEmployeeName, normalizeComponentType, normalizeDate, } from "../../shared/dateUtils.js";
+import { formatEmployeeName, normalizeComponentType, normalizeDate, normalizeTimestamp, } from "../../shared/dateUtils.js";
 import { bindSortableHeaders, sortRows } from "../../shared/tableSort.js";
 import { initTheme } from "../../shared/theme.js";
 const DEMO_STATE_KEY = "ejdi_demo_state";
@@ -525,7 +525,7 @@ async function initMasterData() {
                             ...row,
                             Access: nextRole,
                             Password: nextPassword,
-                            TimeStamp: new Date().toISOString(),
+                            TimeStamp: normalizeTimestamp(new Date()),
                         }
                         : row);
                     writeDemoOverlay({ accessRows });
@@ -617,7 +617,7 @@ async function initMasterData() {
                             Description: "Basic Daily Rate",
                             Amount: basicRate,
                             Frequency: "Daily",
-                            Effective_Date: new Date().toISOString().slice(0, 10),
+                            Effective_Date: normalizeDate(new Date()),
                         },
                     ];
                 }
@@ -710,7 +710,7 @@ async function initMasterData() {
           </label>
           <label class="modal-field">
             <span>Effective Date</span>
-            <input type="date" name="effectiveDate" value="${new Date().toISOString().slice(0, 10)}" required />
+            <input type="date" name="effectiveDate" value="${normalizeDate(new Date())}" required />
           </label>
           <div class="modal-actions">
             <button type="submit" class="btn-primary">Assign Item</button>
@@ -784,7 +784,7 @@ async function initMasterData() {
                 const selectedIds = formData.getAll("empIds").map((v) => Number(v));
                 const matched = components.find((c) => c.Component_Name === description);
                 const type = normalizeComponentType(matched?.Type || "ADD");
-                const today = new Date().toISOString().slice(0, 10);
+                const today = normalizeDate(new Date());
                 const newRows = selectedIds.map((id) => ({
                     "Employee ID": id,
                     Type: type,
@@ -858,7 +858,7 @@ async function initMasterData() {
             const schedOptions = schedules
                 .map((s) => `<option value="${escapeHtml(s["Schedule ID"])}">${escapeHtml(s["Schedule ID"])}</option>`)
                 .join("");
-            const today = new Date().toISOString().slice(0, 10);
+            const today = normalizeDate(new Date());
             openModal("Add Schedule Override / Custom Break", `
           <label class="modal-field">
             <span>Rule Type</span>
@@ -933,7 +933,7 @@ async function initMasterData() {
             openModal("Add Holiday", `
           <label class="modal-field">
             <span>Date</span>
-            <input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}" required />
+            <input type="date" name="date" value="${normalizeDate(new Date())}" required />
           </label>
           <label class="modal-field">
             <span>Holiday Name</span>
@@ -1008,7 +1008,7 @@ async function initMasterData() {
                 accessRows = [
                     ...accessRows,
                     {
-                        TimeStamp: new Date().toISOString(),
+                        TimeStamp: normalizeTimestamp(new Date()),
                         Access: role,
                         Email: email,
                         "Employee ID": "",
