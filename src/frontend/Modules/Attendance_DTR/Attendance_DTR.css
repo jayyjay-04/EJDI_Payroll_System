@@ -1,12 +1,27 @@
 :root {
-  --black: #0a0a0a;
-  --charcoal: #171717;
-  --white: #ffffff;
-  --surface: #fafafa;
-  --border: #e5e5e5;
-  --border-dark: #2e2e2e;
-  --muted: #525252;
-  --muted-light: #a3a3a3;
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --text-primary: #0a0a0a;
+  --text-secondary: #262626;
+  --text-muted: #525252;
+  --border-subtle: #e5e5e5;
+  --border-strong: #0a0a0a;
+  --accent-fill: #0a0a0a;
+  --accent-text: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #09090b;
+  --bg-surface: #121215;
+  --bg-elevated: #1c1c21;
+  --text-primary: #fafafa;
+  --text-secondary: #e4e4e7;
+  --text-muted: #a1a1aa;
+  --border-subtle: #27272a;
+  --border-strong: #fafafa;
+  --accent-fill: #fafafa;
+  --accent-text: #09090b;
 }
 
 * {
@@ -21,8 +36,8 @@ body {
   overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  background-color: var(--surface);
-  color: var(--black);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
   line-height: 1.4;
 }
 
@@ -51,6 +66,7 @@ body {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  background-color: var(--bg-canvas);
 }
 
 .content {
@@ -66,8 +82,8 @@ body {
 }
 
 .module-banner {
-  background-color: var(--white);
-  border: 1px solid var(--border);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: clamp(0.75rem, 1.6vh, 1.25rem) clamp(0.9rem, 1.8vw, 1.4rem);
   display: flex;
@@ -81,16 +97,18 @@ body {
   font-size: clamp(0.95rem, 1.35vw, 1.15rem);
   font-weight: 700;
   margin-bottom: 0.2rem;
+  color: var(--text-primary);
 }
 
 .module-banner p {
   font-size: clamp(0.75rem, 0.98vw, 0.88rem);
-  color: var(--muted);
+  color: var(--text-muted);
   max-width: 68ch;
 }
 
 .stage-badge {
-  border: 1px solid var(--black);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
   padding: 0.24rem 0.6rem;
   font-size: clamp(0.62rem, 0.8vw, 0.72rem);
   font-weight: 700;
@@ -100,64 +118,193 @@ body {
   flex-shrink: 0;
 }
 
-.module-grid {
-  flex: 1;
-  min-height: 0;
+[data-tab-panel][hidden] {
+  display: none !important;
+}
+
+.table-scroll {
+  max-height: 410px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.db-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-surface);
+}
+
+.db-table th[data-sort-key] {
+  cursor: pointer;
+  user-select: none;
+}
+
+.sort-indicator {
+  margin-left: 4px;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.date-pager {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.btn-xs {
+  padding: 0.26rem 0.55rem;
+  font-size: 0.72rem;
+}
+
+.slot-legend {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 0 0.55rem 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.dot-work {
+  background-color: var(--accent-fill);
+}
+
+.dot-break {
+  background-color: var(--text-muted);
+}
+
+.dot-missing {
+  border: 1px dashed var(--text-muted);
+}
+
+.slot-badge {
+  display: inline-block;
+  padding: 0.14rem 0.42rem;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.slot-work {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.slot-break {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.slot-missing {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+/* Monochrome Modal Dialog */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.55);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.6rem, 1.4vw, 1.1rem);
+  place-items: center;
+  padding: 1rem;
+  z-index: 200;
+}
+
+.modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.modal-card {
+  width: min(500px, 100%);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
   overflow: hidden;
 }
 
-.module-card {
-  background-color: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: clamp(0.75rem, 1.8vh, 1.35rem);
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-header h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modal-body {
+  padding: 1rem;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: clamp(0.35rem, 0.9vh, 0.65rem);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+  gap: 0.75rem;
 }
 
-.module-card-wide {
-  grid-column: 1 / -1;
+.modal-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
-.card-step {
-  font-size: clamp(0.64rem, 0.82vw, 0.74rem);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.module-card h3 {
-  font-size: clamp(0.88rem, 1.25vw, 1.05rem);
-  font-weight: 700;
-}
-
-.module-card p {
-  font-size: clamp(0.74rem, 0.95vw, 0.86rem);
-  color: var(--muted);
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.card-status {
-  align-self: flex-start;
-  background-color: var(--black);
-  color: var(--white);
-  padding: 0.22rem 0.55rem;
+.preview-table-wrap {
+  max-height: 210px;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  font-size: clamp(0.6rem, 0.75vw, 0.7rem);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.modal-field input,
+.modal-field select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
 }
 
 @media (max-width: 768px) {
@@ -167,14 +314,6 @@ body {
 
   .module-banner p {
     display: none;
-  }
-
-  .module-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .module-card-wide {
-    grid-column: auto;
   }
 }
 

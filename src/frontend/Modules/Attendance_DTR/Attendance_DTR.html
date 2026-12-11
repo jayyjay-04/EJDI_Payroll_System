@@ -23,7 +23,7 @@
           data-base-path="../.."
           data-eyebrow="Stage 2 · Flow 1"
           data-title="Attendance & DTR Input"
-          data-user="Payroll Officer"
+          data-user="FINANCE"
           data-show-period="true"
         ></div>
 
@@ -32,22 +32,23 @@
             <div>
               <h2>Attendance &amp; DTR Input</h2>
               <p>
-                Live biometric punch ingestion with 10-minute anti-spam filtering
-                and 6-slot pivoted daily DTR rows from Google Sheets.
+                Biometric punch ingestion with 10-minute anti-spam filtering,
+                date-by-date DTR inspection, CSV upload preview, and 6-slot daily logs.
               </p>
             </div>
+            <span class="stage-badge" id="attendanceRoleBadge">FINANCE</span>
           </section>
 
           <section class="kpi-strip" aria-label="Attendance Summary">
             <article class="kpi-box kpi-dark">
-              <span class="kpi-label">Total Time_Entries</span>
-              <strong class="kpi-value" id="totalEntriesValue">18,817</strong>
-              <span class="kpi-sub">Raw biometric &amp; uploaded punches</span>
+              <span class="kpi-label">Cutoff Time_Entries</span>
+              <strong class="kpi-value" id="totalEntriesValue">0</strong>
+              <span class="kpi-sub" id="totalEntriesSub">Raw biometric &amp; uploaded punches</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Last Sync Source</span>
               <strong class="kpi-value" id="lastSyncSourceValue">Biometrics_Sync</strong>
-              <span class="kpi-sub">Tracked via Updates table</span>
+              <span class="kpi-sub" id="lastSyncSub">Live Seed + Demo State</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Punch Slots / Day</span>
@@ -56,26 +57,43 @@
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Incomplete Days</span>
-              <strong class="kpi-value" id="incompleteDaysValue">4</strong>
+              <strong class="kpi-value" id="incompleteDaysValue">0</strong>
               <span class="kpi-sub">Routed to Stage 3 DTR Audit</span>
             </article>
           </section>
 
           <nav class="tab-bar" aria-label="Attendance Views">
             <div class="tab-list" role="tablist">
-              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="pivoted">
+              <button
+                type="button"
+                class="tab-btn active"
+                role="tab"
+                aria-selected="true"
+                data-tab="pivoted"
+                id="tabPivotedBtn"
+              >
                 Pivoted Daily DTR (6 Slots)
               </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="raw">
-                Raw Time_Entries (18,817)
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="raw"
+                id="tabRawBtn"
+              >
+                Raw Time_Entries
               </button>
             </div>
             <div class="toolbar-right">
-              <button type="button" class="btn-outline" data-action="upload-csv">
-                Upload CSV / Excel
+              <button type="button" class="btn-outline" data-action="log-punch">
+                + Log Punch
               </button>
-              <button type="button" class="btn-primary" data-action="clean-pivot">
-                Clean &amp; Pivot Logs
+              <button type="button" class="btn-outline" data-action="upload-csv">
+                Upload CSV
+              </button>
+              <button type="button" class="btn-outline" data-action="clean-pivot">
+                Clean &amp; Pivot
               </button>
               <button type="button" class="btn-primary" data-action="sync-biometrics">
                 Sync from Device
@@ -98,14 +116,34 @@
                   placeholder="Filter Employee ID or Name..."
                   aria-label="Filter DTR records"
                 />
+                <select id="dtrStateFilter" class="filter-select" aria-label="Filter by DTR state">
+                  <option value="ALL">All States</option>
+                  <option value="Complete">Complete Only</option>
+                  <option value="Incomplete">Incomplete Only</option>
+                </select>
               </div>
-              <span class="tab-meta">10-minute anti-spam punch filter applied</span>
+              <div class="date-pager" aria-label="Date Pagination">
+                <button type="button" class="btn-outline btn-xs" id="btnPrevDate">
+                  &larr; Prev
+                </button>
+                <select id="dtrDateSelect" class="filter-select" aria-label="Select work date">
+                  <option value="ALL">All Dates in Cutoff</option>
+                </select>
+                <button type="button" class="btn-outline btn-xs" id="btnNextDate">
+                  Next &rarr;
+                </button>
+              </div>
+            </div>
+            <div class="slot-legend">
+              <span class="legend-chip"><i class="dot dot-work"></i> Shift In / Out</span>
+              <span class="legend-chip"><i class="dot dot-break"></i> Break 1 &amp; 2</span>
+              <span class="legend-chip"><i class="dot dot-missing"></i> Missing Punch</span>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="pivotedDtrTable">
                 <thead>
                   <tr>
-                    <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
+                    <th data-sort-key="employeeId" data-sort-type="number">Emp ID</th>
                     <th data-sort-key="name" data-sort-type="string">Employee</th>
                     <th data-sort-key="date" data-sort-type="date">Date</th>
                     <th data-sort-key="t1" data-sort-type="string">1. Time In</th>
@@ -134,13 +172,13 @@
               <span class="tab-meta">PK: ID (Employee ID + MMDDYYYY)</span>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="rawEntriesTable">
                 <thead>
                   <tr>
-                    <th>ID (Composite PK)</th>
-                    <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
-                    <th>Employee Name</th>
-                    <th>Time Entry</th>
+                    <th data-sort-key="ID" data-sort-type="string">ID (Composite PK)</th>
+                    <th data-sort-key="Employee ID" data-sort-type="number">Employee ID</th>
+                    <th data-sort-key="name" data-sort-type="string">Employee Name</th>
+                    <th data-sort-key="Time Entry" data-sort-type="date">Time Entry</th>
                   </tr>
                 </thead>
                 <tbody id="rawEntriesBody"></tbody>
@@ -149,9 +187,22 @@
           </section>
 
           <p class="notice-bar" id="attendanceNotice" role="status" aria-live="polite">
-            Loading live Time_Entries from Google Sheets...
+            Loading Attendance &amp; DTR data...
           </p>
         </main>
+      </div>
+    </div>
+
+    <!-- Monochrome Modal for Manual Punch & CSV Upload Preview -->
+    <div class="modal-backdrop" id="attendanceModalBackdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="attendanceModalTitle">
+        <div class="modal-header">
+          <h3 id="attendanceModalTitle">Attendance Action</h3>
+          <button type="button" class="modal-close" id="attendanceModalClose" aria-label="Close modal">
+            &times;
+          </button>
+        </div>
+        <form id="attendanceModalForm" class="modal-body"></form>
       </div>
     </div>
 
