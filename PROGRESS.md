@@ -12,7 +12,7 @@ Last updated: 2026-12-11
 | 2 | Sidebar | ✅ Checked — `3d742c2` |
 | 3 | Dashboard (Landing_Page) | ✅ Checked — `479422e` |
 | 4 | Master_Data | ✅ Checked — `e124c76` |
-| 5 | Attendance_DTR | ⏳ Pending |
+| 5 | Attendance_DTR | ✅ Checked — `85528cc` |
 | 6 | DTR_Audit | ⏳ Pending |
 | 7 | Payroll_Generation | ⏳ Pending |
 | 8 | Reports_Payslips | ⏳ Pending |
@@ -75,6 +75,7 @@ Last updated: 2026-12-11
 ## Update log (newest first)
 
 ### 2026-12-11
+- `85528cc` — **Attendance_DTR**: added `periodchange` listener (re-syncs cutoff selector, date filter, renders) — previously only direct select `change` + `headerready` were handled. Modal Escape, biometrics sync wiring, overlay merge (non-empty overlay wins over sheet rows by design) verified OK.
 - `e124c76` — **Master_Data**: replaced 5× `new Date().toISOString().slice(0, 10)` form date defaults (effective dates, holiday/override forms) and 2× `toISOString()` Access timestamps with `normalizeDate`/`normalizeTimestamp` (Asia/Manila) — same UTC off-by-one bug class fixed in Attendance (`64f454a`). Modal Escape close, `[hidden]` tab panels, role gating verified OK.
 - `479422e` — **Dashboard (Landing_Page)**: added missing `periodchange` listener (panels now re-sync when the Header cutoff changes, not only on `headerready`/direct select change).
 - `3d742c2` — **Sidebar**: sign-out now also clears `ejdi_preview_role`; dispatches `ejdi:sidebar-mounted` so theme label syncs; mobile drawer focuses first nav item on open. **Shared `theme.ts`**: replaced direct toggle binding with delegated `[data-theme-toggle]` clicks (fixes dead sidebar toggle + duplicate-ID floating button race when sidebar mounts async); floating toggle only created when no `#sidebar-container`.
