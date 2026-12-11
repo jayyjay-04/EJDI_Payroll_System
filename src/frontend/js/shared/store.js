@@ -1,7 +1,7 @@
 import { fetchSheetTable, postSheetMutation } from "./sheetsApi.js";
+import { normalizeTimestamp } from "./dateUtils.js";
 const DB_NAME = "ejdi_payroll_cache_db";
 const STORE_NAME = "tables";
-const STORAGE_PREFIX = "ejdi_cache_v1_";
 /**
  * Client-side cache and Google Sheets synchronization store backed by an
  * in-memory Map and IndexedDB for persistent, quota-safe storage of all
@@ -142,7 +142,7 @@ class PayrollStoreManager {
             try {
                 const rows = await fetchSheetTable(tableName);
                 const timestamps = await this.fetchRemoteTimestamps();
-                const remoteTs = timestamps.get(tableName) ?? new Date().toISOString();
+                const remoteTs = timestamps.get(tableName) ?? normalizeTimestamp(new Date());
                 this.saveToCache(tableName, rows, remoteTs);
                 return rows;
             }
