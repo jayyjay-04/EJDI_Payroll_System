@@ -5,6 +5,7 @@
 .sidebar {
   position: sticky;
   top: 0;
+  z-index: 40;
   height: 100vh;
   height: 100dvh;
   background-color: #0a0a0a;

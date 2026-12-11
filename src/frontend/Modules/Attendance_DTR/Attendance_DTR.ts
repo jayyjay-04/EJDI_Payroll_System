@@ -341,7 +341,7 @@ async function initAttendanceDtr(): Promise<void> {
   let rawSortKey: keyof RawTimeEntryRow = "Time Entry";
   let rawSortDir: SortDirection = "asc";
   let rawPage = 1;
-  let rawPageSize = 50;
+  let rawPageSize = 25;
   let rawTotalPages = 1;
 
   const setNotice = (message: string): void => {
@@ -742,7 +742,7 @@ async function initAttendanceDtr(): Promise<void> {
     });
 
     rawPageSizeSelect?.addEventListener("change", () => {
-      rawPageSize = Number(rawPageSizeSelect.value) || 50;
+      rawPageSize = Number(rawPageSizeSelect.value) || 25;
       rawPage = 1;
       renderAll();
     });

@@ -5,8 +5,8 @@
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 40;
-  background-color: var(--bg-surface, var(--white, #ffffff));
+  z-index: 30;
+  background-color: var(--bg-surface);
   color: var(--text-primary, var(--black, #0a0a0a));
   border-bottom: 1px solid var(--border-subtle, var(--border, #e5e5e5));
   padding: clamp(0.6rem, 1.4vh, 1rem) clamp(0.9rem, 2vw, 1.75rem);
