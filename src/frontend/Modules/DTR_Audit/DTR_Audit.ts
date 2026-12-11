@@ -926,6 +926,13 @@ async function initDtrAudit(): Promise<void> {
     const { pageRows, page, pages, total } = paginate(sorted, flagPage, flagPageSize);
     flagPage = page;
 
+    const emptyMessage =
+      auditRows.length === 0
+        ? `No employee-days evaluated for the ${getCutoffLabel(cutoffKey)} cutoff. Try another cutoff in the header selector.`
+        : exceptionsOnly
+          ? `No exceptions in the ${getCutoffLabel(cutoffKey)} cutoff — ${auditRows.length} audited days are Clean, Corrected, or On Leave. Uncheck Exceptions Only to view all days.`
+          : "No audit rows match the current filters.";
+
     const isHr = getActiveRole() === "HR";
     tbody.innerHTML =
       pageRows
@@ -963,7 +970,7 @@ async function initDtrAudit(): Promise<void> {
             </tr>`;
         })
         .join("") ||
-      `<tr><td colspan="10" class="empty-cell">No audit rows match the current filters.</td></tr>`;
+      `<tr><td colspan="10" class="empty-cell">${emptyMessage}</td></tr>`;
 
     setPager("flagsPageInfo", "flagsPrev", "flagsNext", page, pages, total);
     bindSortOnce(document.getElementById("flagsTable") as HTMLTableElement | null, (key, dir) => {
@@ -1477,7 +1484,7 @@ async function initDtrAudit(): Promise<void> {
   /**
    * Synchronizes the active cutoff period with the header dropdown and sessionStorage.
    */
-  const syncCutoffPeriod = (explicitPeriod?: string): void => {
+  const syncCutoffPeriod = (explicitPeriod?: string, honorExplicit = false): void => {
     const periodSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
     let resolved = explicitPeriod && /^\d{4}-\d{2}-(01|16)$/.test(explicitPeriod) ? explicitPeriod : "";
 
@@ -1494,20 +1501,27 @@ async function initDtrAudit(): Promise<void> {
       resolved = periodSelect.value;
     }
 
-    if (!resolved && timeEntries.length > 0) {
-      const entryCutoffs = Array.from(
-        new Set(
-          timeEntries
-            .map((te) => normalizeDate(te["Time Entry"]))
-            .filter((d) => d.length >= 10)
-            .map((d) =>
-              Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`
+    const entryCutoffs =
+      timeEntries.length > 0
+        ? Array.from(
+            new Set(
+              timeEntries
+                .map((te) => normalizeDate(te["Time Entry"]))
+                .filter((d) => d.length >= 10)
+                .map((d) =>
+                  Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`
+                )
             )
-        )
-      ).sort();
-      if (entryCutoffs.length > 0) {
-        resolved = entryCutoffs[entryCutoffs.length - 1];
-      }
+          ).sort()
+        : [];
+    const latestEntryCutoff = entryCutoffs[entryCutoffs.length - 1] ?? "";
+
+    if (
+      latestEntryCutoff &&
+      !(honorExplicit && resolved) &&
+      (!resolved || !entryCutoffs.includes(resolved))
+    ) {
+      resolved = latestEntryCutoff;
     }
 
     if (!resolved) resolved = getCurrentCutoffKey();
@@ -1615,8 +1629,8 @@ async function initDtrAudit(): Promise<void> {
       else if (modalKind === "overtime") saveOtForm(data);
     });
 
-    const handlePeriod = (period?: string): void => {
-      syncCutoffPeriod(period);
+    const handlePeriod = (period?: string, honorExplicit = false): void => {
+      syncCutoffPeriod(period, honorExplicit);
       flagPage = 1;
       disputePage = 1;
       otPage = 1;
@@ -1624,10 +1638,10 @@ async function initDtrAudit(): Promise<void> {
     };
 
     document.addEventListener("periodchange", (event) => {
-      handlePeriod((event as CustomEvent<{ period?: string }>).detail?.period);
+      handlePeriod((event as CustomEvent<{ period?: string }>).detail?.period, true);
     });
-    document.addEventListener("headerready", (event) => {
-      handlePeriod((event as CustomEvent<{ period?: string }>).detail?.period);
+    document.addEventListener("headerready", () => {
+      handlePeriod();
     });
     document.addEventListener("rolechange", () => {
       renderAll();
@@ -1640,17 +1654,7 @@ async function initDtrAudit(): Promise<void> {
   const reload = async (): Promise<void> => {
     setNotice("Loading audit data from Google Sheets...");
     try {
-      const [
-        empData,
-        teData,
-        disputeData,
-        otData,
-        schedData,
-        histData,
-        breakData,
-        holData,
-        setData,
-      ] = await Promise.all([
+      const settled = await Promise.allSettled([
         PayrollStore.getTable<EmployeeRow>("Employees", {
           forceRefresh: false,
           onRevalidated: (freshRows) => {
@@ -1721,6 +1725,34 @@ async function initDtrAudit(): Promise<void> {
         }),
       ]);
 
+      const failedTables: string[] = [];
+      const settledValue = <T,>(result: PromiseSettledResult<T[]>, table: string): T[] => {
+        if (result.status === "fulfilled") return result.value;
+        failedTables.push(table);
+        return [];
+      };
+      const empData = settledValue<EmployeeRow>(settled[0] as PromiseSettledResult<EmployeeRow[]>, "Employees");
+      const teData = settledValue<TimeEntryRow>(settled[1] as PromiseSettledResult<TimeEntryRow[]>, "Time_Entries");
+      const disputeData = settledValue<DisputeRow>(
+        settled[2] as PromiseSettledResult<DisputeRow[]>,
+        "TimeEntry_Dispute"
+      );
+      const otData = settledValue<OvertimeRow>(settled[3] as PromiseSettledResult<OvertimeRow[]>, "Overtime");
+      const schedData = settledValue<ScheduleTemplateRow>(
+        settled[4] as PromiseSettledResult<ScheduleTemplateRow[]>,
+        "Schedules"
+      );
+      const histData = settledValue<ScheduleHistoryRow>(
+        settled[5] as PromiseSettledResult<ScheduleHistoryRow[]>,
+        "Schedule_History"
+      );
+      const breakData = settledValue<CustomBreakRow>(
+        settled[6] as PromiseSettledResult<CustomBreakRow[]>,
+        "Custom_Breaks"
+      );
+      const holData = settledValue<HolidayRow>(settled[7] as PromiseSettledResult<HolidayRow[]>, "Holidays");
+      const setData = settledValue<SettingRow>(settled[8] as PromiseSettledResult<SettingRow[]>, "Settings");
+
       const overlay = readDemoOverlay();
       employees = overlay.employees ?? empData;
       timeEntries = overlay.timeEntries ?? teData;
@@ -1734,10 +1766,17 @@ async function initDtrAudit(): Promise<void> {
 
       syncCutoffPeriod();
       renderAll();
-      setNotice(
-        `Loaded ${auditRows.length} audited employee-days for ${getCutoffLabel(cutoffKey)} cutoff (${disputes.length} disputes, ${overtime.length} overtime rows).`
-      );
+      if (failedTables.length > 0) {
+        setNotice(
+          `Loaded ${auditRows.length} audited employee-days for ${getCutoffLabel(cutoffKey)} cutoff, but these tables failed to load: ${failedTables.join(", ")}.`
+        );
+      } else {
+        setNotice(
+          `Loaded ${auditRows.length} audited employee-days for ${getCutoffLabel(cutoffKey)} cutoff (${disputes.length} disputes, ${overtime.length} overtime rows).`
+        );
+      }
     } catch (err) {
+      renderAll();
       setNotice(err instanceof Error ? err.message : "Failed to load DTR Audit data.");
     }
   };

@@ -703,6 +703,11 @@ async function initDtrAudit() {
         const sorted = sortRows(visible, keyAccessor(flagSortKey), flagSortDir, sortTypeFor(flagSortKey));
         const { pageRows, page, pages, total } = paginate(sorted, flagPage, flagPageSize);
         flagPage = page;
+        const emptyMessage = auditRows.length === 0
+            ? `No employee-days evaluated for the ${getCutoffLabel(cutoffKey)} cutoff. Try another cutoff in the header selector.`
+            : exceptionsOnly
+                ? `No exceptions in the ${getCutoffLabel(cutoffKey)} cutoff — ${auditRows.length} audited days are Clean, Corrected, or On Leave. Uncheck Exceptions Only to view all days.`
+                : "No audit rows match the current filters.";
         const isHr = getActiveRole() === "HR";
         tbody.innerHTML =
             pageRows
@@ -739,7 +744,7 @@ async function initDtrAudit() {
             </tr>`;
             })
                 .join("") ||
-                `<tr><td colspan="10" class="empty-cell">No audit rows match the current filters.</td></tr>`;
+                `<tr><td colspan="10" class="empty-cell">${emptyMessage}</td></tr>`;
         setPager("flagsPageInfo", "flagsPrev", "flagsNext", page, pages, total);
         bindSortOnce(document.getElementById("flagsTable"), (key, dir) => {
             flagSortKey = key;
@@ -1168,7 +1173,7 @@ async function initDtrAudit() {
     /**
      * Synchronizes the active cutoff period with the header dropdown and sessionStorage.
      */
-    const syncCutoffPeriod = (explicitPeriod) => {
+    const syncCutoffPeriod = (explicitPeriod, honorExplicit = false) => {
         const periodSelect = document.getElementById("periodSelect");
         let resolved = explicitPeriod && /^\d{4}-\d{2}-(01|16)$/.test(explicitPeriod) ? explicitPeriod : "";
         if (!resolved) {
@@ -1184,14 +1189,17 @@ async function initDtrAudit() {
         if (!resolved && periodSelect && /^\d{4}-\d{2}-(01|16)$/.test(periodSelect.value)) {
             resolved = periodSelect.value;
         }
-        if (!resolved && timeEntries.length > 0) {
-            const entryCutoffs = Array.from(new Set(timeEntries
+        const entryCutoffs = timeEntries.length > 0
+            ? Array.from(new Set(timeEntries
                 .map((te) => normalizeDate(te["Time Entry"]))
                 .filter((d) => d.length >= 10)
-                .map((d) => Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`))).sort();
-            if (entryCutoffs.length > 0) {
-                resolved = entryCutoffs[entryCutoffs.length - 1];
-            }
+                .map((d) => Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`))).sort()
+            : [];
+        const latestEntryCutoff = entryCutoffs[entryCutoffs.length - 1] ?? "";
+        if (latestEntryCutoff &&
+            !(honorExplicit && resolved) &&
+            (!resolved || !entryCutoffs.includes(resolved))) {
+            resolved = latestEntryCutoff;
         }
         if (!resolved)
             resolved = getCurrentCutoffKey();
@@ -1296,18 +1304,18 @@ async function initDtrAudit() {
             else if (modalKind === "overtime")
                 saveOtForm(data);
         });
-        const handlePeriod = (period) => {
-            syncCutoffPeriod(period);
+        const handlePeriod = (period, honorExplicit = false) => {
+            syncCutoffPeriod(period, honorExplicit);
             flagPage = 1;
             disputePage = 1;
             otPage = 1;
             renderAll();
         };
         document.addEventListener("periodchange", (event) => {
-            handlePeriod(event.detail?.period);
+            handlePeriod(event.detail?.period, true);
         });
-        document.addEventListener("headerready", (event) => {
-            handlePeriod(event.detail?.period);
+        document.addEventListener("headerready", () => {
+            handlePeriod();
         });
         document.addEventListener("rolechange", () => {
             renderAll();
@@ -1319,7 +1327,7 @@ async function initDtrAudit() {
     const reload = async () => {
         setNotice("Loading audit data from Google Sheets...");
         try {
-            const [empData, teData, disputeData, otData, schedData, histData, breakData, holData, setData,] = await Promise.all([
+            const settled = await Promise.allSettled([
                 PayrollStore.getTable("Employees", {
                     forceRefresh: false,
                     onRevalidated: (freshRows) => {
@@ -1389,6 +1397,22 @@ async function initDtrAudit() {
                     },
                 }),
             ]);
+            const failedTables = [];
+            const settledValue = (result, table) => {
+                if (result.status === "fulfilled")
+                    return result.value;
+                failedTables.push(table);
+                return [];
+            };
+            const empData = settledValue(settled[0], "Employees");
+            const teData = settledValue(settled[1], "Time_Entries");
+            const disputeData = settledValue(settled[2], "TimeEntry_Dispute");
+            const otData = settledValue(settled[3], "Overtime");
+            const schedData = settledValue(settled[4], "Schedules");
+            const histData = settledValue(settled[5], "Schedule_History");
+            const breakData = settledValue(settled[6], "Custom_Breaks");
+            const holData = settledValue(settled[7], "Holidays");
+            const setData = settledValue(settled[8], "Settings");
             const overlay = readDemoOverlay();
             employees = overlay.employees ?? empData;
             timeEntries = overlay.timeEntries ?? teData;
@@ -1401,9 +1425,15 @@ async function initDtrAudit() {
             settings = setData;
             syncCutoffPeriod();
             renderAll();
-            setNotice(`Loaded ${auditRows.length} audited employee-days for ${getCutoffLabel(cutoffKey)} cutoff (${disputes.length} disputes, ${overtime.length} overtime rows).`);
+            if (failedTables.length > 0) {
+                setNotice(`Loaded ${auditRows.length} audited employee-days for ${getCutoffLabel(cutoffKey)} cutoff, but these tables failed to load: ${failedTables.join(", ")}.`);
+            }
+            else {
+                setNotice(`Loaded ${auditRows.length} audited employee-days for ${getCutoffLabel(cutoffKey)} cutoff (${disputes.length} disputes, ${overtime.length} overtime rows).`);
+            }
         }
         catch (err) {
+            renderAll();
             setNotice(err instanceof Error ? err.message : "Failed to load DTR Audit data.");
         }
     };
