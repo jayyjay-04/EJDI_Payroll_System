@@ -477,7 +477,9 @@ function computeDraft(
     let semiMonthlyBasic = 0;
     let dailyBasic = 0;
     let periodAllowances = 0;
+    let dailyAllowanceRate = 0;
     let otherDeductions = 0;
+    let dailyDeductionRate = 0;
 
     for (const c of comps) {
       const amt = Number(c.Amount ?? 0);
@@ -492,10 +494,15 @@ function computeDraft(
       if (freq.includes("second") && isFirstCutoff) continue;
 
       const periodFactor =
-        freq.includes("semi") || freq.includes("cutoff") ? 1 : freq.includes("daily") ? 0 : 0.5;
+        freq === "" || freq.includes("semi") || freq.includes("cutoff") || freq.includes("per pay")
+          ? 1
+          : freq.includes("daily")
+            ? 0
+            : 0.5;
 
       if (type === "DEDUCT") {
-        otherDeductions += freq.includes("daily") ? 0 : amt * periodFactor;
+        if (freq.includes("daily")) dailyDeductionRate += amt;
+        else otherDeductions += amt * periodFactor;
         continue;
       }
 
@@ -505,8 +512,10 @@ function computeDraft(
         if (isDailyBasic) dailyBasic += amt;
         else if (freq.includes("semi") || freq.includes("cutoff")) semiMonthlyBasic += amt;
         else monthlyBasic += amt;
+      } else if (freq.includes("daily")) {
+        dailyAllowanceRate += amt;
       } else {
-        if (!freq.includes("daily")) periodAllowances += amt * periodFactor;
+        periodAllowances += amt * periodFactor;
       }
     }
 
@@ -531,6 +540,7 @@ function computeDraft(
     let workedDays = 0;
     let totalPenaltyMins = 0;
     let holidayFactorTotal = 0;
+    let prevWorked = false;
 
     for (let date = cutoffStart; date <= cutoffEnd; date = addDays(date, 1)) {
       const schedule = resolveScheduleWindow(emp, date, templatesById, historyByEmp);
@@ -596,10 +606,16 @@ function computeDraft(
       }
 
       const holiday = holidayByDate.get(date);
-      if (holiday && punches.length > 0 && !isLeave) {
-        const holType = String(holiday.Type ?? "").toLowerCase();
-        holidayFactorTotal += holType.includes("regular") ? regHolidayPrem : specHolidayPrem;
+      if (holiday) {
+        const holType = String(holiday.Type ?? "").trim().toLowerCase();
+        if (holType.includes("regular")) {
+          if (punches.length > 0 && !isLeave) holidayFactorTotal += regHolidayPrem;
+          else if (prevWorked) holidayFactorTotal += regHolidayPrem;
+        } else if (holType.includes("special") && punches.length > 0 && !isLeave) {
+          holidayFactorTotal += specHolidayPrem;
+        }
       }
+      prevWorked = isWorked;
     }
 
     const fullCutoffBasic =
@@ -633,9 +649,9 @@ function computeDraft(
     const roundedBasic = round2(basic);
     const roundedHoliday = round2(holidayPay);
     const roundedOt = round2(otPay);
-    const roundedAllowances = round2(workedDays > 0 ? periodAllowances : 0);
+    const roundedAllowances = round2(periodAllowances + dailyAllowanceRate * workedDays);
     const roundedDtrMinDed = round2(dtrMinuteDeduction);
-    const roundedOtherDed = round2(otherDeductions);
+    const roundedOtherDed = round2(otherDeductions + dailyDeductionRate * workedDays);
 
     rows.push({
       employeeId: id,
