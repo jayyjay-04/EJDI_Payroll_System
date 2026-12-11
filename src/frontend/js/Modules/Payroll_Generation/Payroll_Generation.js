@@ -224,6 +224,7 @@ function computeDraft(employees, compensation, settings, overtime, timeEntries, 
     const otMult = getSetting(settings, "OT_Multiplier", 1.25);
     const regHolidayPrem = getSetting(settings, "Regular_Holiday_Rate", 1.0);
     const specHolidayPrem = getSetting(settings, "Special_Holiday_Rate", 0.3);
+    const isFirstCutoff = cutoffStart.endsWith("-01");
     const templatesById = new Map();
     for (const t of templates) {
         templatesById.set(String(t["Schedule ID"] ?? "").trim(), t);
@@ -315,6 +316,13 @@ function computeDraft(employees, compensation, settings, overtime, timeEntries, 
             const desc = String(c.Description ?? "").toLowerCase();
             const freq = String(c.Frequency ?? "").trim().toLowerCase();
             const type = normalizeComponentType(c.Type);
+            const effDate = normalizeDate(c.Effective_Date ?? "");
+            if (effDate && effDate > cutoffEnd)
+                continue;
+            if (freq.includes("first") && !isFirstCutoff)
+                continue;
+            if (freq.includes("second") && isFirstCutoff)
+                continue;
             const periodFactor = freq.includes("semi") || freq.includes("cutoff") ? 1 : freq.includes("daily") ? 0 : 0.5;
             if (type === "DEDUCT") {
                 otherDeductions += freq.includes("daily") ? 0 : amt * periodFactor;
