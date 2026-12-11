@@ -18,8 +18,8 @@ const DEFAULT_BREAK1_MINS = 60;
 const DEFAULT_BREAK2_MINS = 20;
 const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
-const ROLE_STORAGE_KEY = "ejdi_role";
-const LEGACY_ROLE_STORAGE_KEY = "ejdi_preview_role";
+const ROLE_STORAGE_KEY = "ejdi_preview_role";
+const LEGACY_ROLE_STORAGE_KEY = "ejdi_role";
 /**
  * Escapes HTML special characters before rendering values into table markup.
  */

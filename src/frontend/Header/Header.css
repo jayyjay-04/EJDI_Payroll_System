@@ -2,6 +2,15 @@
   display: contents;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .topbar {
   position: sticky;
   top: 0;
@@ -122,6 +131,12 @@
   color: var(--text-primary, var(--black, #0a0a0a));
 }
 
+.role-btn:focus-visible,
+.menu-toggle:focus-visible {
+  outline: 2px solid var(--accent-fill, var(--black, #0a0a0a));
+  outline-offset: 1px;
+}
+
 .role-btn.is-active {
   background-color: var(--accent-fill, var(--black, #0a0a0a));
   color: var(--accent-text, var(--white, #ffffff));
@@ -130,6 +145,10 @@
 @media (max-width: 768px) {
   .menu-toggle {
     display: inline-block;
+  }
+
+  .period-select {
+    width: 10.5rem;
   }
 }
 

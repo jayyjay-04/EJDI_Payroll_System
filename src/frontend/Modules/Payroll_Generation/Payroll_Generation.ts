@@ -146,8 +146,8 @@ const DEFAULT_BREAK2_MINS = 20;
 const STANDARD_WORK_DAYS_PER_MONTH = 22;
 const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
-const ROLE_STORAGE_KEY = "ejdi_role";
-const LEGACY_ROLE_STORAGE_KEY = "ejdi_preview_role";
+const ROLE_STORAGE_KEY = "ejdi_preview_role";
+const LEGACY_ROLE_STORAGE_KEY = "ejdi_role";
 
 const DEFAULT_SHIFT_WINDOW: ScheduleWindow = {
   startMinutes: 480,
