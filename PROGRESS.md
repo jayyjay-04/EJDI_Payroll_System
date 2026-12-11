@@ -11,7 +11,7 @@ Last updated: 2026-12-11
 | 1 | Header | ✅ Checked — `190dabf` |
 | 2 | Sidebar | ✅ Checked — `3d742c2` |
 | 3 | Dashboard (Landing_Page) | ✅ Checked — `479422e`, deep re-pass `e160972` |
-| 4 | Master_Data | ✅ Checked — `e124c76` |
+| 4 | Master_Data (Stage 1) | ✅ Checked — `e124c76`, deep re-pass `96aa11e` |
 | 5 | Attendance_DTR | ✅ Checked — `85528cc` |
 | 6 | DTR_Audit | ✅ Checked — `5d37ba0` |
 | 7 | Payroll_Generation | ✅ Checked — `5d37ba0` (dark tokens), no further changes |
@@ -69,6 +69,7 @@ Last updated: 2026-12-11
 - ⚠️ **Action needed in sheet:** the single Admin row in `Access` has an empty `Password` cell (verified 2026-12-11). After `a8b2a33` deploys, Admin password login will fail until a Password is set for that row — Admins can still sign in via Google (frontend GIS path). Set the Admin password in the sheet before/while deploying.
 - ℹ️ `dist/index.html` is a legacy standalone landing stub (blue/Slate styling) served by `doGet` at the web-app root; not part of the static frontend modules. Leave or replace separately.
 - ⚠️ Freeze hardening (optional): `payloadCutoffKeys` only inspects `Date`/`Time Entry` fields in the mutation payload, so an `updateRow` touching only non-date fields of a locked-cutoff row would not be blocked server-side. Frontend gating covers normal flows.
+- ⚠️ **Master_Data CRUD is overlay-only**: all Stage 1 creates/edits/deactivations write to the `ejdi_demo_state` localStorage overlay (which Dashboard/Payroll/Reports then read) and never call `PayrollStore.mutateTable` — nothing reaches Google Sheets. Wiring real sheet mutations is a product decision (backend endpoints exist); until then "Sync Master Data" (clears overlay + force-reloads) is the reset path.
 - ⚠️ Live `Settings` rates anomaly: `SSS_Rate=12`, `PhilHealth_Rate=12`, `PagIBIG_Rate=12` (uniform values look like seed data; frontend normalizes `<1` as fraction).
 - ⚠️ `MIGRATION_HANDOFF.md` referenced by commit `b37d6b7` is missing from the working tree/tracking — confirm whether it should exist.
 - Unconfirmed legacy interpretations (payroll engine): statutory rate scale, schedule cell formats, overbreak definition, holiday prior-day lookback, Monthly-frequency cutoff (assumed first cutoff), 1-punch valid-day rule, UT grace.
@@ -77,6 +78,7 @@ Last updated: 2026-12-11
 ## Update log (newest first)
 
 ### 2026-12-11
+- `96aa11e` — **Master_Data (Stage 1) deep re-pass**: 9-table load → `Promise.allSettled` with per-table fallbacks + failure notice; Settings save no longer zeroes a rate when its input is cleared (`Number("")===0` bug); duplicate guards on Add Employee (existing ID), Add Shift Template (existing Schedule ID), Grant Access (existing email); password field masked (`type="password"`); modal focuses first field on open. Verified against live sheets: `Holidays` headers are `Date,Holiday Name,Type` and `Compensation` is `Employee ID,Type,Description,Amount,Frequency,Effective_Date` — interfaces/engines consistent, no schema changes needed.
 - `e160972` — **Dashboard deep re-pass**: (1) 11-table load changed from all-or-nothing `Promise.all` to `Promise.allSettled` with per-table `[]` fallback + "Some tables failed to load" notice (same pattern as Reports reload); (2) locked-run matching fixed — reads Payroll's overlay `lockedRuns` (dead `ejdi_demo_runs` key removed) and parses `Generated_Payroll` SSID (`RUN-YYYYMMDD…`/ISO) + `Period` labels into exact cutoff keys with recorded NetPay, month-granularity kept only as legacy fallback; (3) cycle steps now derived from selected cutoff stage (locked → step 5, flags → step 3, otherwise compute step 4) instead of hardcoded HTML classes; (4) explicit Header cutoff picks honored via `honorExplicit` (option injected when no entries yet, storage no longer clobbered to latest data cutoff).
 - `a8b2a33` — **Backend `Code.ts`**: removed `verifyLogin` Admin bypass (any password with role=Admin previously authorized server-side) — all roles now require a matching Access row with non-empty password equality; `getLockedCutoffKeys` also parses compact `RUN-YYYYMMDD` SSIDs (freeze previously relied solely on Period labels); `onEdit` Updates append now maps values by header like `stampUpdatesTable`. Backend `tsc` clean, `dist/` in sync. **Not deployed** — needs `clasp push` + new deployment (see Pending sheet action for Admin password).
 - `0994d40` — **Shared `store.ts`**: cache-timestamp fallback now `normalizeTimestamp(new Date())` (Asia/Manila) instead of UTC ISO, matching the Updates-sheet format so stale-while-revalidate comparisons don't force needless refetches; removed unused `STORAGE_PREFIX`. `dateUtils.ts`, `sheetsApi.ts`, `tableSort.ts` audited — no changes needed.
