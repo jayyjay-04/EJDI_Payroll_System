@@ -204,6 +204,89 @@ body {
   font-size: 0.72rem;
 }
 
+#panel-compensation .panel-toolbar {
+  flex-wrap: wrap;
+}
+
+#panel-compensation .toolbar-left {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+#panel-compensation .filter-select {
+  max-width: 100%;
+}
+
+#panel-compensation .db-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+#panel-compensation .db-table th,
+#panel-compensation .db-table td {
+  padding: 0.55rem 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#panel-compensation #componentsTable th:nth-child(1),
+#panel-compensation #componentsTable td:nth-child(1) {
+  width: 30%;
+}
+
+#panel-compensation #componentsTable th:nth-child(2),
+#panel-compensation #componentsTable td:nth-child(2) {
+  width: 16%;
+}
+
+#panel-compensation #componentsTable th:nth-child(3),
+#panel-compensation #componentsTable td:nth-child(3) {
+  width: 22%;
+}
+
+#panel-compensation #componentsTable th:nth-child(4),
+#panel-compensation #componentsTable td:nth-child(4) {
+  width: 32%;
+}
+
+#panel-compensation #compensationTable th:nth-child(1),
+#panel-compensation #compensationTable td:nth-child(1) {
+  width: 12%;
+}
+
+#panel-compensation #compensationTable th:nth-child(2),
+#panel-compensation #compensationTable td:nth-child(2) {
+  width: 13%;
+}
+
+#panel-compensation #compensationTable th:nth-child(3),
+#panel-compensation #compensationTable td:nth-child(3) {
+  width: 30%;
+}
+
+#panel-compensation #compensationTable th:nth-child(4),
+#panel-compensation #compensationTable td:nth-child(4) {
+  width: 15%;
+}
+
+#panel-compensation #compensationTable th:nth-child(5),
+#panel-compensation #compensationTable td:nth-child(5) {
+  width: 15%;
+}
+
+#panel-compensation #compensationTable th:nth-child(6),
+#panel-compensation #compensationTable td:nth-child(6) {
+  width: 15%;
+}
+
+#panel-compensation .mini-kpi-label,
+#panel-compensation .mini-kpi-val {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Monochrome Modal Dialog */
 .modal-backdrop {
   position: fixed;

@@ -402,7 +402,7 @@ async function initMasterData(): Promise<void> {
               <td><strong>${escapeHtml(c.Component_Name)}</strong></td>
               <td><span class="pill ${type === "ADD" ? "pill-dark" : "pill-outline"}">${type}</span></td>
               <td>${escapeHtml(c.Default_Frequency)}</td>
-              <td>${escapeHtml(c.Description || "—")}</td>
+              <td title="${escapeHtml(c.Description || "")}">${escapeHtml(c.Description || "—")}</td>
             </tr>`;
         })
         .join("");
@@ -470,7 +470,7 @@ async function initMasterData(): Promise<void> {
             <tr>
               <td class="mono">${escapeHtml(item["Employee ID"])}</td>
               <td><span class="pill ${type === "ADD" ? "pill-dark" : "pill-outline"}">${type}</span></td>
-              <td>${escapeHtml(item.Description)}</td>
+              <td title="${escapeHtml(item.Description)}">${escapeHtml(item.Description)}</td>
               <td class="num">${formatPeso(item.Amount)}</td>
               <td>${escapeHtml(item.Frequency)}</td>
               <td class="mono">${escapeHtml(normalizeDate(item.Effective_Date))}</td>
