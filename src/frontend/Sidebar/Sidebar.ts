@@ -57,6 +57,7 @@
           sessionStorage.removeItem("ejdi_role");
           sessionStorage.removeItem("ejdi_user");
           sessionStorage.removeItem("ejdi_period");
+          sessionStorage.removeItem("ejdi_preview_role");
         } catch {
           return;
         }
@@ -90,7 +91,11 @@
 
         if (target.closest("#menuToggle")) {
           event.stopPropagation();
-          setDrawerOpen(sidebar, !sidebar.classList.contains("open"));
+          const willOpen = !sidebar.classList.contains("open");
+          setDrawerOpen(sidebar, willOpen);
+          if (willOpen) {
+            sidebar.querySelector<HTMLElement>(".nav-item")?.focus();
+          }
           return;
         }
 
@@ -105,6 +110,8 @@
         }
       });
     }
+
+    document.dispatchEvent(new CustomEvent("ejdi:sidebar-mounted"));
   }
 
   /**

@@ -51,6 +51,7 @@
                     sessionStorage.removeItem("ejdi_role");
                     sessionStorage.removeItem("ejdi_user");
                     sessionStorage.removeItem("ejdi_period");
+                    sessionStorage.removeItem("ejdi_preview_role");
                 }
                 catch {
                     return;
@@ -80,7 +81,11 @@
                     return;
                 if (target.closest("#menuToggle")) {
                     event.stopPropagation();
-                    setDrawerOpen(sidebar, !sidebar.classList.contains("open"));
+                    const willOpen = !sidebar.classList.contains("open");
+                    setDrawerOpen(sidebar, willOpen);
+                    if (willOpen) {
+                        sidebar.querySelector(".nav-item")?.focus();
+                    }
                     return;
                 }
                 if (sidebar.classList.contains("open") && !sidebar.contains(target)) {
@@ -93,6 +98,7 @@
                 }
             });
         }
+        document.dispatchEvent(new CustomEvent("ejdi:sidebar-mounted"));
     }
     /**
      * Loads Sidebar.html from basePath with an inline fallback for file:// or offline usage.

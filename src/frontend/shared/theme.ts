@@ -54,17 +54,36 @@ function createFixed(): void {
   btn.style.letterSpacing = "0.08em";
   btn.style.textTransform = "uppercase";
   btn.style.cursor = "pointer";
-  btn.addEventListener("click", toggleTheme);
   document.body.appendChild(btn);
   syncThemeToggle(getActiveTheme());
 }
 
+let themeToggleDelegationBound = false;
+let sidebarSyncBound = false;
+
 function mountThemeToggle(): void {
   injectToggleStyle();
+  if (!themeToggleDelegationBound) {
+    themeToggleDelegationBound = true;
+    document.addEventListener("click", (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest("[data-theme-toggle]")) {
+        toggleTheme();
+      }
+    });
+  }
+  if (!sidebarSyncBound) {
+    sidebarSyncBound = true;
+    document.addEventListener("ejdi:sidebar-mounted", () => {
+      syncThemeToggle(getActiveTheme());
+    });
+  }
   const existing = document.getElementById("ejdi-global-theme-toggle");
   if (existing) {
     syncThemeToggle(getActiveTheme());
-    existing.addEventListener("click", toggleTheme);
+    return;
+  }
+  if (document.getElementById("sidebar-container")) {
     return;
   }
   if (document.body) {
