@@ -3,8 +3,9 @@
 }
 
 .topbar {
-  background-color: var(--white, #ffffff);
-  border-bottom: 1px solid var(--border, #e5e5e5);
+  background-color: var(--bg-surface, var(--white, #ffffff));
+  color: var(--text-primary, var(--black, #0a0a0a));
+  border-bottom: 1px solid var(--border-subtle, var(--border, #e5e5e5));
   padding: clamp(0.6rem, 1.4vh, 1rem) clamp(0.9rem, 2vw, 1.75rem);
   display: flex;
   align-items: center;
@@ -26,9 +27,9 @@
 
 .menu-toggle {
   display: none;
-  background-color: var(--black, #0a0a0a);
-  color: var(--white, #ffffff);
-  border: 1px solid var(--black, #0a0a0a);
+  background-color: var(--accent-fill, var(--black, #0a0a0a));
+  color: var(--accent-text, var(--white, #ffffff));
+  border: 1px solid var(--accent-fill, var(--black, #0a0a0a));
   border-radius: 4px;
   padding: 0.4rem 0.65rem;
   font-size: 0.75rem;
@@ -45,13 +46,14 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--muted, #525252);
+  color: var(--text-muted, var(--muted, #525252));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .page-title {
+  color: var(--text-primary, var(--black, #0a0a0a));
   font-size: clamp(1rem, 1.6vw, 1.3rem);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -73,10 +75,10 @@
 
 .period-select {
   padding: clamp(0.35rem, 0.8vh, 0.5rem) clamp(0.5rem, 1vw, 0.75rem);
-  border: 1px solid var(--border, #e5e5e5);
+  border: 1px solid var(--border-subtle, var(--border, #e5e5e5));
   border-radius: 4px;
-  background-color: var(--white, #ffffff);
-  color: var(--black, #0a0a0a);
+  background-color: var(--bg-surface, var(--white, #ffffff));
+  color: var(--text-primary, var(--black, #0a0a0a));
   font-size: clamp(0.75rem, 1vw, 0.85rem);
   font-weight: 500;
   cursor: pointer;
@@ -85,18 +87,40 @@
 
 .period-select:focus {
   outline: none;
-  border-color: var(--black, #0a0a0a);
+  border-color: var(--border-strong, var(--black, #0a0a0a));
 }
 
-.user-pill {
-  background-color: var(--black, #0a0a0a);
-  color: var(--white, #ffffff);
-  padding: clamp(0.35rem, 0.7vh, 0.45rem) clamp(0.6rem, 1vw, 0.85rem);
+.role-switcher {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--bg-elevated, #f3f4f6);
+  border: 1px solid var(--border-subtle, var(--border, #e5e5e5));
   border-radius: 4px;
-  font-size: clamp(0.68rem, 0.85vw, 0.78rem);
+  padding: 2px;
+  gap: 2px;
+}
+
+.role-btn {
+  background: transparent;
+  color: var(--text-secondary, var(--muted, #525252));
+  border: none;
+  border-radius: 3px;
+  padding: clamp(0.28rem, 0.6vh, 0.38rem) clamp(0.55rem, 0.9vw, 0.75rem);
+  font-size: clamp(0.68rem, 0.85vw, 0.76rem);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.role-btn:hover {
+  color: var(--text-primary, var(--black, #0a0a0a));
+}
+
+.role-btn.is-active {
+  background-color: var(--accent-fill, var(--black, #0a0a0a));
+  color: var(--accent-text, var(--white, #ffffff));
 }
 
 @media (max-width: 768px) {

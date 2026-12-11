@@ -1,5 +1,7 @@
 "use strict";
 (() => {
+    const ROLE_STORAGE_KEY = "ejdi_preview_role";
+    const PERIOD_STORAGE_KEY = "ejdi_period";
     const FALLBACK_HEADER_HTML = `
     <header class="topbar">
       <div class="topbar-left">
@@ -26,46 +28,135 @@
             <option value="nov-1">Nov 1 – Nov 15, 2026</option>
           </select>
         </div>
-        <span class="user-pill" id="headerUser">Admin</span>
+        <div class="role-switcher" id="roleSwitcher" role="group" aria-label="Role Preview">
+          <button
+            type="button"
+            class="role-btn is-active"
+            data-role="FINANCE"
+            aria-pressed="true"
+          >
+            FINANCE
+          </button>
+          <button
+            type="button"
+            class="role-btn"
+            data-role="HR"
+            aria-pressed="false"
+          >
+            HR
+          </button>
+        </div>
       </div>
     </header>
   `;
-    function initHeader(container) {
-        let savedRole = "";
+    /**
+     * Normalizes any stored session role into the two supported supervisor roles.
+     */
+    function resolveActiveRole(fallbackAttr) {
+        let raw = "";
         try {
-            savedRole = sessionStorage.getItem("ejdi_role") || "";
+            raw = sessionStorage.getItem(ROLE_STORAGE_KEY) || "";
         }
         catch {
-            savedRole = "";
+            raw = "";
         }
+        const candidate = (raw || fallbackAttr || "FINANCE").trim().toUpperCase();
+        return candidate === "HR" ? "HR" : "FINANCE";
+    }
+    /**
+     * Reads the persisted pay cutoff value from sessionStorage.
+     */
+    function resolveSavedPeriod() {
+        try {
+            return sessionStorage.getItem(PERIOD_STORAGE_KEY) || "";
+        }
+        catch {
+            return "";
+        }
+    }
+    /**
+     * Updates the active state of the FINANCE and HR role buttons in the header.
+     */
+    function syncRoleButtons(container, activeRole) {
+        const buttons = container.querySelectorAll(".role-btn");
+        buttons.forEach((btn) => {
+            const isMatch = btn.dataset.role === activeRole;
+            btn.classList.toggle("is-active", isMatch);
+            btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
+        });
+    }
+    /**
+     * Hydrates header titles, restores synced cutoff and role state, and binds event dispatchers.
+     */
+    function initHeader(container) {
         const eyebrow = container.dataset.eyebrow || "EJDalanon Incorporated";
         const title = container.dataset.title || "Payroll Dashboard";
-        const user = savedRole || container.dataset.user || "Payroll Officer";
         const showPeriod = container.dataset.showPeriod !== "false";
+        let activeRole = resolveActiveRole(container.dataset.user);
+        try {
+            sessionStorage.setItem(ROLE_STORAGE_KEY, activeRole);
+        }
+        catch {
+            activeRole = resolveActiveRole(container.dataset.user);
+        }
         const eyebrowEl = container.querySelector("#headerEyebrow");
         const titleEl = container.querySelector("#headerTitle");
-        const userEl = container.querySelector("#headerUser");
         const periodControl = container.querySelector("#periodControl");
         const periodSelect = container.querySelector("#periodSelect");
         if (eyebrowEl)
             eyebrowEl.textContent = eyebrow;
         if (titleEl)
             titleEl.textContent = title;
-        if (userEl)
-            userEl.textContent = user;
         if (periodControl)
             periodControl.hidden = !showPeriod;
-        if (periodSelect && showPeriod) {
-            periodSelect.addEventListener("change", () => {
-                document.dispatchEvent(new CustomEvent("periodchange", {
-                    detail: { period: periodSelect.value },
+        syncRoleButtons(container, activeRole);
+        container.querySelectorAll(".role-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const nextRole = btn.dataset.role === "HR" ? "HR" : "FINANCE";
+                if (nextRole === activeRole)
+                    return;
+                activeRole = nextRole;
+                try {
+                    sessionStorage.setItem(ROLE_STORAGE_KEY, activeRole);
+                }
+                catch {
+                    syncRoleButtons(container, activeRole);
+                }
+                syncRoleButtons(container, activeRole);
+                document.dispatchEvent(new CustomEvent("rolechange", {
+                    detail: { role: activeRole },
                 }));
             });
-            document.dispatchEvent(new CustomEvent("headerready", {
-                detail: { period: periodSelect.value },
-            }));
+        });
+        if (periodSelect) {
+            const savedPeriod = resolveSavedPeriod();
+            if (savedPeriod && Array.from(periodSelect.options).some((opt) => opt.value === savedPeriod)) {
+                periodSelect.value = savedPeriod;
+            }
+            if (showPeriod) {
+                periodSelect.addEventListener("change", () => {
+                    try {
+                        sessionStorage.setItem(PERIOD_STORAGE_KEY, periodSelect.value);
+                    }
+                    catch {
+                        document.dispatchEvent(new CustomEvent("periodchange", {
+                            detail: { period: periodSelect.value },
+                        }));
+                        return;
+                    }
+                    document.dispatchEvent(new CustomEvent("periodchange", {
+                        detail: { period: periodSelect.value },
+                    }));
+                });
+                document.dispatchEvent(new CustomEvent("headerready", {
+                    detail: { period: periodSelect.value, role: activeRole },
+                }));
+            }
         }
     }
+    /**
+     * Loads Header.html from basePath with an inline fallback for file:// or offline usage.
+     */
     function mountHeader() {
         const container = document.getElementById("header-container");
         if (!container)
