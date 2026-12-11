@@ -360,6 +360,78 @@ body {
   width: 19%;
 }
 
+#panel-settings .panel-toolbar {
+  flex-wrap: wrap;
+}
+
+#panel-settings .db-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+#panel-settings .db-table th,
+#panel-settings .db-table td {
+  padding: 0.55rem 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#panel-settings .schema-tag {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#panel-settings .inline-rate-input {
+  max-width: 100%;
+}
+
+#panel-settings #settingsTable th:nth-child(1),
+#panel-settings #settingsTable td:nth-child(1) {
+  width: 18%;
+}
+
+#panel-settings #settingsTable th:nth-child(2),
+#panel-settings #settingsTable td:nth-child(2) {
+  width: 24%;
+}
+
+#panel-settings #settingsTable th:nth-child(3),
+#panel-settings #settingsTable td:nth-child(3) {
+  width: 36%;
+}
+
+#panel-settings #settingsTable th:nth-child(4),
+#panel-settings #settingsTable td:nth-child(4) {
+  width: 22%;
+}
+
+#panel-settings #accessTable th:nth-child(1),
+#panel-settings #accessTable td:nth-child(1) {
+  width: 34%;
+}
+
+#panel-settings #accessTable th:nth-child(2),
+#panel-settings #accessTable td:nth-child(2) {
+  width: 18%;
+}
+
+#panel-settings #accessTable th:nth-child(3),
+#panel-settings #accessTable td:nth-child(3) {
+  width: 28%;
+}
+
+#panel-settings #accessTable th:nth-child(4),
+#panel-settings #accessTable td:nth-child(4) {
+  width: 20%;
+}
+
+#panel-settings #accessTable td:nth-child(4) {
+  overflow: visible;
+  white-space: normal;
+}
+
 /* Monochrome Modal Dialog */
 .modal-backdrop {
   position: fixed;

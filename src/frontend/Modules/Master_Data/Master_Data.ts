@@ -601,7 +601,7 @@ async function initMasterData(): Promise<void> {
           <tr>
             <td><span class="schema-tag">Holidays</span></td>
             <td class="mono">${escapeHtml(normalizeDate(h.Date))}</td>
-            <td>${escapeHtml(h["Holiday Name"])}</td>
+            <td title="${escapeHtml(h["Holiday Name"])}">${escapeHtml(h["Holiday Name"])}</td>
             <td><span class="pill ${isRegular ? "pill-dark" : "pill-outline"}">${escapeHtml(h.Type)} (${isRegular ? "+100%" : "+30%"})</span></td>
           </tr>`;
       });
@@ -617,9 +617,9 @@ async function initMasterData(): Promise<void> {
             role === "Admin" ? "pill-dark" : role === "Manager" ? "pill-outline" : "pill-muted";
           return `
             <tr>
-              <td>${escapeHtml(row.Email)}</td>
+              <td title="${escapeHtml(row.Email)}">${escapeHtml(row.Email)}</td>
               <td><span class="pill ${pillClass}">${escapeHtml(role)}</span></td>
-              <td class="mono">${escapeHtml(row.TimeStamp)}</td>
+              <td class="mono" title="${escapeHtml(row.TimeStamp)}">${escapeHtml(row.TimeStamp)}</td>
               <td>
                 <button type="button" class="btn-outline btn-xs" data-access-edit="${escapeHtml(row.Email)}">Edit</button>
                 <button type="button" class="btn-outline btn-xs" data-access-remove="${escapeHtml(row.Email)}">Remove</button>
