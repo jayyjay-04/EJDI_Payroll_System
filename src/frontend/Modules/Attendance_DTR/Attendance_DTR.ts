@@ -1067,6 +1067,12 @@ async function initAttendanceDtr(): Promise<void> {
     renderAll();
   });
 
+  document.addEventListener("periodchange", () => {
+    syncCutoffSelector();
+    populateDateFilter();
+    renderAll();
+  });
+
   document.addEventListener("rolechange", () => {
     applyRolePermissions();
     setNotice(

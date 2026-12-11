@@ -869,6 +869,11 @@ async function initAttendanceDtr() {
         populateDateFilter();
         renderAll();
     });
+    document.addEventListener("periodchange", () => {
+        syncCutoffSelector();
+        populateDateFilter();
+        renderAll();
+    });
     document.addEventListener("rolechange", () => {
         applyRolePermissions();
         setNotice(getActiveRole() === "HR"
