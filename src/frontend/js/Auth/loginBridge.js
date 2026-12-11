@@ -165,7 +165,7 @@ async function initLoginBridge() {
                 return;
             }
         }
-        const response = await fetch("https://script.google.com/macros/s/AKfycbxE9_fxaI-tnj6PWQa1Rbfhq0zc2QOhMF9JnjONtHPcoIHxH4XOyXauXrEZwVdXqvWNtQ/exec", {
+        const response = await fetch("https://script.google.com/macros/s/AKfycbyo9xz_hKlqvtkBMhEakxu9UMYWk_NOTFRp5oPPsu4NcCPqOeUlh-aF2nVq984kkXw/exec", {
             method: "POST",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify({ action: "verifyLogin", role, email: identifier, password }),
