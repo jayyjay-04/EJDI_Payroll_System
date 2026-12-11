@@ -1,6 +1,6 @@
 import { PayrollStore } from "../../shared/store.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
-import { normalizeDate, normalizeTime24, formatEmployeeName, } from "../../shared/dateUtils.js";
+import { normalizeDate, normalizeTime24, normalizeTimestamp, formatEmployeeName, } from "../../shared/dateUtils.js";
 import { initTheme } from "../../shared/theme.js";
 import { runBiometricsSync } from "./biometricsSync.js";
 const SLOT_COUNT = 6;
@@ -122,11 +122,11 @@ function formatTime12h(value) {
  * Formats a full date-time stamp for display with a normalized date and 12-hour civilian time.
  */
 function formatDateTime12h(value) {
-    const text = String(value ?? "");
-    const date = normalizeDate(text);
-    if (!date || !/\d{1,2}:\d{2}/.test(text))
-        return text;
-    return `${date} ${formatTime12h(text)}`;
+    const normalized = normalizeTimestamp(String(value ?? ""));
+    if (!normalized)
+        return String(value ?? "");
+    const parts = normalized.split(" ");
+    return parts[1] ? `${parts[0]} ${formatTime12h(parts[1])}` : parts[0];
 }
 /**
  * Removes consecutive punches that occur within the anti-spam window of the
@@ -175,7 +175,10 @@ function pivotTimeEntries(entries, employees) {
         const [employeeIdStr, date] = key.split("|");
         const employeeId = Number(employeeIdStr);
         const name = nameById.get(employeeId) ?? String(group[0]?.name || employeeId);
-        const times = group.map((entry) => String(entry["Time Entry"] ?? "")).sort();
+        const times = group
+            .map((entry) => normalizeTimestamp(entry["Time Entry"]))
+            .filter(Boolean)
+            .sort();
         const filtered = applyAntiSpamFilter(times);
         const slots = [null, null, null, null, null, null];
         for (let i = 0; i < Math.min(filtered.length, SLOT_COUNT); i++) {
@@ -671,7 +674,7 @@ async function initAttendanceDtr() {
                 .sort((a, b) => Number(a["Employee ID"]) - Number(b["Employee ID"]))
                 .map((e) => `<option value="${escapeHtml(e["Employee ID"])}">${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</option>`)
                 .join("");
-            const defaultDate = activeCutoff || new Date().toISOString().slice(0, 10);
+            const defaultDate = activeCutoff || normalizeDate(new Date());
             openModal("Log Biometric Time Punch", `
             <label class="modal-field">
               <span>Employee</span>

@@ -1,4 +1,11 @@
 /**
+ * Formats a Date as Asia/Manila wall time (YYYY-MM-DD HH:mm:ss) for spreadsheet timestamp columns.
+ */
+function formatManilaTimestamp(date: Date): string {
+  return Utilities.formatDate(date, "Asia/Manila", "yyyy-MM-dd HH:mm:ss");
+}
+
+/**
  * Tracks direct edits made inside Google Sheets and stamps the Updates tab
  * so clients can revalidate cached tables when remote timestamps change.
  */
@@ -22,7 +29,7 @@ function onEdit(e: GoogleAppsScript.Events.SheetsOnEdit): void {
   if (tableCol === -1 || byCol === -1 || tsCol === -1) return;
 
   const email = Session.getActiveUser().getEmail() || "SheetEditor";
-  const timestamp = new Date().toISOString();
+  const timestamp = formatManilaTimestamp(new Date());
 
   let foundRow = -1;
   for (let i = 1; i < values.length; i++) {

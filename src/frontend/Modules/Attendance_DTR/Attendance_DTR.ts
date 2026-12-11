@@ -3,6 +3,7 @@ import { sortRows, bindSortableHeaders, SortDirection } from "../../shared/table
 import {
   normalizeDate,
   normalizeTime24,
+  normalizeTimestamp,
   formatEmployeeName,
 } from "../../shared/dateUtils.js";
 import { initTheme } from "../../shared/theme.js";
@@ -169,10 +170,10 @@ function formatTime12h(value: string): string {
  * Formats a full date-time stamp for display with a normalized date and 12-hour civilian time.
  */
 function formatDateTime12h(value: string): string {
-  const text = String(value ?? "");
-  const date = normalizeDate(text);
-  if (!date || !/\d{1,2}:\d{2}/.test(text)) return text;
-  return `${date} ${formatTime12h(text)}`;
+  const normalized = normalizeTimestamp(String(value ?? ""));
+  if (!normalized) return String(value ?? "");
+  const parts = normalized.split(" ");
+  return parts[1] ? `${parts[0]} ${formatTime12h(parts[1])}` : parts[0];
 }
 
 /**
@@ -228,7 +229,10 @@ function pivotTimeEntries(
     const employeeId = Number(employeeIdStr);
     const name = nameById.get(employeeId) ?? String(group[0]?.name || employeeId);
 
-    const times = group.map((entry) => String(entry["Time Entry"] ?? "")).sort();
+    const times = group
+      .map((entry) => normalizeTimestamp(entry["Time Entry"]))
+      .filter(Boolean)
+      .sort();
     const filtered = applyAntiSpamFilter(times);
 
     const slots: [
@@ -835,7 +839,7 @@ async function initAttendanceDtr(): Promise<void> {
               `<option value="${escapeHtml(e["Employee ID"])}">${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</option>`
           )
           .join("");
-        const defaultDate = activeCutoff || new Date().toISOString().slice(0, 10);
+        const defaultDate = activeCutoff || normalizeDate(new Date());
 
         openModal(
           "Log Biometric Time Punch",
