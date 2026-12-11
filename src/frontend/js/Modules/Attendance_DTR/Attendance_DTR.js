@@ -5,10 +5,10 @@ import { initTheme } from "../../shared/theme.js";
 import { runBiometricsSync } from "./biometricsSync.js";
 const SLOT_COUNT = 6;
 /**
- * Standard workday slot expectations: 08:00 time in, lunch out 12:00 and in 13:00,
- * afternoon break out 15:00 and in 15:20, time out 17:00.
+ * Standard workday slot expectations: 8:00 AM time in, lunch out 12:00 PM and in 1:00 PM,
+ * afternoon break out 3:00 PM and in 3:20 PM, time out 5:00 PM.
  */
-const SLOT_EXPECTED_TIMES = ["08:00", "12:00", "13:00", "15:00", "15:20", "17:00"];
+const SLOT_EXPECTED_TIMES = ["8:00 AM", "12:00 PM", "1:00 PM", "3:00 PM", "3:20 PM", "5:00 PM"];
 const ANTI_SPAM_MINUTES = 10;
 const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
@@ -100,6 +100,33 @@ function buildCompositePunchId(employeeId, dateStr) {
 function timeToMinutes(time) {
     const parts = time.split(":");
     return Number(parts[0]) * 60 + Number(parts[1]);
+}
+/**
+ * Converts a 24-hour or 12-hour time string into civilian 12-hour clock format (h:mm AM/PM).
+ */
+function formatTime12h(value) {
+    const text = String(value ?? "");
+    const periodMatch = text.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)/i);
+    if (periodMatch) {
+        return `${Number(periodMatch[1])}:${periodMatch[2]} ${periodMatch[4].toUpperCase()}`;
+    }
+    const match = text.match(/(\d{1,2}):(\d{2})/);
+    if (!match)
+        return text;
+    let hours = Number(match[1]);
+    const suffix = hours >= 12 ? "PM" : "AM";
+    hours = hours % 12 || 12;
+    return `${hours}:${match[2]} ${suffix}`;
+}
+/**
+ * Formats a full date-time stamp for display with a normalized date and 12-hour civilian time.
+ */
+function formatDateTime12h(value) {
+    const text = String(value ?? "");
+    const date = normalizeDate(text);
+    if (!date || !/\d{1,2}:\d{2}/.test(text))
+        return text;
+    return `${date} ${formatTime12h(text)}`;
 }
 /**
  * Removes consecutive punches that occur within the anti-spam window of the
@@ -400,7 +427,7 @@ async function initAttendanceDtr() {
         }
         const isBreak = slotIndex >= 1 && slotIndex <= 4;
         const cls = isBreak ? "slot-badge slot-break" : "slot-badge slot-work";
-        return `<td class="mono"><span class="${cls}" title="Expected ${expected}">${escapeHtml(value)}</span></td>`;
+        return `<td class="mono"><span class="${cls}" title="Expected ${expected}">${escapeHtml(formatTime12h(value))}</span></td>`;
     };
     /**
      * Updates the pagination footer controls and range readout for a paginated table.
@@ -534,7 +561,7 @@ async function initAttendanceDtr() {
                   <td class="mono">${escapeHtml(r.ID)}</td>
                   <td class="mono">${escapeHtml(r["Employee ID"])}</td>
                   <td>${escapeHtml(r.name)}</td>
-                  <td class="mono">${escapeHtml(r["Time Entry"])}</td>
+                  <td class="mono">${escapeHtml(formatDateTime12h(String(r["Time Entry"] ?? "")))}</td>
                 </tr>`)
                         .join("");
             if (rawTable && rawTable.dataset.sortBound !== "true") {
@@ -711,7 +738,7 @@ async function initAttendanceDtr() {
                 }
                 const previewHtml = parsedRows
                     .slice(0, 8)
-                    .map((r) => `<tr><td class="mono">${escapeHtml(r["Employee ID"])}</td><td>${escapeHtml(r.name)}</td><td class="mono">${escapeHtml(r["Time Entry"])}</td></tr>`)
+                    .map((r) => `<tr><td class="mono">${escapeHtml(r["Employee ID"])}</td><td>${escapeHtml(r.name)}</td><td class="mono">${escapeHtml(formatDateTime12h(r["Time Entry"]))}</td></tr>`)
                     .join("");
                 openModal(`CSV Upload Preview · ${file.name}`, `
               <p class="modal-hint">Parsed <strong>${parsedRows.length}</strong> valid biometric punch records ready to append to demo state.</p>
