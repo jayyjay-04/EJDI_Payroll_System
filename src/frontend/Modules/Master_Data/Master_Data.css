@@ -287,6 +287,79 @@ body {
   white-space: nowrap;
 }
 
+#panel-schedules .panel-toolbar {
+  flex-wrap: wrap;
+}
+
+#panel-schedules .db-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+#panel-schedules .db-table th,
+#panel-schedules .db-table td {
+  padding: 0.55rem 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#panel-schedules .schema-tag {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#panel-schedules #schedulesTable th:nth-child(1),
+#panel-schedules #schedulesTable td:nth-child(1) {
+  width: 22%;
+}
+
+#panel-schedules #schedulesTable th:nth-child(2),
+#panel-schedules #schedulesTable td:nth-child(2) {
+  width: 30%;
+}
+
+#panel-schedules #schedulesTable th:nth-child(3),
+#panel-schedules #schedulesTable td:nth-child(3) {
+  width: 15%;
+}
+
+#panel-schedules #schedulesTable th:nth-child(4),
+#panel-schedules #schedulesTable td:nth-child(4) {
+  width: 15%;
+}
+
+#panel-schedules #schedulesTable th:nth-child(5),
+#panel-schedules #schedulesTable td:nth-child(5) {
+  width: 18%;
+}
+
+#panel-schedules #overridesTable th:nth-child(1),
+#panel-schedules #overridesTable td:nth-child(1) {
+  width: 20%;
+}
+
+#panel-schedules #overridesTable th:nth-child(2),
+#panel-schedules #overridesTable td:nth-child(2) {
+  width: 15%;
+}
+
+#panel-schedules #overridesTable th:nth-child(3),
+#panel-schedules #overridesTable td:nth-child(3) {
+  width: 27%;
+}
+
+#panel-schedules #overridesTable th:nth-child(4),
+#panel-schedules #overridesTable td:nth-child(4) {
+  width: 19%;
+}
+
+#panel-schedules #overridesTable th:nth-child(5),
+#panel-schedules #overridesTable td:nth-child(5) {
+  width: 19%;
+}
+
 /* Monochrome Modal Dialog */
 .modal-backdrop {
   position: fixed;

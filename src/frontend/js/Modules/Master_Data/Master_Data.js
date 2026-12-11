@@ -388,9 +388,9 @@ async function initMasterData() {
                 return `
             <tr>
               <td><strong>${escapeHtml(s["Schedule ID"])}</strong></td>
-              <td>${escapeHtml(s.Monday || "Rest Day")}</td>
-              <td>${escapeHtml(s.Saturday || "Rest Day")}</td>
-              <td>${escapeHtml(s.Sunday || "Rest Day")}</td>
+              <td title="${escapeHtml(s.Monday || "Rest Day")}">${escapeHtml(s.Monday || "Rest Day")}</td>
+              <td title="${escapeHtml(s.Saturday || "Rest Day")}">${escapeHtml(s.Saturday || "Rest Day")}</td>
+              <td title="${escapeHtml(s.Sunday || "Rest Day")}">${escapeHtml(s.Sunday || "Rest Day")}</td>
               <td class="num">${escapeHtml(grace)}</td>
             </tr>`;
             })
@@ -417,7 +417,7 @@ async function initMasterData() {
           <tr>
             <td><span class="schema-tag">Schedule_History</span></td>
             <td class="mono">${escapeHtml(h["Employee ID"])}</td>
-            <td>Schedule ID: <strong>${escapeHtml(h["Schedule ID"])}</strong></td>
+            <td title="Schedule ID: ${escapeHtml(h["Schedule ID"])}">Schedule ID: <strong>${escapeHtml(h["Schedule ID"])}</strong></td>
             <td class="mono">${escapeHtml(normalizeDate(h.Effective_From))}</td>
             <td class="mono">${escapeHtml(normalizeDate(h.Effective_To))}</td>
           </tr>`);
@@ -425,7 +425,7 @@ async function initMasterData() {
           <tr>
             <td><span class="schema-tag">Custom_Breaks</span></td>
             <td class="mono">${escapeHtml(b["Employee ID"])}</td>
-            <td>Break 1: <strong>${escapeHtml(b["Break 1 Mins"])}m</strong> · Break 2: <strong>${escapeHtml(b["Break 2 Mins"])}m</strong></td>
+            <td title="Break 1: ${escapeHtml(b["Break 1 Mins"])}m · Break 2: ${escapeHtml(b["Break 2 Mins"])}m">Break 1: <strong>${escapeHtml(b["Break 1 Mins"])}m</strong> · Break 2: <strong>${escapeHtml(b["Break 2 Mins"])}m</strong></td>
             <td class="mono">${escapeHtml(normalizeDate(b.Effective_From))}</td>
             <td class="mono">${escapeHtml(normalizeDate(b.Effective_To))}</td>
           </tr>`);
