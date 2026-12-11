@@ -83,6 +83,8 @@ interface CustomBreakRow {
 interface GeneratedPayrollRow {
   TimeStamp: string;
   SSID: string;
+  Period?: string;
+  NetPay?: number | string;
   actionBy: string;
 }
 
@@ -143,6 +145,7 @@ interface DemoStateOverlay {
   overtime?: OvertimeRow[];
   holidays?: HolidayRow[];
   scheduleHistory?: ScheduleHistoryRow[];
+  lockedRuns?: DemoLockedRun[];
 }
 
 interface DemoLockedRun {
@@ -170,7 +173,6 @@ const DEFAULT_SHIFT_WINDOW: ScheduleWindow = { startMinutes: 480, endMinutes: 10
 const DEFAULT_BREAK1_MINS = 60;
 const DEFAULT_BREAK2_MINS = 20;
 const DEMO_STATE_KEY = "ejdi_demo_state";
-const DEMO_RUNS_KEY = "ejdi_demo_runs";
 const PERIOD_STORAGE_KEY = "ejdi_period";
 const ROLE_STORAGE_KEY = "ejdi_preview_role";
 
@@ -198,17 +200,10 @@ function readDemoOverlay(): DemoStateOverlay {
 }
 
 /**
- * Reads locked payroll runs stored in localStorage under ejdi_demo_runs.
+ * Reads locked payroll runs persisted by Payroll_Generation in the demo state overlay.
  */
 function readDemoLockedRuns(): DemoLockedRun[] {
-  try {
-    const raw = localStorage.getItem(DEMO_RUNS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DemoLockedRun[]) : [];
-  } catch {
-    return [];
-  }
+  return readDemoOverlay().lockedRuns ?? [];
 }
 
 /**
@@ -745,10 +740,12 @@ async function initLandingPage(): Promise<void> {
   const breakdownList = document.getElementById("breakdownList");
   const enginePeriodLabel = document.getElementById("enginePeriodLabel");
   const cycleSummaryText = document.getElementById("cycleSummaryText");
+  const cycleSteps = document.getElementById("cycleSteps");
   const dashboardRoleBadge = document.getElementById("dashboardRoleBadge");
 
   let historySortKey: keyof CutoffSummaryRow = "key";
   let historySortDir: SortDirection = "desc";
+  let explicitCutoff = "";
 
   const setNotice = (message: string): void => {
     if (navNotice) navNotice.textContent = message;
@@ -769,8 +766,7 @@ async function initLandingPage(): Promise<void> {
   let generated: GeneratedPayrollRow[] = [];
   let refreshDashboard: (() => void) | null = null;
 
-  try {
-    const results = await Promise.all([
+  const settled = await Promise.allSettled([
       PayrollStore.getTable<EmployeeRow>("Employees", {
         onRevalidated: (f) => {
           baseEmployees = f as EmployeeRow[];
@@ -838,21 +834,34 @@ async function initLandingPage(): Promise<void> {
         },
       }),
     ]);
-    baseEmployees = results[0];
-    baseTimeEntries = results[1];
-    baseDisputes = results[2];
-    baseCompensation = results[3];
-    baseSettings = results[4];
-    baseOvertime = results[5];
-    baseHolidays = results[6];
-    templates = results[7];
-    baseScheduleHistory = results[8];
-    customBreaks = results[9];
-    generated = results[10];
-  } catch (err) {
-    setNotice(err instanceof Error ? err.message : "Failed to load dashboard data.");
-    return;
-  }
+  const tableLabels = [
+    "Employees",
+    "Time_Entries",
+    "TimeEntry_Dispute",
+    "Compensation",
+    "Settings",
+    "Overtime",
+    "Holidays",
+    "Schedules",
+    "Schedule_History",
+    "Custom_Breaks",
+    "Generated_Payroll",
+  ];
+  const failedTables = tableLabels.filter((_, i) => settled[i].status === "rejected");
+  const settledValue = <T>(result: PromiseSettledResult<T[]>, fallback: T[]): T[] =>
+    result.status === "fulfilled" ? result.value : fallback;
+
+  baseEmployees = settledValue(settled[0], []);
+  baseTimeEntries = settledValue(settled[1], []);
+  baseDisputes = settledValue(settled[2], []);
+  baseCompensation = settledValue(settled[3], []);
+  baseSettings = settledValue(settled[4], []);
+  baseOvertime = settledValue(settled[5], []);
+  baseHolidays = settledValue(settled[6], []);
+  templates = settledValue(settled[7], []);
+  baseScheduleHistory = settledValue(settled[8], []);
+  customBreaks = settledValue(settled[9], []);
+  generated = settledValue(settled[10], []);
 
   /**
    * Resolves effective tables by applying any client-side demo edits from localStorage.
@@ -1008,26 +1017,85 @@ async function initLandingPage(): Promise<void> {
   }
 
   /**
-   * Renders the sortable Cut-off Audit & Run Status table combining sheet logs and localStorage locked runs.
+   * Parses Generated_Payroll rows into exact locked cutoff keys with locked net pay when recorded.
+   */
+  function sheetLockedRunMap(): Map<string, number | null> {
+    const map = new Map<string, number | null>();
+    const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    for (const g of generated) {
+      const netValue = Number(g.NetPay);
+      const netPay = Number.isFinite(netValue) && g.NetPay !== "" && g.NetPay != null ? netValue : null;
+      const texts = [String(g.SSID ?? ""), String(g.Period ?? "")];
+      for (const text of texts) {
+        let key = "";
+        const iso = text.match(/(\d{4}-\d{2}-(01|16))/);
+        const compact = text.match(/(\d{4})(\d{2})(01|16)/);
+        const label = text.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}).*?(\d{4})/);
+        if (iso) {
+          key = iso[1];
+        } else if (compact) {
+          key = `${compact[1]}-${compact[2]}-${compact[3]}`;
+        } else if (label) {
+          const monthIndex = monthNames.indexOf(label[1].toLowerCase());
+          if (monthIndex >= 0) {
+            key = `${label[3]}-${String(monthIndex + 1).padStart(2, "0")}-${Number(label[2]) <= 15 ? "01" : "16"}`;
+          }
+        }
+        if (key && (!map.has(key) || map.get(key) == null)) {
+          map.set(key, netPay);
+        }
+      }
+    }
+    return map;
+  }
+
+  /**
+   * Resolves locked status for one cutoff from overlay runs, sheet SSID/Period parsing, then legacy month fallback.
+   */
+  function getLockedInfo(key: string): { locked: boolean; netPay?: number } {
+    const demoRun = readDemoLockedRuns().find((r) => r.cutoffKey === key);
+    if (demoRun) {
+      return { locked: true, netPay: typeof demoRun.netPay === "number" ? demoRun.netPay : undefined };
+    }
+    const sheetRuns = sheetLockedRunMap();
+    if (sheetRuns.has(key)) {
+      const netPay = sheetRuns.get(key);
+      return { locked: true, netPay: netPay == null ? undefined : netPay };
+    }
+    const month = key.slice(0, 7);
+    if (generated.some((g) => normalizeDate(g.TimeStamp).slice(0, 7) === month)) {
+      return { locked: true };
+    }
+    return { locked: false };
+  }
+
+  /**
+   * Highlights the payroll cycle step matching the selected cutoff's stage.
+   */
+  function syncCycleSteps(locked: boolean, flags: number): void {
+    if (!cycleSteps) return;
+    const currentStep = locked ? 5 : flags > 0 ? 3 : 4;
+    cycleSteps.querySelectorAll<HTMLElement>(".cycle-step").forEach((el) => {
+      const step = Number(el.dataset.step || "0");
+      el.classList.toggle("done", step < currentStep);
+      el.classList.toggle("current", step === currentStep);
+    });
+  }
+
+  /**
+   * Renders the sortable Cut-off Audit & Run Status table combining sheet logs and overlay locked runs.
    */
   function renderAuditTable(cutoffs: string[]): void {
     const tbody = document.getElementById("cutoffHistoryBody");
     const table = document.getElementById("cutoffHistoryTable") as HTMLTableElement | null;
     if (!tbody) return;
 
-    const lockedSheetPeriods = new Set(generated.map((g) => normalizeDate(g.TimeStamp).slice(0, 7)));
-    const demoRuns = readDemoLockedRuns();
-    const demoLockedMap = new Map<string, DemoLockedRun>();
-    for (const run of demoRuns) {
-      if (run.cutoffKey) demoLockedMap.set(run.cutoffKey, run);
-    }
-
     const rows: CutoffSummaryRow[] = cutoffs.map((c) => {
       const res = computeForCutoff(c);
-      const demoRun = demoLockedMap.get(c);
-      const locked = Boolean(demoRun) || lockedSheetPeriods.has(c.slice(0, 7));
+      const lockedInfo = getLockedInfo(c);
+      const locked = lockedInfo.locked;
       const stage = locked ? "LOCKED" : res.flags > 0 ? "DTR AUDIT" : "DRAFT";
-      const net = demoRun && typeof demoRun.netPay === "number" ? demoRun.netPay : res.net;
+      const net = lockedInfo.netPay ?? res.net;
       return {
         key: c,
         label: getCutoffLabel(c),
@@ -1096,6 +1164,7 @@ async function initLandingPage(): Promise<void> {
     if (cycleSummaryText) {
       cycleSummaryText.textContent = `Payroll cycle overview for ${getCutoffLabel(key)} — ${res.daysPresent} employee-days present.`;
     }
+    syncCycleSteps(getLockedInfo(key).locked, res.flags);
     syncRoleBanner();
     renderBreakdown(res);
     renderAuditTable(cutoffs);
@@ -1103,12 +1172,18 @@ async function initLandingPage(): Promise<void> {
 
   /**
    * Populates the header period selector with data-derived cutoffs and syncs selection across pages.
+   * When honorExplicit is set (Header periodchange), the explicitly picked cutoff stays
+   * selected even if it has no time entries yet.
    */
-  function syncCutoffSelect(): void {
+  function syncCutoffSelect(honorExplicit = false): void {
     const tables = getMergedTables();
     const cutoffs = getAvailableCutoffs(tables.timeEntries);
     const cutoffSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
-    if (!cutoffSelect || cutoffs.length === 0) return;
+    if (!cutoffSelect) return;
+
+    const isValidKey = (value: string): boolean => /^\d{4}-\d{2}-(01|16)$/.test(value);
+    const explicit = honorExplicit && isValidKey(explicitCutoff) ? explicitCutoff : "";
+    const optionKeys = explicit && !cutoffs.includes(explicit) ? [explicit, ...cutoffs] : cutoffs;
 
     let savedPeriod = "";
     try {
@@ -1118,29 +1193,31 @@ async function initLandingPage(): Promise<void> {
     }
 
     const current =
-      savedPeriod && cutoffs.includes(savedPeriod)
-        ? savedPeriod
-        : cutoffSelect.value && cutoffs.includes(cutoffSelect.value)
-        ? cutoffSelect.value
-        : cutoffs[0];
+      explicit ||
+      (savedPeriod && cutoffs.includes(savedPeriod) ? savedPeriod : "") ||
+      (cutoffSelect.value && optionKeys.includes(cutoffSelect.value) ? cutoffSelect.value : "") ||
+      optionKeys[0] ||
+      "";
 
-    cutoffSelect.innerHTML = cutoffs.map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`).join("");
+    cutoffSelect.innerHTML = optionKeys.map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`).join("");
     cutoffSelect.value = current;
 
-    try {
-      sessionStorage.setItem(PERIOD_STORAGE_KEY, current);
-    } catch {
-      return;
+    if (current) {
+      try {
+        sessionStorage.setItem(PERIOD_STORAGE_KEY, current);
+      } catch {
+        /* ignore */
+      }
     }
 
     if (cutoffSelect.dataset.cutoffBound !== "true") {
       cutoffSelect.dataset.cutoffBound = "true";
       cutoffSelect.addEventListener("change", () => {
+        explicitCutoff = cutoffSelect.value;
         try {
           sessionStorage.setItem(PERIOD_STORAGE_KEY, cutoffSelect.value);
         } catch {
-          updateAll(cutoffSelect.value);
-          return;
+          /* ignore */
         }
         updateAll(cutoffSelect.value);
       });
@@ -1155,8 +1232,10 @@ async function initLandingPage(): Promise<void> {
     }
   });
 
-  document.addEventListener("periodchange", () => {
-    syncCutoffSelect();
+  document.addEventListener("periodchange", (event) => {
+    const detailPeriod = (event as CustomEvent<{ period?: string }>).detail?.period ?? "";
+    explicitCutoff = /^\d{4}-\d{2}-(01|16)$/.test(detailPeriod) ? detailPeriod : explicitCutoff;
+    syncCutoffSelect(true);
     const cutoffSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
     if (cutoffSelect?.value) {
       updateAll(cutoffSelect.value);
@@ -1176,7 +1255,12 @@ async function initLandingPage(): Promise<void> {
     const tables = getMergedTables();
     const cutoffs = getAvailableCutoffs(tables.timeEntries);
     const cutoffSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
-    const key = cutoffSelect?.value && cutoffs.includes(cutoffSelect.value) ? cutoffSelect.value : cutoffs[0];
+    const key =
+      explicitCutoff && /^\d{4}-\d{2}-(01|16)$/.test(explicitCutoff)
+        ? explicitCutoff
+        : cutoffSelect?.value && cutoffs.includes(cutoffSelect.value)
+          ? cutoffSelect.value
+          : cutoffs[0];
     if (key) updateAll(key);
   };
 
@@ -1194,7 +1278,11 @@ async function initLandingPage(): Promise<void> {
   }
 
   const roleHint = getActiveRole() === "HR" ? "HR Read-Only Preview active." : "FINANCE Full Control active.";
-  setNotice(`Loaded ${activeCount} active employees across ${initialCutoffs.length} cutoff periods — ${roleHint}`);
+  setNotice(
+    `Loaded ${activeCount} active employees across ${initialCutoffs.length} cutoff periods — ${roleHint}${
+      failedTables.length > 0 ? ` Some tables failed to load: ${failedTables.join(", ")}.` : ""
+    }`
+  );
 }
 
 void initLandingPage();
