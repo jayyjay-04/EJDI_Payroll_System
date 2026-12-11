@@ -1,5 +1,9 @@
 import { PayrollStore } from "../../shared/store.js";
 import { formatEmployeeName, normalizeComponentType, normalizeDate, } from "../../shared/dateUtils.js";
+import { bindSortableHeaders, sortRows } from "../../shared/tableSort.js";
+import { initTheme } from "../../shared/theme.js";
+const DEMO_STATE_KEY = "ejdi_demo_state";
+const ROLE_STORAGE_KEY = "ejdi_preview_role";
 /**
  * Escapes HTML special characters before interpolating spreadsheet values into table markup.
  */
@@ -23,24 +27,69 @@ function formatPeso(amount) {
     })}`;
 }
 /**
- * Returns the currently signed-in user email or identifier from sessionStorage.
+ * Reads the active preview role from sessionStorage, defaulting to FINANCE.
  */
-function getCurrentActor() {
+function getActiveRole() {
     try {
-        return sessionStorage.getItem("ejdi_user") || "Admin";
+        const raw = (sessionStorage.getItem(ROLE_STORAGE_KEY) || "FINANCE").toUpperCase();
+        return raw === "HR" ? "HR" : "FINANCE";
     }
     catch {
-        return "Admin";
+        return "FINANCE";
     }
 }
 /**
- * Initializes the Stage 1 Master Data & Policy Setup module and binds live Google Sheets tables.
+ * Reads the persisted client-side demo state overlay from localStorage.
+ */
+function readDemoOverlay() {
+    try {
+        const raw = localStorage.getItem(DEMO_STATE_KEY);
+        if (!raw)
+            return {};
+        return JSON.parse(raw);
+    }
+    catch {
+        return {};
+    }
+}
+/**
+ * Merges and persists partial state updates into localStorage under ejdi_demo_state.
+ */
+function writeDemoOverlay(patch) {
+    try {
+        const existing = readDemoOverlay();
+        const merged = { ...existing, ...patch };
+        localStorage.setItem(DEMO_STATE_KEY, JSON.stringify(merged));
+    }
+    catch {
+        return;
+    }
+}
+/**
+ * Clears all local demo overrides when resetting to the live Google Sheet seed.
+ */
+function clearDemoOverlay() {
+    try {
+        localStorage.removeItem(DEMO_STATE_KEY);
+    }
+    catch {
+        return;
+    }
+}
+/**
+ * Initializes the Stage 1 Master Data & Policy Setup module with client-side demo persistence.
  */
 async function initMasterData() {
     const notice = document.getElementById("masterNotice");
     const empSearch = document.getElementById("empSearch");
     const empStatusFilter = document.getElementById("empStatusFilter");
+    const compEmpFilter = document.getElementById("compEmpFilter");
     const tabEmployeesBtn = document.getElementById("tabEmployeesBtn");
+    const masterRoleBadge = document.getElementById("masterRoleBadge");
+    const modalBackdrop = document.getElementById("masterModalBackdrop");
+    const modalTitle = document.getElementById("masterModalTitle");
+    const modalForm = document.getElementById("masterModalForm");
+    const modalClose = document.getElementById("masterModalClose");
     let employees = [];
     let components = [];
     let compensation = [];
@@ -50,6 +99,14 @@ async function initMasterData() {
     let settings = [];
     let holidays = [];
     let accessRows = [];
+    let empSortKey = "Employee ID";
+    let empSortDir = "asc";
+    let compDefSortKey = "Component_Name";
+    let compDefSortDir = "asc";
+    let compSortKey = "Employee ID";
+    let compSortDir = "asc";
+    let schedSortKey = "Schedule ID";
+    let schedSortDir = "asc";
     /**
      * Updates the status notice banner at the bottom of the Master Data workspace.
      */
@@ -58,18 +115,91 @@ async function initMasterData() {
             notice.textContent = message;
     };
     /**
-     * Renders the filtered Employees table into the DOM.
+     * Opens the reusable monochrome dialog modal with custom form HTML and submit callback.
+     */
+    const openModal = (title, bodyHtml, onSubmit) => {
+        if (!modalBackdrop || !modalTitle || !modalForm)
+            return;
+        if (getActiveRole() === "HR") {
+            setNotice("HR role is read-only. Switch to FINANCE in the top bar to edit Master Data.");
+            return;
+        }
+        modalTitle.textContent = title;
+        modalForm.innerHTML = bodyHtml;
+        modalBackdrop.hidden = false;
+        modalForm.onsubmit = (event) => {
+            event.preventDefault();
+            const formData = new FormData(modalForm);
+            onSubmit(formData);
+            modalBackdrop.hidden = true;
+        };
+    };
+    /**
+     * Closes the active modal dialog.
+     */
+    const closeModal = () => {
+        if (modalBackdrop)
+            modalBackdrop.hidden = true;
+    };
+    modalClose?.addEventListener("click", closeModal);
+    modalBackdrop?.addEventListener("click", (event) => {
+        if (event.target === modalBackdrop)
+            closeModal();
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && modalBackdrop && !modalBackdrop.hidden) {
+            closeModal();
+        }
+    });
+    /**
+     * Enforces FINANCE vs HR role permissions on all write actions across Stage 1.
+     */
+    const applyRolePermissions = () => {
+        const isHr = getActiveRole() === "HR";
+        if (masterRoleBadge) {
+            masterRoleBadge.textContent = isHr ? "HR · READ-ONLY" : "FINANCE";
+        }
+        const writeButtons = document.querySelectorAll("[data-action], #btnGrantAccess, [data-access-edit], [data-access-remove], [data-emp-toggle]");
+        writeButtons.forEach((btn) => {
+            btn.disabled = isHr;
+            btn.title = isHr ? "Read-only in HR preview mode" : "";
+        });
+    };
+    /**
+     * Populates the employee filter dropdown inside the Compensation tab.
+     */
+    const syncCompEmployeeDropdown = () => {
+        if (!compEmpFilter)
+            return;
+        const currentVal = compEmpFilter.value || "ALL";
+        const options = employees
+            .slice()
+            .sort((a, b) => Number(a["Employee ID"]) - Number(b["Employee ID"]))
+            .map((emp) => `<option value="${escapeHtml(emp["Employee ID"])}">${escapeHtml(emp["Employee ID"])} · ${escapeHtml(formatEmployeeName(emp.Name))}</option>`);
+        compEmpFilter.innerHTML = `<option value="ALL">All Employees (${employees.length})</option>${options.join("")}`;
+        if (currentVal === "ALL" ||
+            employees.some((e) => String(e["Employee ID"]) === currentVal)) {
+            compEmpFilter.value = currentVal;
+        }
+    };
+    /**
+     * Renders the filtered, sortable Employees table and binds inline status toggle buttons.
      */
     const renderEmployees = () => {
         const tbody = document.getElementById("employeesTableBody");
+        const table = document.getElementById("employeesTable");
         if (!tbody)
             return;
         const query = (empSearch?.value || "").trim().toLowerCase();
         const status = empStatusFilter?.value || "ALL";
-        const filtered = employees.filter((emp) => {
+        const mapped = employees.map((emp) => ({
+            ...emp,
+            formattedName: formatEmployeeName(emp.Name),
+        }));
+        const filtered = mapped.filter((emp) => {
             const empStatus = String(emp.Status ?? "").trim();
             const matchesStatus = status === "ALL" || empStatus === status;
-            const uiName = formatEmployeeName(emp.Name).toLowerCase();
+            const uiName = emp.formattedName.toLowerCase();
             const rawName = String(emp.Name ?? "").toLowerCase();
             const matchesQuery = !query ||
                 String(emp["Employee ID"]).includes(query) ||
@@ -77,32 +207,77 @@ async function initMasterData() {
                 rawName.includes(query);
             return matchesStatus && matchesQuery;
         });
+        const empSortType = empSortKey === "Employee ID" || empSortKey === "Role" ? "number" : "string";
+        const sorted = sortRows(filtered, empSortKey, empSortDir, empSortType);
         if (tabEmployeesBtn) {
             tabEmployeesBtn.textContent = `Employees (${employees.length})`;
         }
-        tbody.innerHTML = filtered
+        tbody.innerHTML = sorted
             .map((emp) => {
             const isActive = String(emp.Status ?? "").trim() === "Active";
             return `
           <tr>
             <td class="mono">${escapeHtml(emp["Employee ID"])}</td>
-            <td><strong>${escapeHtml(formatEmployeeName(emp.Name))}</strong></td>
+            <td><strong>${escapeHtml(emp.formattedName)}</strong></td>
             <td class="mono">${escapeHtml(emp.Name)}</td>
             <td>${escapeHtml(emp.Role)}</td>
             <td><span class="pill pill-outline">${escapeHtml(emp.Base_Schedule)}</span></td>
             <td><span class="pill ${isActive ? "pill-dark" : "pill-muted"}">${escapeHtml(emp.Status)}</span></td>
+            <td>
+              <button type="button" class="btn-outline btn-xs" data-emp-toggle="${escapeHtml(emp["Employee ID"])}">
+                ${isActive ? "Deactivate" : "Activate"}
+              </button>
+            </td>
           </tr>`;
         })
             .join("");
+        if (table && table.dataset.sortBound !== "true") {
+            table.dataset.sortBound = "true";
+            table.querySelectorAll("th[data-sort-key]").forEach((th) => {
+                if (!th.querySelector(".sort-indicator")) {
+                    const indicator = document.createElement("span");
+                    indicator.className = "sort-indicator";
+                    indicator.textContent = "⇅";
+                    th.appendChild(indicator);
+                }
+            });
+            bindSortableHeaders(table, (key, dir) => {
+                empSortKey = key;
+                empSortDir = dir;
+                renderEmployees();
+            });
+        }
+        document.querySelectorAll("[data-emp-toggle]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                if (getActiveRole() === "HR")
+                    return;
+                const empId = Number(btn.dataset.empToggle);
+                employees = employees.map((emp) => {
+                    if (Number(emp["Employee ID"]) !== empId)
+                        return emp;
+                    const nextStatus = String(emp.Status ?? "").trim() === "Active" ? "Inactive" : "Active";
+                    return { ...emp, Status: nextStatus };
+                });
+                writeDemoOverlay({ employees });
+                renderEmployees();
+                setNotice(`Updated status for Employee #${empId} in demo state.`);
+            });
+        });
+        syncCompEmployeeDropdown();
+        applyRolePermissions();
     };
     /**
-     * Renders Pay_Components and Compensation tables with normalized ADD/DEDUCT casing.
+     * Renders Pay_Components, per-employee summary cards, and Compensation assignments.
      */
     const renderCompensation = () => {
         const compBody = document.getElementById("componentsTableBody");
+        const compTable = document.getElementById("componentsTable");
         const assignBody = document.getElementById("compensationTableBody");
+        const assignTable = document.getElementById("compensationTable");
+        const cardsStrip = document.getElementById("compSummaryCards");
         if (compBody) {
-            compBody.innerHTML = components
+            const sortedDefs = sortRows(components, compDefSortKey, compDefSortDir);
+            compBody.innerHTML = sortedDefs
                 .map((c) => {
                 const type = normalizeComponentType(c.Type);
                 return `
@@ -114,9 +289,58 @@ async function initMasterData() {
             </tr>`;
             })
                 .join("");
+            if (compTable && compTable.dataset.sortBound !== "true") {
+                compTable.dataset.sortBound = "true";
+                compTable.querySelectorAll("th[data-sort-key]").forEach((th) => {
+                    if (!th.querySelector(".sort-indicator")) {
+                        const indicator = document.createElement("span");
+                        indicator.className = "sort-indicator";
+                        indicator.textContent = "⇅";
+                        th.appendChild(indicator);
+                    }
+                });
+                bindSortableHeaders(compTable, (key, dir) => {
+                    compDefSortKey = key;
+                    compDefSortDir = dir;
+                    renderCompensation();
+                });
+            }
+        }
+        const selectedEmp = compEmpFilter?.value || "ALL";
+        const visibleComps = selectedEmp === "ALL"
+            ? compensation
+            : compensation.filter((c) => String(c["Employee ID"]) === selectedEmp);
+        if (cardsStrip) {
+            const totalAdd = visibleComps
+                .filter((c) => normalizeComponentType(c.Type) === "ADD")
+                .reduce((sum, c) => sum + (Number(c.Amount) || 0), 0);
+            const totalDeduct = visibleComps
+                .filter((c) => normalizeComponentType(c.Type) !== "ADD")
+                .reduce((sum, c) => sum + (Number(c.Amount) || 0), 0);
+            const coveredEmployees = new Set(visibleComps.map((c) => Number(c["Employee ID"]))).size;
+            cardsStrip.innerHTML = `
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Active Items</span>
+          <strong class="mini-kpi-val">${visibleComps.length}</strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Total ADD Rates</span>
+          <strong class="mini-kpi-val">${formatPeso(totalAdd)}</strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Total DEDUCT Rates</span>
+          <strong class="mini-kpi-val">${formatPeso(totalDeduct)}</strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-kpi-label">Employees Covered</span>
+          <strong class="mini-kpi-val">${coveredEmployees}</strong>
+        </div>
+      `;
         }
         if (assignBody) {
-            assignBody.innerHTML = compensation
+            const compSortType = compSortKey === "Amount" || compSortKey === "Employee ID" ? "number" : compSortKey === "Effective_Date" ? "date" : "string";
+            const sortedComps = sortRows(visibleComps, compSortKey, compSortDir, compSortType);
+            assignBody.innerHTML = sortedComps
                 .map((item) => {
                 const type = normalizeComponentType(item.Type);
                 return `
@@ -130,6 +354,22 @@ async function initMasterData() {
             </tr>`;
             })
                 .join("");
+            if (assignTable && assignTable.dataset.sortBound !== "true") {
+                assignTable.dataset.sortBound = "true";
+                assignTable.querySelectorAll("th[data-sort-key]").forEach((th) => {
+                    if (!th.querySelector(".sort-indicator")) {
+                        const indicator = document.createElement("span");
+                        indicator.className = "sort-indicator";
+                        indicator.textContent = "⇅";
+                        th.appendChild(indicator);
+                    }
+                });
+                bindSortableHeaders(assignTable, (key, dir) => {
+                    compSortKey = key;
+                    compSortDir = dir;
+                    renderCompensation();
+                });
+            }
         }
     };
     /**
@@ -137,9 +377,12 @@ async function initMasterData() {
      */
     const renderSchedules = () => {
         const schedBody = document.getElementById("schedulesTableBody");
+        const schedTable = document.getElementById("schedulesTable");
         const overBody = document.getElementById("overridesTableBody");
         if (schedBody) {
-            schedBody.innerHTML = schedules
+            const schedSortType = schedSortKey === "Grace Period" ? "number" : "string";
+            const sortedScheds = sortRows(schedules, schedSortKey, schedSortDir, schedSortType);
+            schedBody.innerHTML = sortedScheds
                 .map((s) => {
                 const grace = s["Grace Period"] ?? 0;
                 return `
@@ -152,6 +395,22 @@ async function initMasterData() {
             </tr>`;
             })
                 .join("");
+            if (schedTable && schedTable.dataset.sortBound !== "true") {
+                schedTable.dataset.sortBound = "true";
+                schedTable.querySelectorAll("th[data-sort-key]").forEach((th) => {
+                    if (!th.querySelector(".sort-indicator")) {
+                        const indicator = document.createElement("span");
+                        indicator.className = "sort-indicator";
+                        indicator.textContent = "⇅";
+                        th.appendChild(indicator);
+                    }
+                });
+                bindSortableHeaders(schedTable, (key, dir) => {
+                    schedSortKey = key;
+                    schedSortDir = dir;
+                    renderSchedules();
+                });
+            }
         }
         if (overBody) {
             const historyHtml = scheduleHistory.map((h) => `
@@ -174,7 +433,7 @@ async function initMasterData() {
         }
     };
     /**
-     * Renders Settings, Holidays, and Access Control tables with Edit and Remove controls.
+     * Renders editable Settings inputs, Holidays, and Access Control rows.
      */
     const renderSettingsAndAccess = () => {
         const settingsBody = document.getElementById("settingsTableBody");
@@ -186,7 +445,16 @@ async function initMasterData() {
           <tr>
             <td><span class="schema-tag">Settings</span></td>
             <td class="mono">${escapeHtml(s.Parameter)}</td>
-            <td class="num"><strong>${escapeHtml(s.Value)}</strong></td>
+            <td class="num">
+              <input
+                type="number"
+                step="0.01"
+                class="inline-rate-input"
+                data-setting-param="${escapeHtml(s.Parameter)}"
+                value="${escapeHtml(s.Value)}"
+                aria-label="${escapeHtml(s.Parameter)} value"
+              />
+            </td>
             <td>${unit}</td>
           </tr>`;
             });
@@ -213,184 +481,573 @@ async function initMasterData() {
               <td><span class="pill ${pillClass}">${escapeHtml(role)}</span></td>
               <td class="mono">${escapeHtml(row.TimeStamp)}</td>
               <td>
-                <button type="button" class="btn-outline" data-access-edit="${escapeHtml(row.Email)}">Edit</button>
-                <button type="button" class="btn-outline" data-access-remove="${escapeHtml(row.Email)}">Remove</button>
+                <button type="button" class="btn-outline btn-xs" data-access-edit="${escapeHtml(row.Email)}">Edit</button>
+                <button type="button" class="btn-outline btn-xs" data-access-remove="${escapeHtml(row.Email)}">Remove</button>
               </td>
             </tr>`;
             })
                 .join("");
             bindAccessRowActions();
         }
+        applyRolePermissions();
     };
     /**
-     * Binds Edit and Remove actions on Access rows while preventing self-removal or removing the last Admin.
+     * Binds modal-driven Edit and Remove actions on Access rows in client-side demo state.
      */
     const bindAccessRowActions = () => {
-        const currentUser = getCurrentActor().trim().toLowerCase();
         document.querySelectorAll("[data-access-edit]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
+            btn.addEventListener("click", () => {
                 const email = btn.dataset.accessEdit || "";
                 const target = accessRows.find((r) => String(r.Email ?? "").trim().toLowerCase() === email.toLowerCase());
                 if (!target)
                     return;
-                const nextRole = window.prompt(`Update role for ${target.Email} (Admin, Manager, or Dev):`, target.Access);
-                if (!nextRole)
-                    return;
-                const cleanRole = nextRole.trim();
-                if (!["Admin", "Manager", "Dev"].includes(cleanRole)) {
-                    setNotice("Invalid role. Allowed values: Admin, Manager, Dev.");
-                    return;
-                }
-                const nextPassword = window.prompt(`Update password for ${target.Email} (leave blank to keep current):`, target.Password || "");
-                const updatedRow = {
-                    ...target,
-                    Access: cleanRole,
-                    Password: nextPassword !== null ? nextPassword : target.Password || "",
-                    TimeStamp: new Date().toISOString(),
-                };
-                try {
-                    setNotice(`Updating access for ${target.Email}...`);
-                    await PayrollStore.mutateTable({
-                        action: "updateRow",
-                        table: "Access",
-                        keyColumn: "Email",
-                        keyValue: target.Email,
-                        row: updatedRow,
-                        updatedBy: getCurrentActor(),
-                    });
-                    accessRows = await PayrollStore.getTable("Access", {
-                        forceRefresh: true,
-                        onRevalidated: (freshRows) => {
-                            accessRows = freshRows;
-                            renderSettingsAndAccess();
-                        },
-                    });
+                openModal(`Edit Access · ${target.Email}`, `
+            <label class="modal-field">
+              <span>Access Role</span>
+              <select name="accessRole" required>
+                <option value="Admin" ${target.Access === "Admin" ? "selected" : ""}>Admin</option>
+                <option value="Manager" ${target.Access === "Manager" ? "selected" : ""}>Manager</option>
+                <option value="Dev" ${target.Access === "Dev" ? "selected" : ""}>Dev</option>
+              </select>
+            </label>
+            <label class="modal-field">
+              <span>Password (Optional)</span>
+              <input type="text" name="password" value="${escapeHtml(target.Password || "")}" />
+            </label>
+            <div class="modal-actions">
+              <button type="submit" class="btn-primary">Save Changes</button>
+            </div>
+          `, (formData) => {
+                    const nextRole = String(formData.get("accessRole") || target.Access).trim();
+                    const nextPassword = String(formData.get("password") ?? "");
+                    accessRows = accessRows.map((row) => String(row.Email ?? "").trim().toLowerCase() === email.toLowerCase()
+                        ? {
+                            ...row,
+                            Access: nextRole,
+                            Password: nextPassword,
+                            TimeStamp: new Date().toISOString(),
+                        }
+                        : row);
+                    writeDemoOverlay({ accessRows });
                     renderSettingsAndAccess();
-                    setNotice(`Updated access for ${target.Email}.`);
-                }
-                catch (err) {
-                    setNotice(err instanceof Error ? err.message : "Failed to update Access record.");
-                }
+                    setNotice(`Updated access role for ${target.Email} to ${nextRole}.`);
+                });
             });
         });
         document.querySelectorAll("[data-access-remove]").forEach((btn) => {
-            btn.addEventListener("click", async () => {
+            btn.addEventListener("click", () => {
+                if (getActiveRole() === "HR")
+                    return;
                 const email = btn.dataset.accessRemove || "";
                 const normalizedTarget = email.trim().toLowerCase();
-                if (normalizedTarget === currentUser) {
-                    window.alert("You cannot remove your own currently signed-in account.");
-                    return;
-                }
                 const target = accessRows.find((r) => String(r.Email ?? "").trim().toLowerCase() === normalizedTarget);
                 if (!target)
                     return;
                 const adminCount = accessRows.filter((r) => String(r.Access ?? "").trim() === "Admin").length;
                 if (String(target.Access ?? "").trim() === "Admin" && adminCount <= 1) {
-                    window.alert("Cannot remove the last remaining Admin account.");
+                    setNotice("Cannot remove the last remaining Admin account.");
                     return;
                 }
-                if (!window.confirm(`Revoke system access for ${target.Email}?`)) {
-                    return;
-                }
-                const remaining = accessRows.filter((r) => String(r.Email ?? "").trim().toLowerCase() !== normalizedTarget);
-                try {
-                    setNotice(`Revoking access for ${target.Email}...`);
-                    await PayrollStore.mutateTable({
-                        action: "replaceTable",
-                        table: "Access",
-                        rows: remaining,
-                        updatedBy: getCurrentActor(),
-                    });
-                    accessRows = remaining;
-                    renderSettingsAndAccess();
-                    setNotice(`Access revoked for ${target.Email}.`);
-                }
-                catch (err) {
-                    setNotice(err instanceof Error ? err.message : "Failed to revoke access.");
-                }
+                accessRows = accessRows.filter((r) => String(r.Email ?? "").trim().toLowerCase() !== normalizedTarget);
+                writeDemoOverlay({ accessRows });
+                renderSettingsAndAccess();
+                setNotice(`Revoked access for ${target.Email}.`);
             });
         });
     };
     /**
-     * Loads all Stage 1 Master Data sheets via PayrollStore and renders each panel.
+     * Binds all Stage 1 creation, bulk-assignment, and rate-saving modals.
+     */
+    const bindStage1Actions = () => {
+        document.querySelector('[data-action="add-employee"]')?.addEventListener("click", () => {
+            const nextId = employees.reduce((max, e) => Math.max(max, Number(e["Employee ID"]) || 1000), 1000) + 1;
+            const schedOptions = schedules
+                .map((s) => `<option value="${escapeHtml(s["Schedule ID"])}">${escapeHtml(s["Schedule ID"])}</option>`)
+                .join("");
+            openModal("Add New Employee", `
+          <label class="modal-field">
+            <span>Employee ID</span>
+            <input type="number" name="employeeId" value="${nextId}" required />
+          </label>
+          <label class="modal-field">
+            <span>Full Name (Surname, First Name)</span>
+            <input type="text" name="name" placeholder="Dela Cruz, Juan" required />
+          </label>
+          <label class="modal-field">
+            <span>Role Level</span>
+            <input type="number" name="role" value="1" min="1" max="10" required />
+          </label>
+          <label class="modal-field">
+            <span>Base Schedule</span>
+            <select name="baseSchedule" required>
+              ${schedOptions || '<option value="SCHED-REG">SCHED-REG</option>'}
+            </select>
+          </label>
+          <label class="modal-field">
+            <span>Initial Basic Daily Rate (₱)</span>
+            <input type="number" name="basicRate" step="0.01" value="650" required />
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Save Employee</button>
+          </div>
+        `, (formData) => {
+                const employeeId = Number(formData.get("employeeId"));
+                const name = String(formData.get("name") || "").trim();
+                const role = Number(formData.get("role") || 1);
+                const baseSchedule = String(formData.get("baseSchedule") || "SCHED-REG").trim();
+                const basicRate = Number(formData.get("basicRate") || 0);
+                if (!name || !Number.isFinite(employeeId))
+                    return;
+                employees = [
+                    ...employees,
+                    {
+                        "Employee ID": employeeId,
+                        Name: name,
+                        Role: role,
+                        Base_Schedule: baseSchedule,
+                        Status: "Active",
+                    },
+                ];
+                if (basicRate > 0) {
+                    compensation = [
+                        ...compensation,
+                        {
+                            "Employee ID": employeeId,
+                            Type: "ADD",
+                            Description: "Basic Daily Rate",
+                            Amount: basicRate,
+                            Frequency: "Daily",
+                            Effective_Date: new Date().toISOString().slice(0, 10),
+                        },
+                    ];
+                }
+                writeDemoOverlay({ employees, compensation });
+                renderEmployees();
+                renderCompensation();
+                setNotice(`Added Employee #${employeeId} (${formatEmployeeName(name)}) to demo state.`);
+            });
+        });
+        document.querySelector('[data-action="new-component"]')?.addEventListener("click", () => {
+            openModal("New Pay Component", `
+          <label class="modal-field">
+            <span>Component Name</span>
+            <input type="text" name="componentName" placeholder="Rice Allowance" required />
+          </label>
+          <label class="modal-field">
+            <span>Type</span>
+            <select name="type" required>
+              <option value="ADD">ADD (Earning / Allowance)</option>
+              <option value="DEDUCT">DEDUCT (Deduction)</option>
+            </select>
+          </label>
+          <label class="modal-field">
+            <span>Default Frequency</span>
+            <select name="frequency" required>
+              <option value="Daily">Daily</option>
+              <option value="Per Pay Period">Per Pay Period</option>
+              <option value="Second Cutoff">Second Cutoff</option>
+              <option value="Monthly">Monthly</option>
+              <option value="Once">Once</option>
+            </select>
+          </label>
+          <label class="modal-field">
+            <span>Description</span>
+            <input type="text" name="description" placeholder="De minimis rice subsidy" />
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Add Component</button>
+          </div>
+        `, (formData) => {
+                const componentName = String(formData.get("componentName") || "").trim();
+                const type = normalizeComponentType(formData.get("type"));
+                const frequency = String(formData.get("frequency") || "Per Pay Period").trim();
+                const description = String(formData.get("description") || "").trim();
+                if (!componentName)
+                    return;
+                components = [
+                    ...components,
+                    {
+                        Component_Name: componentName,
+                        Type: type,
+                        Default_Frequency: frequency,
+                        Description: description || null,
+                    },
+                ];
+                writeDemoOverlay({ payComponents: components });
+                renderCompensation();
+                setNotice(`Created pay component "${componentName}" (${type}).`);
+            });
+        });
+        document.querySelector('[data-action="assign-compensation"]')?.addEventListener("click", () => {
+            const empOptions = employees
+                .map((e) => `<option value="${escapeHtml(e["Employee ID"])}">${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</option>`)
+                .join("");
+            const compOptions = components
+                .map((c) => `<option value="${escapeHtml(c.Component_Name)}">${escapeHtml(c.Component_Name)} (${escapeHtml(normalizeComponentType(c.Type))})</option>`)
+                .join("");
+            openModal("Assign Compensation Item", `
+          <label class="modal-field">
+            <span>Employee</span>
+            <select name="employeeId" required>${empOptions}</select>
+          </label>
+          <label class="modal-field">
+            <span>Pay Component</span>
+            <select name="description" required>${compOptions}</select>
+          </label>
+          <label class="modal-field">
+            <span>Amount (₱)</span>
+            <input type="number" name="amount" step="0.01" required />
+          </label>
+          <label class="modal-field">
+            <span>Frequency</span>
+            <select name="frequency" required>
+              <option value="Daily">Daily</option>
+              <option value="Per Pay Period">Per Pay Period</option>
+              <option value="Second Cutoff">Second Cutoff</option>
+              <option value="Monthly">Monthly</option>
+              <option value="Once">Once</option>
+            </select>
+          </label>
+          <label class="modal-field">
+            <span>Effective Date</span>
+            <input type="date" name="effectiveDate" value="${new Date().toISOString().slice(0, 10)}" required />
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Assign Item</button>
+          </div>
+        `, (formData) => {
+                const employeeId = Number(formData.get("employeeId"));
+                const description = String(formData.get("description") || "").trim();
+                const amount = Number(formData.get("amount") || 0);
+                const frequency = String(formData.get("frequency") || "Per Pay Period").trim();
+                const effectiveDate = String(formData.get("effectiveDate") || "").trim();
+                const matched = components.find((c) => c.Component_Name === description);
+                const type = normalizeComponentType(matched?.Type || "ADD");
+                compensation = [
+                    ...compensation,
+                    {
+                        "Employee ID": employeeId,
+                        Type: type,
+                        Description: description,
+                        Amount: amount,
+                        Frequency: frequency,
+                        Effective_Date: effectiveDate,
+                    },
+                ];
+                writeDemoOverlay({ compensation });
+                renderCompensation();
+                setNotice(`Assigned ${description} (${formatPeso(amount)}) to Employee #${employeeId}.`);
+            });
+        });
+        document.querySelector('[data-action="bulk-assign"]')?.addEventListener("click", () => {
+            const compOptions = components
+                .map((c) => `<option value="${escapeHtml(c.Component_Name)}">${escapeHtml(c.Component_Name)} (${escapeHtml(normalizeComponentType(c.Type))})</option>`)
+                .join("");
+            const activeChecks = employees
+                .filter((e) => String(e.Status ?? "").trim() === "Active")
+                .map((e) => `
+            <label class="checkbox-row">
+              <input type="checkbox" name="empIds" value="${escapeHtml(e["Employee ID"])}" checked />
+              <span>${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</span>
+            </label>
+          `)
+                .join("");
+            openModal("Bulk Assign Pay Component", `
+          <label class="modal-field">
+            <span>Pay Component</span>
+            <select name="description" required>${compOptions}</select>
+          </label>
+          <label class="modal-field">
+            <span>Amount (₱)</span>
+            <input type="number" name="amount" step="0.01" required />
+          </label>
+          <label class="modal-field">
+            <span>Frequency</span>
+            <select name="frequency" required>
+              <option value="Per Pay Period">Per Pay Period</option>
+              <option value="Daily">Daily</option>
+              <option value="Second Cutoff">Second Cutoff</option>
+              <option value="Monthly">Monthly</option>
+            </select>
+          </label>
+          <div class="modal-field">
+            <span>Target Active Employees</span>
+            <div class="checkbox-list">${activeChecks}</div>
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Assign to Selected</button>
+          </div>
+        `, (formData) => {
+                const description = String(formData.get("description") || "").trim();
+                const amount = Number(formData.get("amount") || 0);
+                const frequency = String(formData.get("frequency") || "Per Pay Period").trim();
+                const selectedIds = formData.getAll("empIds").map((v) => Number(v));
+                const matched = components.find((c) => c.Component_Name === description);
+                const type = normalizeComponentType(matched?.Type || "ADD");
+                const today = new Date().toISOString().slice(0, 10);
+                const newRows = selectedIds.map((id) => ({
+                    "Employee ID": id,
+                    Type: type,
+                    Description: description,
+                    Amount: amount,
+                    Frequency: frequency,
+                    Effective_Date: today,
+                }));
+                compensation = [...compensation, ...newRows];
+                writeDemoOverlay({ compensation });
+                renderCompensation();
+                setNotice(`Bulk-assigned ${description} (${formatPeso(amount)}) to ${newRows.length} employees.`);
+            });
+        });
+        document.querySelector('[data-action="add-schedule-template"]')?.addEventListener("click", () => {
+            openModal("Add Shift Template", `
+          <label class="modal-field">
+            <span>Schedule ID</span>
+            <input type="text" name="scheduleId" placeholder="SCHED-MID" required />
+          </label>
+          <label class="modal-field">
+            <span>Monday – Friday Window</span>
+            <input type="text" name="weekdayWindow" value="09:00 - 18:00" required />
+          </label>
+          <label class="modal-field">
+            <span>Saturday Window (or Rest Day)</span>
+            <input type="text" name="saturdayWindow" value="Rest Day" />
+          </label>
+          <label class="modal-field">
+            <span>Sunday Window (or Rest Day)</span>
+            <input type="text" name="sundayWindow" value="Rest Day" />
+          </label>
+          <label class="modal-field">
+            <span>Grace Period (minutes)</span>
+            <input type="number" name="gracePeriod" value="15" min="0" max="60" required />
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Save Template</button>
+          </div>
+        `, (formData) => {
+                const scheduleId = String(formData.get("scheduleId") || "").trim();
+                const weekday = String(formData.get("weekdayWindow") || "08:00 - 17:00").trim();
+                const saturday = String(formData.get("saturdayWindow") || "Rest Day").trim();
+                const sunday = String(formData.get("sundayWindow") || "Rest Day").trim();
+                const grace = Number(formData.get("gracePeriod") || 0);
+                if (!scheduleId)
+                    return;
+                schedules = [
+                    ...schedules,
+                    {
+                        "Schedule ID": scheduleId,
+                        Monday: weekday,
+                        Tuesday: weekday,
+                        Wednesday: weekday,
+                        Thursday: weekday,
+                        Friday: weekday,
+                        Saturday: saturday,
+                        Sunday: sunday,
+                        "Grace Period": grace,
+                    },
+                ];
+                writeDemoOverlay({ schedules });
+                renderSchedules();
+                setNotice(`Added shift template ${scheduleId} (${weekday}, ${grace}m grace).`);
+            });
+        });
+        document.querySelector('[data-action="add-schedule-override"]')?.addEventListener("click", () => {
+            const empOptions = employees
+                .map((e) => `<option value="${escapeHtml(e["Employee ID"])}">${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</option>`)
+                .join("");
+            const schedOptions = schedules
+                .map((s) => `<option value="${escapeHtml(s["Schedule ID"])}">${escapeHtml(s["Schedule ID"])}</option>`)
+                .join("");
+            const today = new Date().toISOString().slice(0, 10);
+            openModal("Add Schedule Override / Custom Break", `
+          <label class="modal-field">
+            <span>Rule Type</span>
+            <select name="ruleType" required>
+              <option value="SCHEDULE">Schedule Override (Schedule_History)</option>
+              <option value="BREAK">Custom Break Allowance (Custom_Breaks)</option>
+            </select>
+          </label>
+          <label class="modal-field">
+            <span>Employee</span>
+            <select name="employeeId" required>${empOptions}</select>
+          </label>
+          <label class="modal-field">
+            <span>Schedule ID (if Schedule Override)</span>
+            <select name="scheduleId">${schedOptions}</select>
+          </label>
+          <label class="modal-field">
+            <span>Break 1 / Break 2 Mins (if Custom Break)</span>
+            <div class="dual-input">
+              <input type="number" name="break1" value="60" min="0" />
+              <input type="number" name="break2" value="15" min="0" />
+            </div>
+          </label>
+          <label class="modal-field">
+            <span>Effective From / To</span>
+            <div class="dual-input">
+              <input type="date" name="effectiveFrom" value="${today}" required />
+              <input type="date" name="effectiveTo" value="${today}" required />
+            </div>
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Save Rule</button>
+          </div>
+        `, (formData) => {
+                const ruleType = String(formData.get("ruleType") || "SCHEDULE");
+                const employeeId = Number(formData.get("employeeId"));
+                const effectiveFrom = String(formData.get("effectiveFrom") || today);
+                const effectiveTo = String(formData.get("effectiveTo") || today);
+                if (ruleType === "BREAK") {
+                    const break1 = Number(formData.get("break1") || 60);
+                    const break2 = Number(formData.get("break2") || 15);
+                    customBreaks = [
+                        ...customBreaks,
+                        {
+                            "Employee ID": employeeId,
+                            "Break 1 Mins": break1,
+                            "Break 2 Mins": break2,
+                            Effective_From: effectiveFrom,
+                            Effective_To: effectiveTo,
+                        },
+                    ];
+                    writeDemoOverlay({ customBreaks });
+                }
+                else {
+                    const scheduleId = String(formData.get("scheduleId") || "").trim();
+                    scheduleHistory = [
+                        ...scheduleHistory,
+                        {
+                            "Employee ID": employeeId,
+                            "Schedule ID": scheduleId,
+                            Effective_From: effectiveFrom,
+                            Effective_To: effectiveTo,
+                        },
+                    ];
+                    writeDemoOverlay({ scheduleHistory });
+                }
+                renderSchedules();
+                setNotice(`Added ${ruleType === "BREAK" ? "custom break" : "schedule override"} for Employee #${employeeId}.`);
+            });
+        });
+        document.querySelector('[data-action="add-holiday"]')?.addEventListener("click", () => {
+            openModal("Add Holiday", `
+          <label class="modal-field">
+            <span>Date</span>
+            <input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}" required />
+          </label>
+          <label class="modal-field">
+            <span>Holiday Name</span>
+            <input type="text" name="holidayName" placeholder="Special Non-Working Holiday" required />
+          </label>
+          <label class="modal-field">
+            <span>Holiday Type</span>
+            <select name="type" required>
+              <option value="Regular">Regular (+100%)</option>
+              <option value="Special">Special (+30%)</option>
+            </select>
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Save Holiday</button>
+          </div>
+        `, (formData) => {
+                const date = String(formData.get("date") || "").trim();
+                const holidayName = String(formData.get("holidayName") || "").trim();
+                const type = String(formData.get("type") || "Regular").trim();
+                if (!date || !holidayName)
+                    return;
+                holidays = [...holidays, { Date: date, "Holiday Name": holidayName, Type: type }];
+                writeDemoOverlay({ holidays });
+                renderSettingsAndAccess();
+                setNotice(`Added ${type} holiday "${holidayName}" on ${date}.`);
+            });
+        });
+        document.querySelector('[data-action="save-settings"]')?.addEventListener("click", () => {
+            if (getActiveRole() === "HR")
+                return;
+            const inputs = document.querySelectorAll("[data-setting-param]");
+            const updatedMap = new Map();
+            inputs.forEach((input) => {
+                const param = input.dataset.settingParam || "";
+                const num = Number(input.value);
+                if (param && Number.isFinite(num)) {
+                    updatedMap.set(param, num);
+                }
+            });
+            settings = settings.map((s) => updatedMap.has(s.Parameter) ? { ...s, Value: updatedMap.get(s.Parameter) } : s);
+            writeDemoOverlay({ settings });
+            renderSettingsAndAccess();
+            setNotice("Saved updated statutory and overtime rates to demo state.");
+        });
+        document.getElementById("btnGrantAccess")?.addEventListener("click", () => {
+            openModal("Grant System Access", `
+          <label class="modal-field">
+            <span>Authorized Email</span>
+            <input type="email" name="email" placeholder="officer@ejdalanon.com" required />
+          </label>
+          <label class="modal-field">
+            <span>Access Role</span>
+            <select name="role" required>
+              <option value="Admin">Admin</option>
+              <option value="Manager" selected>Manager</option>
+              <option value="Dev">Dev</option>
+            </select>
+          </label>
+          <label class="modal-field">
+            <span>Initial Password</span>
+            <input type="text" name="password" placeholder="Optional" />
+          </label>
+          <div class="modal-actions">
+            <button type="submit" class="btn-primary">Grant Access</button>
+          </div>
+        `, (formData) => {
+                const email = String(formData.get("email") || "").trim();
+                const role = String(formData.get("role") || "Manager").trim();
+                const password = String(formData.get("password") || "");
+                if (!email)
+                    return;
+                accessRows = [
+                    ...accessRows,
+                    {
+                        TimeStamp: new Date().toISOString(),
+                        Access: role,
+                        Email: email,
+                        "Employee ID": "",
+                        Password: password,
+                    },
+                ];
+                writeDemoOverlay({ accessRows });
+                renderSettingsAndAccess();
+                setNotice(`Granted ${role} access to ${email}.`);
+            });
+        });
+    };
+    /**
+     * Loads all Stage 1 Master Data sheets via PayrollStore and overlays any localStorage edits.
      */
     const loadAllStage1Tables = async (forceRefresh = false) => {
-        setNotice("Syncing Stage 1 Master Data from Google Sheets...");
+        setNotice("Loading Stage 1 Master Data...");
         try {
             const [empData, compDefData, compData, schedData, schedHistData, breakData, settingsData, holidayData, accessData,] = await Promise.all([
-                PayrollStore.getTable("Employees", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        employees = freshRows;
-                        renderEmployees();
-                    },
-                }),
-                PayrollStore.getTable("Pay_Components", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        components = freshRows;
-                        renderCompensation();
-                    },
-                }),
-                PayrollStore.getTable("Compensation", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        compensation = freshRows;
-                        renderCompensation();
-                    },
-                }),
-                PayrollStore.getTable("Schedules", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        schedules = freshRows;
-                        renderSchedules();
-                    },
-                }),
-                PayrollStore.getTable("Schedule_History", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        scheduleHistory = freshRows;
-                        renderSchedules();
-                    },
-                }),
-                PayrollStore.getTable("Custom_Breaks", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        customBreaks = freshRows;
-                        renderSchedules();
-                    },
-                }),
-                PayrollStore.getTable("Settings", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        settings = freshRows;
-                        renderSettingsAndAccess();
-                    },
-                }),
-                PayrollStore.getTable("Holidays", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        holidays = freshRows;
-                        renderSettingsAndAccess();
-                    },
-                }),
-                PayrollStore.getTable("Access", {
-                    forceRefresh,
-                    onRevalidated: (freshRows) => {
-                        accessRows = freshRows;
-                        renderSettingsAndAccess();
-                    },
-                }),
+                PayrollStore.getTable("Employees", { forceRefresh }),
+                PayrollStore.getTable("Pay_Components", { forceRefresh }),
+                PayrollStore.getTable("Compensation", { forceRefresh }),
+                PayrollStore.getTable("Schedules", { forceRefresh }),
+                PayrollStore.getTable("Schedule_History", { forceRefresh }),
+                PayrollStore.getTable("Custom_Breaks", { forceRefresh }),
+                PayrollStore.getTable("Settings", { forceRefresh }),
+                PayrollStore.getTable("Holidays", { forceRefresh }),
+                PayrollStore.getTable("Access", { forceRefresh }),
             ]);
-            employees = empData;
-            components = compDefData;
-            compensation = compData;
-            schedules = schedData;
-            scheduleHistory = schedHistData;
-            customBreaks = breakData;
-            settings = settingsData;
-            holidays = holidayData;
-            accessRows = accessData;
+            const overlay = forceRefresh ? {} : readDemoOverlay();
+            employees = overlay.employees ?? empData;
+            components = overlay.payComponents ?? compDefData;
+            compensation = overlay.compensation ?? compData;
+            schedules = overlay.schedules ?? schedData;
+            scheduleHistory = overlay.scheduleHistory ?? schedHistData;
+            customBreaks = overlay.customBreaks ?? breakData;
+            settings = overlay.settings ?? settingsData;
+            holidays = overlay.holidays ?? holidayData;
+            accessRows = overlay.accessRows ?? accessData;
             renderEmployees();
             renderCompensation();
             renderSchedules();
@@ -398,7 +1055,7 @@ async function initMasterData() {
             setNotice(`Loaded ${employees.length} employees, ${compensation.length} compensation items, and ${accessRows.length} access records.`);
         }
         catch (err) {
-            setNotice(err instanceof Error ? err.message : "Failed to load Master Data from Google Sheets.");
+            setNotice(err instanceof Error ? err.message : "Failed to load Master Data.");
         }
     };
     /**
@@ -421,56 +1078,23 @@ async function initMasterData() {
             });
         });
     };
-    document.getElementById("btnGrantAccess")?.addEventListener("click", async () => {
-        const email = window.prompt("Enter authorized Google Email:");
-        if (!email || !email.trim())
-            return;
-        const role = window.prompt("Enter Access Role (Admin, Manager, or Dev):", "Manager");
-        if (!role)
-            return;
-        const cleanRole = role.trim();
-        if (!["Admin", "Manager", "Dev"].includes(cleanRole)) {
-            setNotice("Invalid role. Allowed values: Admin, Manager, Dev.");
-            return;
-        }
-        const password = window.prompt("Enter initial password (for Manager/Dev login):", "");
-        const newRecord = {
-            TimeStamp: new Date().toISOString(),
-            Access: cleanRole,
-            Email: email.trim(),
-            "Employee ID": "",
-            Password: password ?? "",
-        };
-        try {
-            setNotice(`Granting ${cleanRole} access to ${email.trim()}...`);
-            await PayrollStore.mutateTable({
-                action: "appendRow",
-                table: "Access",
-                row: newRecord,
-                updatedBy: getCurrentActor(),
-            });
-            accessRows = await PayrollStore.getTable("Access", {
-                forceRefresh: true,
-                onRevalidated: (freshRows) => {
-                    accessRows = freshRows;
-                    renderSettingsAndAccess();
-                },
-            });
-            renderSettingsAndAccess();
-            setNotice(`Access granted to ${email.trim()} (${cleanRole}).`);
-        }
-        catch (err) {
-            setNotice(err instanceof Error ? err.message : "Failed to grant access.");
-        }
-    });
     document.getElementById("btnSyncMaster")?.addEventListener("click", () => {
+        clearDemoOverlay();
         void loadAllStage1Tables(true);
+    });
+    document.addEventListener("rolechange", () => {
+        applyRolePermissions();
+        const role = getActiveRole();
+        setNotice(role === "HR"
+            ? "HR Read-Only Preview enabled — Master Data edits are locked."
+            : "FINANCE Full Control enabled — Master Data edits are active.");
     });
     empSearch?.addEventListener("input", renderEmployees);
     empStatusFilter?.addEventListener("change", renderEmployees);
+    compEmpFilter?.addEventListener("change", renderCompensation);
     setupTabs();
+    bindStage1Actions();
     await loadAllStage1Tables(false);
 }
 void initMasterData();
-import { initTheme } from "../../shared/theme.js";
 initTheme();

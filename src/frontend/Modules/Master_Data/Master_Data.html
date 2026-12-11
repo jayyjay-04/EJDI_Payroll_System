@@ -23,7 +23,7 @@
           data-base-path="../.."
           data-eyebrow="Stage 1 · Flow 1"
           data-title="Master Data & Policy Setup"
-          data-user="Payroll Officer"
+          data-user="FINANCE"
           data-show-period="false"
         ></div>
 
@@ -32,28 +32,54 @@
             <div>
               <h2>Master Data &amp; Policy Setup</h2>
               <p>
-                Live employee, pay component, compensation, schedule, custom break,
-                holiday, settings, and access control tables from Google Sheets.
+                Manage employees, pay components, compensation assignments, shift
+                templates, custom breaks, statutory rates, holidays, and system access.
               </p>
             </div>
+            <span class="stage-badge" id="masterRoleBadge">FINANCE</span>
           </section>
 
           <nav class="tab-bar" aria-label="Master Data Tables">
             <div class="tab-list" role="tablist">
-              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="employees" id="tabEmployeesBtn">
+              <button
+                type="button"
+                class="tab-btn active"
+                role="tab"
+                aria-selected="true"
+                data-tab="employees"
+                id="tabEmployeesBtn"
+              >
                 Employees
               </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="compensation">
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="compensation"
+              >
                 Components &amp; Compensation
               </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="schedules">
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="schedules"
+              >
                 Schedules &amp; Breaks
               </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="settings">
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="settings"
+              >
                 Settings, Holidays &amp; Access
               </button>
             </div>
-            <span class="tab-meta">Live from Google Sheets</span>
+            <span class="tab-meta" id="masterSyncBadge">Live Seed + Demo State</span>
           </nav>
 
           <!-- TAB 1: Employees -->
@@ -87,15 +113,16 @@
               </div>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="employeesTable">
                 <thead>
                   <tr>
-                    <th>Employee ID</th>
-                    <th>Name (UI Formatted)</th>
-                    <th>Raw Sheet Name</th>
-                    <th>Role</th>
-                    <th>Base_Schedule</th>
-                    <th>Status</th>
+                    <th data-sort-key="Employee ID" data-sort-type="number">Employee ID</th>
+                    <th data-sort-key="formattedName" data-sort-type="string">Name (UI Formatted)</th>
+                    <th data-sort-key="Name" data-sort-type="string">Raw Sheet Name</th>
+                    <th data-sort-key="Role" data-sort-type="number">Role</th>
+                    <th data-sort-key="Base_Schedule" data-sort-type="string">Base_Schedule</th>
+                    <th data-sort-key="Status" data-sort-type="string">Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody id="employeesTableBody"></tbody>
@@ -116,13 +143,13 @@
                 </button>
               </div>
               <div class="table-scroll">
-                <table class="db-table">
+                <table class="db-table" id="componentsTable">
                   <thead>
                     <tr>
-                      <th>Component_Name</th>
-                      <th>Type</th>
-                      <th>Default_Frequency</th>
-                      <th>Description</th>
+                      <th data-sort-key="Component_Name" data-sort-type="string">Component_Name</th>
+                      <th data-sort-key="Type" data-sort-type="string">Type</th>
+                      <th data-sort-key="Default_Frequency" data-sort-type="string">Default_Frequency</th>
+                      <th data-sort-key="Description" data-sort-type="string">Description</th>
                     </tr>
                   </thead>
                   <tbody id="componentsTableBody"></tbody>
@@ -132,24 +159,35 @@
 
             <article class="data-panel">
               <div class="panel-toolbar">
-                <div class="panel-title-group">
-                  <h3>Employee Compensation</h3>
-                  <span class="schema-tag">Sheet: Compensation</span>
+                <div class="toolbar-left">
+                  <div class="panel-title-group">
+                    <h3>Employee Compensation</h3>
+                    <span class="schema-tag">Sheet: Compensation</span>
+                  </div>
+                  <select id="compEmpFilter" class="filter-select" aria-label="Filter compensation by employee">
+                    <option value="ALL">All Employees</option>
+                  </select>
                 </div>
-                <button type="button" class="btn-primary" data-action="assign-compensation">
-                  + Assign Item
-                </button>
+                <div class="toolbar-right">
+                  <button type="button" class="btn-outline" data-action="bulk-assign">
+                    Bulk Assign
+                  </button>
+                  <button type="button" class="btn-primary" data-action="assign-compensation">
+                    + Assign Item
+                  </button>
+                </div>
               </div>
+              <div class="comp-cards-strip" id="compSummaryCards"></div>
               <div class="table-scroll">
-                <table class="db-table">
+                <table class="db-table" id="compensationTable">
                   <thead>
                     <tr>
-                      <th>Employee ID</th>
-                      <th>Type</th>
-                      <th>Description</th>
-                      <th class="num">Amount</th>
-                      <th>Frequency</th>
-                      <th>Effective_Date</th>
+                      <th data-sort-key="Employee ID" data-sort-type="number">Emp ID</th>
+                      <th data-sort-key="Type" data-sort-type="string">Type</th>
+                      <th data-sort-key="Description" data-sort-type="string">Description</th>
+                      <th class="num" data-sort-key="Amount" data-sort-type="number">Amount</th>
+                      <th data-sort-key="Frequency" data-sort-type="string">Frequency</th>
+                      <th data-sort-key="Effective_Date" data-sort-type="date">Effective_Date</th>
                     </tr>
                   </thead>
                   <tbody id="compensationTableBody"></tbody>
@@ -171,14 +209,14 @@
                 </button>
               </div>
               <div class="table-scroll">
-                <table class="db-table">
+                <table class="db-table" id="schedulesTable">
                   <thead>
                     <tr>
-                      <th>Schedule ID</th>
+                      <th data-sort-key="Schedule ID" data-sort-type="string">Schedule ID</th>
                       <th>Mon – Fri</th>
                       <th>Sat</th>
                       <th>Sun</th>
-                      <th class="num">Grace (mins)</th>
+                      <th class="num" data-sort-key="Grace Period" data-sort-type="number">Grace (mins)</th>
                     </tr>
                   </thead>
                   <tbody id="schedulesTableBody"></tbody>
@@ -197,7 +235,7 @@
                 </button>
               </div>
               <div class="table-scroll">
-                <table class="db-table">
+                <table class="db-table" id="overridesTable">
                   <thead>
                     <tr>
                       <th>Table</th>
@@ -221,12 +259,17 @@
                   <h3>Global Settings &amp; Holidays</h3>
                   <span class="schema-tag">Settings / Holidays</span>
                 </div>
-                <button type="button" class="btn-primary" data-action="save-settings">
-                  Save Rates
-                </button>
+                <div class="toolbar-right">
+                  <button type="button" class="btn-outline" data-action="add-holiday">
+                    + Holiday
+                  </button>
+                  <button type="button" class="btn-primary" data-action="save-settings">
+                    Save Rates
+                  </button>
+                </div>
               </div>
               <div class="table-scroll">
-                <table class="db-table">
+                <table class="db-table" id="settingsTable">
                   <thead>
                     <tr>
                       <th>Source</th>
@@ -251,7 +294,7 @@
                 </button>
               </div>
               <div class="table-scroll">
-                <table class="db-table">
+                <table class="db-table" id="accessTable">
                   <thead>
                     <tr>
                       <th>Email</th>
@@ -267,9 +310,22 @@
           </section>
 
           <p class="notice-bar" id="masterNotice" role="status" aria-live="polite">
-            Live data loading from Google Sheets...
+            Loading Master Data...
           </p>
         </main>
+      </div>
+    </div>
+
+    <!-- Reusable Monochrome Modal Dialog -->
+    <div class="modal-backdrop" id="masterModalBackdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="masterModalTitle">
+        <div class="modal-header">
+          <h3 id="masterModalTitle">Action</h3>
+          <button type="button" class="modal-close" id="masterModalClose" aria-label="Close modal">
+            &times;
+          </button>
+        </div>
+        <form id="masterModalForm" class="modal-body"></form>
       </div>
     </div>
 
