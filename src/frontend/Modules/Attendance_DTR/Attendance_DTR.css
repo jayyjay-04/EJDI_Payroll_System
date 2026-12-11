@@ -164,9 +164,13 @@ body {
   width: 11.5rem;
 }
 
-#pivotedDtrTable,
 #rawEntriesTable {
   table-layout: fixed;
+  width: 100%;
+}
+
+#pivotedDtrTable {
+  table-layout: auto;
   width: 100%;
 }
 
@@ -182,34 +186,8 @@ body {
   font-size: 0.76rem;
 }
 
-#pivotedDtrTable th:nth-child(1) {
-  width: 9%;
-}
-
-#pivotedDtrTable th:nth-child(2) {
-  width: 17%;
-}
-
-#pivotedDtrTable th:nth-child(3) {
-  width: 10%;
-}
-
-#pivotedDtrTable th:nth-child(4),
-#pivotedDtrTable th:nth-child(5),
-#pivotedDtrTable th:nth-child(6),
-#pivotedDtrTable th:nth-child(7),
-#pivotedDtrTable th:nth-child(8),
-#pivotedDtrTable th:nth-child(9) {
-  width: 8.5%;
-}
-
-#pivotedDtrTable th:nth-child(10) {
-  width: 13%;
-}
-
+#pivotedDtrTable th:nth-child(2),
 #pivotedDtrTable tbody td:nth-child(2) {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
