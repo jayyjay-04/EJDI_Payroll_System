@@ -9,6 +9,17 @@
   --muted-light: #a3a3a3;
 }
 
+:root[data-theme="dark"] {
+  --black: #fafafa;
+  --charcoal: #e4e4e7;
+  --white: #121215;
+  --surface: #09090b;
+  --border: #27272a;
+  --border-dark: #3f3f46;
+  --muted: #a1a1aa;
+  --muted-light: #d4d4d8;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

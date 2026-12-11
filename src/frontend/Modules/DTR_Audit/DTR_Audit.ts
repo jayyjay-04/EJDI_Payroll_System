@@ -1615,6 +1615,11 @@ async function initDtrAudit(): Promise<void> {
     modalBackdrop?.addEventListener("click", (event) => {
       if (event.target === modalBackdrop) closeModal();
     });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && modalBackdrop && !modalBackdrop.hidden) {
+        closeModal();
+      }
+    });
     modalForm?.addEventListener("change", (event) => {
       const target = event.target as HTMLElement;
       if (target.id !== "disputeTypeSelect") return;
