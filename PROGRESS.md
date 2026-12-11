@@ -10,7 +10,7 @@ Last updated: 2026-12-11
 |---|--------|--------|
 | 1 | Header | ✅ Checked — `190dabf` |
 | 2 | Sidebar | ✅ Checked — `3d742c2` |
-| 3 | Dashboard (Landing_Page) | ⏳ Next |
+| 3 | Dashboard (Landing_Page) | ✅ Checked — `479422e` |
 | 4 | Master_Data | ⏳ Pending |
 | 5 | Attendance_DTR | ⏳ Pending |
 | 6 | DTR_Audit | ⏳ Pending |
@@ -69,11 +69,13 @@ Last updated: 2026-12-11
 - ⚠️ Repo backend contains only `Main.ts` + `Code.ts`; live `getTable`/`updateCell` handlers exist only in the deployed Apps Script project. Confirm they are ported into `src/backend/` before next `clasp push` would overwrite them.
 - ⚠️ Live `Settings` rates anomaly: `SSS_Rate=12`, `PhilHealth_Rate=12`, `PagIBIG_Rate=12` (uniform values look like seed data; frontend normalizes `<1` as fraction).
 - ⚠️ `MIGRATION_HANDOFF.md` referenced by commit `b37d6b7` is missing from the working tree/tracking — confirm whether it should exist.
+- ⚠️ Dashboard `readDemoLockedRuns()` reads `ejdi_demo_runs`, but no module writes that key (dead path; LOCKED stage falls back to month-granularity matching on `Generated_Payroll`, so both cutoffs in a month can show LOCKED). Payroll_Generation writes real `Generated_Payroll` rows — consider exact cutoff matching.
 - Unconfirmed legacy interpretations (payroll engine): statutory rate scale, schedule cell formats, overbreak definition, holiday prior-day lookback, Monthly-frequency cutoff (assumed first cutoff), 1-punch valid-day rule, UT grace.
 
 ## Update log (newest first)
 
 ### 2026-12-11
+- `479422e` — **Dashboard (Landing_Page)**: added missing `periodchange` listener (panels now re-sync when the Header cutoff changes, not only on `headerready`/direct select change).
 - `3d742c2` — **Sidebar**: sign-out now also clears `ejdi_preview_role`; dispatches `ejdi:sidebar-mounted` so theme label syncs; mobile drawer focuses first nav item on open. **Shared `theme.ts`**: replaced direct toggle binding with delegated `[data-theme-toggle]` clicks (fixes dead sidebar toggle + duplicate-ID floating button race when sidebar mounts async); floating toggle only created when no `#sidebar-container`.
 - `190dabf` — **Header**: period options were hardcoded `dec-1`/`nov-2`/`nov-1` (never matched `YYYY-MM-01|16` cutoff keys, picks ignored downstream) — now generated in JS (latest 12 semi-monthly cutoffs) with corrected static placeholder; **DTR_Audit + Payroll_Generation**: role precedence swapped to preview-first (`ejdi_preview_role` before `ejdi_role`); Header CSS: added `.sr-only`, `:focus-visible` outlines, narrower period select ≤768px.
 - `aa7623c` — Repo backend handlers completed; Stage 4 compensation filtering aligned.
