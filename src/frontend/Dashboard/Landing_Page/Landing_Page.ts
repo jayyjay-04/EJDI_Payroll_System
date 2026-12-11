@@ -1155,6 +1155,14 @@ async function initLandingPage(): Promise<void> {
     }
   });
 
+  document.addEventListener("periodchange", () => {
+    syncCutoffSelect();
+    const cutoffSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
+    if (cutoffSelect?.value) {
+      updateAll(cutoffSelect.value);
+    }
+  });
+
   document.addEventListener("rolechange", () => {
     syncRoleBanner();
     const tables = getMergedTables();

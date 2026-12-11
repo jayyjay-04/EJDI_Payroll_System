@@ -933,6 +933,13 @@ async function initLandingPage() {
             updateAll(cutoffSelect.value);
         }
     });
+    document.addEventListener("periodchange", () => {
+        syncCutoffSelect();
+        const cutoffSelect = document.getElementById("periodSelect");
+        if (cutoffSelect?.value) {
+            updateAll(cutoffSelect.value);
+        }
+    });
     document.addEventListener("rolechange", () => {
         syncRoleBanner();
         const tables = getMergedTables();
