@@ -1,0 +1,102 @@
+# EJDI Payroll System — Progress Tracker
+
+> **Rule:** Every update (fix, feature, refactor) must be appended to the Update Log below in the same commit, and the affected module's row updated. Newest entries first.
+
+Last updated: 2026-12-11
+
+## Final module-by-module check — pass status
+
+| # | Module | Status |
+|---|--------|--------|
+| 1 | Header | ✅ Checked — `190dabf` |
+| 2 | Sidebar | ✅ Checked — `3d742c2` |
+| 3 | Dashboard (Landing_Page) | ⏳ Next |
+| 4 | Master_Data | ⏳ Pending |
+| 5 | Attendance_DTR | ⏳ Pending |
+| 6 | DTR_Audit | ⏳ Pending |
+| 7 | Payroll_Generation | ⏳ Pending |
+| 8 | Reports_Payslips | ⏳ Pending |
+| 9 | Auth (Login) | ⏳ Pending |
+| 10 | Shared utilities | ⏳ Pending |
+| 11 | Backend (Apps Script) | ⏳ Pending |
+
+## Module / file inventory
+
+### Shared shell (loaded on every page)
+| Module | Files | Notes |
+|--------|-------|-------|
+| Header | `src/frontend/Header/Header.html` `.ts` `.css` → `src/frontend/js/Header/Header.js` | Cutoff period selector (generated `YYYY-MM-01`/`16` keys), FINANCE/HR preview-role switcher (`ejdi_preview_role`), dispatches `periodchange` / `rolechange` / `headerready` |
+| Sidebar | `src/frontend/Sidebar/Sidebar.html` `.ts` `.css` → `src/frontend/js/Sidebar/Sidebar.js` | Nav + active-section highlight + mobile drawer + theme toggle + sign-out (clears `ejdi_role`, `ejdi_user`, `ejdi_period`, `ejdi_preview_role`) |
+| Auth | `src/frontend/Auth/Login.html` `.ts` `.css`, `loginBridge.ts` → `js/Auth/Login.js`, `js/Auth/loginBridge.js` | Google GIS login, server-side `verifyLogin`, sets `ejdi_role` (Admin/Manager/Dev) + `ejdi_user` |
+| Shared CSS | `src/frontend/Modules/Module_Shared.css` | Theme tokens (light/dark), `.table-scroll`, `.db-table`, KPI cards, breakpoints 1024/768/480 |
+
+### Feature modules (Stage order)
+| # | Module | Files | Notes |
+|---|--------|-------|-------|
+| — | Dashboard | `src/frontend/Dashboard/Landing_Page/Landing_Page.html` `.ts` `.css` → `js/Dashboard/Landing_Page/Landing_Page.js` | Live-wired legacy payroll engine; KPIs, cutoff breakdown, cut-off audit & run status |
+| 1 | Master_Data | `src/frontend/Modules/Master_Data/Master_Data.html` `.ts` `.css` → `js/Modules/Master_Data/Master_Data.js` | Demo CRUD: employees, components/compensation, schedules, overrides, holidays, settings, access; HR gating |
+| 2 | Attendance_DTR | `src/frontend/Modules/Attendance_DTR/Attendance_DTR.html` `.ts` `.css`, `biometricsSync.ts` → `js/Modules/Attendance_DTR/*.js` | DTR logging/upload preview, pivoted employee grid, 12-hour punch display, Manila timezone normalization |
+| 3 | DTR_Audit | `src/frontend/Modules/DTR_Audit/DTR_Audit.html` `.ts` `.css` → `js/Modules/DTR_Audit/DTR_Audit.js` | Exception engine (late/UT/overbreak), dispute & overtime workflows, finalize DTR |
+| 4 | Payroll_Generation | `src/frontend/Modules/Payroll_Generation/Payroll_Generation.html` `.ts` `.css` → `js/Modules/Payroll_Generation/Payroll_Generation.js` | Semi-monthly payroll calc, register, Lock & Save → `Generated_Payroll` + `Logs` snapshot |
+| 5 | Reports_Payslips | `src/frontend/Modules/Reports_Payslips/Reports_Payslips.html` `.ts` `.css` → `js/Modules/Reports_Payslips/Reports_Payslips.js` | Payslip view, B&W PDF print (single/batch), gov remittance CSV, run history, audit logs |
+
+### Shared utilities (`src/frontend/shared/` → `src/frontend/js/shared/`)
+| File | Notes |
+|------|-------|
+| `dateUtils.ts` | `normalizeTimestamp` (Asia/Manila; handles Date, epoch, Sheets serials, tz-aware ISO), `normalizeDate`, `normalizeTime24`, `formatEmployeeName` (Title Case) |
+| `sheetsApi.ts` | Apps Script GET `getTable`/`getAll`, POST mutations; hardcoded web-app endpoint |
+| `store.ts` | `PayrollStore.getTable` / `mutateTable` (RAM + IndexedDB cache `ejdi_payroll_cache_db`) |
+| `tableSort.ts` | `bindSortableHeaders(table, onSort)` (2-arg), `sortRows` (string/number/date), `data-sort-key`/`data-sort-type` |
+| `theme.ts` | `initTheme` / `toggleTheme` / `getActiveTheme`; delegated `[data-theme-toggle]` binding; syncs label on `ejdi:sidebar-mounted`; floating toggle only on pages without `#sidebar-container` (e.g. Login) |
+
+### Backend (`src/backend/` → `dist/` via `tsconfig.json`, deploy with `npx clasp push`)
+| File | Notes |
+|------|-------|
+| `src/backend/Main.ts` | `doGet()` serves `index` |
+| `src/backend/Code.ts` | `onEdit` → `Updates` logger; `formatManilaTimestamp` (`Asia/Manila`) |
+| `dist/appsscript.json` | manifest, `"timeZone": "Asia/Manila"` |
+| `dist/index.html`, `dist/Code.js`, `dist/Main.js` | compiled output for clasp |
+
+### Build
+| Command | Output |
+|---------|--------|
+| `npx tsc -p tsconfig.frontend.json` | `src/frontend/js/` (committed; keep in sync with TS) |
+| `npx tsc -p tsconfig.json` | `dist/` |
+| `npx clasp push` (+ new web-app deployment) | Apps Script deploy |
+
+## Pending / known issues
+- ⏳ Backend `formatManilaTimestamp` compiled to `dist/Code.js` but **not yet deployed** — needs `npx clasp push` + new web-app deployment version.
+- ⚠️ Repo backend contains only `Main.ts` + `Code.ts`; live `getTable`/`updateCell` handlers exist only in the deployed Apps Script project. Confirm they are ported into `src/backend/` before next `clasp push` would overwrite them.
+- ⚠️ Live `Settings` rates anomaly: `SSS_Rate=12`, `PhilHealth_Rate=12`, `PagIBIG_Rate=12` (uniform values look like seed data; frontend normalizes `<1` as fraction).
+- ⚠️ `MIGRATION_HANDOFF.md` referenced by commit `b37d6b7` is missing from the working tree/tracking — confirm whether it should exist.
+- Unconfirmed legacy interpretations (payroll engine): statutory rate scale, schedule cell formats, overbreak definition, holiday prior-day lookback, Monthly-frequency cutoff (assumed first cutoff), 1-punch valid-day rule, UT grace.
+
+## Update log (newest first)
+
+### 2026-12-11
+- `3d742c2` — **Sidebar**: sign-out now also clears `ejdi_preview_role`; dispatches `ejdi:sidebar-mounted` so theme label syncs; mobile drawer focuses first nav item on open. **Shared `theme.ts`**: replaced direct toggle binding with delegated `[data-theme-toggle]` clicks (fixes dead sidebar toggle + duplicate-ID floating button race when sidebar mounts async); floating toggle only created when no `#sidebar-container`.
+- `190dabf` — **Header**: period options were hardcoded `dec-1`/`nov-2`/`nov-1` (never matched `YYYY-MM-01|16` cutoff keys, picks ignored downstream) — now generated in JS (latest 12 semi-monthly cutoffs) with corrected static placeholder; **DTR_Audit + Payroll_Generation**: role precedence swapped to preview-first (`ejdi_preview_role` before `ejdi_role`); Header CSS: added `.sr-only`, `:focus-visible` outlines, narrower period select ≤768px.
+- `aa7623c` — Repo backend handlers completed; Stage 4 compensation filtering aligned.
+- `3a6c336` — **Stage 5 Reports_Payslips** wired: payslip PDFs (single/batch B&W print), gov remittance CSV, locked-run history, `PAYSLIP_PDF` audit logging, resilient multi-table reload.
+- `bdf4894` — **Payroll_Generation**: removed blank-row gap at 10 rows/page via scoped `.data-panel .table-scroll { min-height: 0 }`.
+- `7cb3493` — **Stage 4 Payroll_Generation** live cutoff engine.
+- `2b948a1` — **DTR_Audit**: restored data display for empty saved cutoffs.
+- `8f28c2c` — **DTR_Audit / dateUtils**: Title Case employee names; fixed false Incomplete flags (odd punch count only when punches present and not leave).
+- `8e974e6` — **Stage 3 DTR_Audit** built: exception engine + dispute/overtime workflows.
+- `1b2cb18` — **Master_Data Settings/Access** tables fit without horizontal scroll.
+- `87d22f4` — **Master_Data Schedules** (Shift Templates/Overrides) fit without horizontal scroll.
+- `b9e00c1` — **Master_Data Components & Compensation** layout cleanup; header labels humanized; cell tooltips.
+- `836b5d3` — **Dashboard**: Cut-off Audit table fits without horizontal scroll.
+- `64f454a` — **Attendance/shared**: fixed punch timezone shift — `normalizeTimestamp` converts UTC/epoch/serial values to Asia/Manila wall time; backend `formatManilaTimestamp` added (deploy pending).
+- `19de285` — **Attendance_DTR**: punches displayed in 12-hour civilian time.
+- `e8f24ef` — Responsive pass 2: sticky sidebar/header refinements, single-screen Dashboard fit (`>1024px`, `min-height:681px`).
+- `be6a4ab` — Responsive pass 1: natural page scrolling, table min-heights, breakpoints, 10-row pagination options.
+
+### Earlier history (pre-final-check)
+- `1f7ad85` Attendance employee column sized to longest name · `82f90d9` Attendance dropdown sizing · `ba68900` Attendance all-cutoffs default + standard slots · `aedf707` Attendance cutoff blanking fix · `1827dd2` Attendance demo logging/upload/sorting
+- `9a0da47` Master_Data demo CRUD + sorting + role gating · `053a69c` Dashboard demo state/role badge/sortable history
+- `7165948` Sidebar theme toggle styling + sign-out cleanup · `f880843` light/dark theme tokens · `c7a8a1b` Header FINANCE/HR preview switcher
+- `7db9cfe` Landing_Page wired to legacy payroll engine · `72d4301` cutoff selector/breakdown/audit table · `848bf78` `type=module` · `24597a3` Landing_Page live data
+- `29be223` theme toggle into sidebar · `3df1665` theme toggle top-right · `083efa4` self-mounting theme toggle · `652a8ab` theme controller · `ee3bd38` theme tokens/controller
+- `08a37b1` table sorting utility · `bcea59a`/`7f49a2a`/`c047ab4`/`2acea55` sorting wired into Attendance/DTR_Audit/Payroll/Reports
+- `c161f6a` server-side `verifyLogin` · `b37d6b7` migration handoff baseline · `30a73f1` hidden tab panel fix · `02e316b` Reports_Payslips scrollable fix
