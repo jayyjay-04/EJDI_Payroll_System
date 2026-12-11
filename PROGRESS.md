@@ -14,7 +14,7 @@ Last updated: 2026-12-11
 | 4 | Master_Data | ✅ Checked — `e124c76` |
 | 5 | Attendance_DTR | ✅ Checked — `85528cc` |
 | 6 | DTR_Audit | ✅ Checked — `5d37ba0` |
-| 7 | Payroll_Generation | ⏳ Pending |
+| 7 | Payroll_Generation | ✅ Checked — `5d37ba0` (dark tokens), no further changes |
 | 8 | Reports_Payslips | ⏳ Pending |
 | 9 | Auth (Login) | ⏳ Pending |
 | 10 | Shared utilities | ⏳ Pending |
@@ -75,6 +75,7 @@ Last updated: 2026-12-11
 ## Update log (newest first)
 
 ### 2026-12-11
+- `5d37ba0` (Payroll part) — **Payroll_Generation** pass: no code changes needed. Verified preview-role precedence, `periodchange`/`headerready`/`rolechange` + `honorExplicit` cutoff sync, HR gating on Lock & Save, `initTheme`, no `toISOString` defaults, no modal (Escape N/A). Lock & Save writes overlay `lockedRuns` (Reports-compatible); dark tokens fixed in same commit.
 - `5d37ba0` — **DTR_Audit (+ Payroll_Generation.css, Reports_Payslips.css)**: Stage 3–5 CSS used private tokens (`--surface`, `--white`, `--black`…) with **no dark overrides** — dark mode left those pages light while Sidebar/Header went dark. Added `:root[data-theme="dark"]` remaps (usage-audited: inversion-safe pairings) to all three files. DTR_Audit modal now also closes on Escape (close button/backdrop already worked). Event wiring (`periodchange`/`headerready`/`rolechange`, `honorExplicit` period sync, preview-role key) verified OK.
 - `85528cc` — **Attendance_DTR**: added `periodchange` listener (re-syncs cutoff selector, date filter, renders) — previously only direct select `change` + `headerready` were handled. Modal Escape, biometrics sync wiring, overlay merge (non-empty overlay wins over sheet rows by design) verified OK.
 - `e124c76` — **Master_Data**: replaced 5× `new Date().toISOString().slice(0, 10)` form date defaults (effective dates, holiday/override forms) and 2× `toISOString()` Access timestamps with `normalizeDate`/`normalizeTimestamp` (Asia/Manila) — same UTC off-by-one bug class fixed in Attendance (`64f454a`). Modal Escape close, `[hidden]` tab panels, role gating verified OK.
