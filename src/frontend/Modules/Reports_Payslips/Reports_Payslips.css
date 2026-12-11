@@ -98,64 +98,80 @@ body {
   flex-shrink: 0;
 }
 
-.module-grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.6rem, 1.4vw, 1.1rem);
-  overflow: hidden;
+[data-tab-panel][hidden] {
+  display: none !important;
 }
 
-.module-card {
-  background-color: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: clamp(0.75rem, 1.8vh, 1.35rem);
+.payslip-card {
+  padding: 1.1rem 1.25rem;
+}
+
+.payslip-sheet {
   display: flex;
   flex-direction: column;
+  gap: 0.9rem;
+}
+
+.payslip-header {
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: clamp(0.35rem, 0.9vh, 0.65rem);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 2px solid var(--border-strong, var(--black));
 }
 
-.module-card-wide {
-  grid-column: 1 / -1;
+.payslip-badge-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  flex-shrink: 0;
 }
 
-.card-step {
-  font-size: clamp(0.64rem, 0.82vw, 0.74rem);
+.payslip-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.payslip-section-title {
+  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text-muted, var(--muted));
+  margin-bottom: 0.15rem;
 }
 
-.module-card h3 {
-  font-size: clamp(0.88rem, 1.25vw, 1.05rem);
+.payslip-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  padding: 0.2rem 0;
+}
+
+.payslip-subtotal {
+  border-top: 1px solid var(--border-subtle, var(--border));
+  padding-top: 0.45rem;
+  margin-top: 0.15rem;
+}
+
+.payslip-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 2px solid var(--border-strong, var(--black));
+  padding-top: 0.75rem;
+  font-size: 0.98rem;
   font-weight: 700;
 }
 
-.module-card p {
-  font-size: clamp(0.74rem, 0.95vw, 0.86rem);
-  color: var(--muted);
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.card-status {
-  align-self: flex-start;
-  background-color: var(--black);
-  color: var(--white);
-  padding: 0.22rem 0.55rem;
-  border-radius: 4px;
-  font-size: clamp(0.6rem, 0.75vw, 0.7rem);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+@media (max-width: 1024px) {
+  .split-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 768px) {
@@ -166,23 +182,86 @@ body {
   .module-banner p {
     display: none;
   }
+}
 
-  .module-grid {
-    grid-template-columns: 1fr;
+@media print {
+  .sidebar,
+  .topbar,
+  .module-banner,
+  .tab-bar,
+  .panel-toolbar,
+  .table-pager,
+  .notice-bar,
+  #panel-runs > article:first-child {
+    display: none !important;
   }
 
-  .module-card-wide {
-    grid-column: auto;
+  .app-shell,
+  .main-wrapper,
+  .content,
+  .split-grid {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .payslip-card {
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
+    background: #fff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 
-@media (max-height: 680px) {
-  .module-banner p {
-    display: none;
-  }
+.btn-xs {
+  padding: 0.22rem 0.5rem;
+  font-size: 0.72rem;
 }
 
-.table-scroll { flex: none; min-height: auto; overflow: visible; }
-.content { overflow: visible; }
+.empty-cell {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 1rem;
+}
 
-[data-tab-panel][hidden] { display: none !important; }
+.table-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pager-info {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.pager-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#panel-runs .table-scroll {
+  min-height: 0;
+}
+
+#panel-runs .db-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+#panel-runs .db-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

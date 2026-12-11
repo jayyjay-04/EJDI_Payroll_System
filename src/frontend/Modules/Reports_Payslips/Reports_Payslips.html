@@ -32,22 +32,41 @@
             <div>
               <h2>Distribution, Reporting &amp; System Audit</h2>
               <p>
-                Live <code>Generated_Payroll</code> locked runs, employee payslip
-                previews, <code>Updates</code> cache tracker, and <code>Logs</code>
+                Live <code>Generated_Payroll</code> locked runs, B&amp;W employee payslip
+                PDF generation, <code>Updates</code> cache tracker, and <code>Logs</code>
                 audit trail from Google Sheets.
               </p>
             </div>
+            <span class="stage-badge" id="reportsCutoffBadge">—</span>
           </section>
 
           <nav class="tab-bar" aria-label="Reports and System Tables">
             <div class="tab-list" role="tablist">
-              <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="runs">
+              <button
+                type="button"
+                class="tab-btn active"
+                role="tab"
+                aria-selected="true"
+                data-tab="runs"
+              >
                 Generated_Payroll &amp; Payslips
               </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="updates">
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="updates"
+              >
                 Updates (Cache Tracker)
               </button>
-              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="logs">
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="logs"
+              >
                 Logs (Audit Trail)
               </button>
             </div>
@@ -71,7 +90,7 @@
                 </div>
               </div>
               <div class="table-scroll">
-                <table class="db-table">
+                <table class="db-table" id="generatedPayrollTable">
                   <thead>
                     <tr>
                       <th data-sort-key="TimeStamp" data-sort-type="date">TimeStamp</th>
@@ -82,19 +101,39 @@
                   <tbody id="generatedPayrollBody"></tbody>
                 </table>
               </div>
+              <div class="table-pager">
+                <span class="pager-info" id="runsPageInfo">Page 1 of 1 · 0 rows</span>
+                <div class="pager-controls">
+                  <button type="button" class="btn-outline btn-xs" id="runsPrev" disabled>
+                    Prev
+                  </button>
+                  <button type="button" class="btn-outline btn-xs" id="runsNext" disabled>
+                    Next
+                  </button>
+                </div>
+              </div>
             </article>
 
             <article class="data-panel">
               <div class="panel-toolbar">
                 <div class="panel-title-group">
                   <h3>Employee Payslip Preview</h3>
-                  <span class="schema-tag">B&amp;W Print Layout</span>
+                  <span class="schema-tag" id="payslipSourceTag">B&amp;W Print / PDF Layout</span>
                 </div>
-                <select id="payslipEmpSelect" class="filter-select" aria-label="Select employee for payslip">
-                  <option value="21020019">21020019 · Angelica Talucod</option>
-                  <option value="25060121">25060121 · Mark Villanueva</option>
-                  <option value="23040088">23040088 · Clarisse Mendoza</option>
-                </select>
+                <div class="toolbar-right">
+                  <select
+                    id="payslipEmpSelect"
+                    class="filter-select"
+                    aria-label="Select employee for payslip"
+                  ></select>
+                  <button
+                    type="button"
+                    class="btn-primary btn-xs"
+                    data-action="save-single-pdf"
+                  >
+                    Save Payslip PDF
+                  </button>
+                </div>
               </div>
               <div class="payslip-card" id="payslipPreviewCard"></div>
             </article>
@@ -112,17 +151,28 @@
               <span class="tab-meta">Used by PayrollStore to skip unchanged tabs</span>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="updatesTable">
                 <thead>
                   <tr>
                     <th data-sort-key="Table" data-sort-type="string">Table (PK)</th>
                     <th data-sort-key="UpdatedBy" data-sort-type="string">UpdatedBy</th>
                     <th data-sort-key="TimeStamp" data-sort-type="date">TimeStamp</th>
-                    <th data-sort-key="state" data-sort-type="string">Cache State</th>
+                    <th>Cache State</th>
                   </tr>
                 </thead>
                 <tbody id="updatesBody"></tbody>
               </table>
+            </div>
+            <div class="table-pager">
+              <span class="pager-info" id="updatesPageInfo">Page 1 of 1 · 0 rows</span>
+              <div class="pager-controls">
+                <button type="button" class="btn-outline btn-xs" id="updatesPrev" disabled>
+                  Prev
+                </button>
+                <button type="button" class="btn-outline btn-xs" id="updatesNext" disabled>
+                  Next
+                </button>
+              </div>
             </div>
           </section>
 
@@ -138,7 +188,7 @@
               <span class="tab-meta">Live audit trail from Google Sheets</span>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="logsTable">
                 <thead>
                   <tr>
                     <th data-sort-key="TimeStamp" data-sort-type="date">TimeStamp</th>
@@ -149,6 +199,17 @@
                 </thead>
                 <tbody id="logsBody"></tbody>
               </table>
+            </div>
+            <div class="table-pager">
+              <span class="pager-info" id="logsPageInfo">Page 1 of 1 · 0 rows</span>
+              <div class="pager-controls">
+                <button type="button" class="btn-outline btn-xs" id="logsPrev" disabled>
+                  Prev
+                </button>
+                <button type="button" class="btn-outline btn-xs" id="logsNext" disabled>
+                  Next
+                </button>
+              </div>
             </div>
           </section>
 
