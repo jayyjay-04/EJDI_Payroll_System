@@ -8,12 +8,18 @@ const SLOT_LABELS = ["Time In", "Lunch Out", "Lunch In", "Break Out", "Break In"
 /**
  * Standard shift used when no schedule template resolves: 08:00-17:00, no grace.
  */
-const DEFAULT_SHIFT_WINDOW = { startMinutes: 480, endMinutes: 1020, overnight: false, graceMinutes: 0 };
+const DEFAULT_SHIFT_WINDOW = {
+    startMinutes: 480,
+    endMinutes: 1020,
+    overnight: false,
+    graceMinutes: 0,
+};
 const DEFAULT_BREAK1_MINS = 60;
 const DEFAULT_BREAK2_MINS = 20;
 const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
-const ROLE_STORAGE_KEY = "ejdi_preview_role";
+const ROLE_STORAGE_KEY = "ejdi_role";
+const LEGACY_ROLE_STORAGE_KEY = "ejdi_preview_role";
 /**
  * Escapes HTML special characters before rendering values into table markup.
  */
@@ -91,7 +97,10 @@ function parseScheduleCell(cell) {
     if (!text)
         return null;
     const upper = text.toUpperCase();
-    if (upper.includes("REST") || upper.includes("DAY OFF") || /\bOFF\b/.test(upper) || upper.includes("NO WORK")) {
+    if (upper.includes("REST") ||
+        upper.includes("DAY OFF") ||
+        /\bOFF\b/.test(upper) ||
+        upper.includes("NO WORK")) {
         return null;
     }
     const matches = Array.from(text.matchAll(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/gi));
@@ -258,7 +267,9 @@ function getCutoffLabel(key) {
  */
 function getActiveRole() {
     try {
-        const raw = (sessionStorage.getItem(ROLE_STORAGE_KEY) || "FINANCE").toUpperCase();
+        const raw = (sessionStorage.getItem(ROLE_STORAGE_KEY) ||
+            sessionStorage.getItem(LEGACY_ROLE_STORAGE_KEY) ||
+            "FINANCE").toUpperCase();
         return raw === "HR" ? "HR" : "FINANCE";
     }
     catch {
@@ -361,8 +372,9 @@ async function initDtrAudit() {
      * Maps a sort key to its comparison type.
      */
     const sortTypeFor = (key) => {
-        if (["employeeId", "lateMins", "undertimeMins", "overbreakMins", "hours"].includes(key))
+        if (["employeeId", "lateMins", "undertimeMins", "overbreakMins", "hours"].includes(key)) {
             return "number";
+        }
         if (key === "date")
             return "date";
         return "string";
@@ -490,6 +502,7 @@ async function initDtrAudit() {
     /**
      * Evaluates one employee-day into an audit row, preferring Correction dispute
      * punches over raw biometric punches and exempting approved LEAVE days.
+     * Only days with an odd punch count (> 0) are flagged as Incomplete.
      */
     const evaluateDay = (emp, dateStr) => {
         const employeeId = Number(emp["Employee ID"]);
@@ -538,8 +551,7 @@ async function initDtrAudit() {
                     overbreakMins += over;
             }
         }
-        const missingCount = schedule && !isLeave ? Math.max(0, SLOT_COUNT - punches.length) : 0;
-        const isIncomplete = !isLeave && (punches.length % 2 === 1 || missingCount > 0);
+        const isIncomplete = !isLeave && punches.length > 0 && punches.length % 2 === 1;
         let status;
         if (isLeave)
             status = "On Leave";
@@ -624,18 +636,21 @@ async function initDtrAudit() {
             exceptionEl.textContent = String(auditRows.filter(isExceptionRow).length);
         if (flagMinsEl)
             flagMinsEl.textContent = String(lateTotal + utTotal + overTotal);
-        if (flagMinsSub)
+        if (flagMinsSub) {
             flagMinsSub.textContent = `Late ${lateTotal} · UT ${utTotal} · Overbreak ${overTotal}`;
+        }
         if (disputeEl)
             disputeEl.textContent = String(disputesInCutoff);
         if (otHoursEl)
             otHoursEl.textContent = formatOvertimeHours(otHours);
-        if (otSubEl)
+        if (otSubEl) {
             otSubEl.textContent = `${otInCutoff.length} row${otInCutoff.length === 1 ? "" : "s"} in active cutoff`;
+        }
         if (cutoffLabelEl)
             cutoffLabelEl.textContent = getCutoffLabel(cutoffKey);
-        if (otTagEl)
+        if (otTagEl) {
             otTagEl.textContent = `OT Multiplier: ${getSettingNumber(settings, "OT_Multiplier", 1.25)}×`;
+        }
     };
     /**
      * Checks whether an audit row matches the active flag-type filter.
@@ -678,7 +693,9 @@ async function initDtrAudit() {
                 return false;
             if (!matchesFlagType(row, filter))
                 return false;
-            if (search && !String(row.employeeId).includes(search) && !row.name.toLowerCase().includes(search)) {
+            if (search &&
+                !String(row.employeeId).includes(search) &&
+                !row.name.toLowerCase().includes(search)) {
                 return false;
             }
             return true;
@@ -721,7 +738,8 @@ async function initDtrAudit() {
               </td>
             </tr>`;
             })
-                .join("") || `<tr><td colspan="10" class="empty-cell">No audit rows match the current filters.</td></tr>`;
+                .join("") ||
+                `<tr><td colspan="10" class="empty-cell">No audit rows match the current filters.</td></tr>`;
         setPager("flagsPageInfo", "flagsPrev", "flagsNext", page, pages, total);
         bindSortOnce(document.getElementById("flagsTable"), (key, dir) => {
             flagSortKey = key;
@@ -735,7 +753,9 @@ async function initDtrAudit() {
      */
     const slotsFromDispute = (row) => SLOT_LABELS.map((_, i) => {
         const value = row[`Time Entry ${i + 1}`];
-        return value !== null && value !== undefined && String(value).trim() !== "" ? String(value) : null;
+        return value !== null && value !== undefined && String(value).trim() !== ""
+            ? String(value)
+            : null;
     });
     /**
      * Renders the TimeEntry_Dispute table body with remarks filtering and pagination.
@@ -777,7 +797,8 @@ async function initDtrAudit() {
                 <button type="button" class="btn-outline btn-xs" data-dispute-remove="${d.index}" ${isHr ? "disabled" : ""}>Remove</button>
               </td>
             </tr>`)
-                .join("") || `<tr><td colspan="11" class="empty-cell">No dispute entries match the current filter.</td></tr>`;
+                .join("") ||
+                `<tr><td colspan="11" class="empty-cell">No dispute entries match the current filter.</td></tr>`;
         setPager("disputesPageInfo", "disputesPrev", "disputesNext", page, pages, total);
         bindSortOnce(document.getElementById("disputesTable"), (key, dir) => {
             disputeSortKey = key;
@@ -821,7 +842,8 @@ async function initDtrAudit() {
                 <button type="button" class="btn-outline btn-xs" data-ot-remove="${o.index}" ${isHr ? "disabled" : ""}>Remove</button>
               </td>
             </tr>`)
-                .join("") || `<tr><td colspan="6" class="empty-cell">No approved overtime entries yet.</td></tr>`;
+                .join("") ||
+                `<tr><td colspan="6" class="empty-cell">No approved overtime entries yet.</td></tr>`;
         setPager("overtimePageInfo", "overtimePrev", "overtimeNext", page, pages, total);
         bindSortOnce(document.getElementById("overtimeTable"), (key, dir) => {
             otSortKey = key;
@@ -925,7 +947,9 @@ async function initDtrAudit() {
         const existing = editingDisputeIndex !== null ? disputes[editingDisputeIndex] : undefined;
         const empId = prefill?.empId ?? (existing ? Number(existing["Employee ID"]) : undefined);
         const dateVal = prefill?.date ?? (existing ? normalizeDate(existing.Date) : defaultDateInCutoff());
-        const typeVal = existing && String(existing.Remarks ?? "").trim().toUpperCase() === "LEAVE" ? "LEAVE" : "Correction";
+        const typeVal = existing && String(existing.Remarks ?? "").trim().toUpperCase() === "LEAVE"
+            ? "LEAVE"
+            : "Correction";
         const slotFields = SLOT_LABELS.map((label, i) => {
             const raw = existing ? slotsFromDispute(existing)[i] : null;
             const value = raw ? to24h(raw).slice(0, 5) : "";
@@ -1113,7 +1137,8 @@ async function initDtrAudit() {
             if (removeBtn) {
                 const index = Number(removeBtn.dataset.disputeRemove);
                 const row = disputes[index];
-                if (!row || !window.confirm(`Remove dispute for employee ${row["Employee ID"]} on ${normalizeDate(row.Date)}?`)) {
+                if (!row ||
+                    !window.confirm(`Remove dispute for employee ${row["Employee ID"]} on ${normalizeDate(row.Date)}?`)) {
                     return;
                 }
                 disputes.splice(index, 1);
@@ -1130,7 +1155,8 @@ async function initDtrAudit() {
                 return;
             const index = Number(removeBtn.dataset.otRemove);
             const row = overtime[index];
-            if (!row || !window.confirm(`Remove overtime for employee ${row["Employee ID"]} on ${normalizeDate(row.Date)}?`)) {
+            if (!row ||
+                !window.confirm(`Remove overtime for employee ${row["Employee ID"]} on ${normalizeDate(row.Date)}?`)) {
                 return;
             }
             overtime.splice(index, 1);
@@ -1138,6 +1164,46 @@ async function initDtrAudit() {
             setNotice("Overtime entry removed.");
             renderAll();
         });
+    };
+    /**
+     * Synchronizes the active cutoff period with the header dropdown and sessionStorage.
+     */
+    const syncCutoffPeriod = (explicitPeriod) => {
+        const periodSelect = document.getElementById("periodSelect");
+        let resolved = explicitPeriod && /^\d{4}-\d{2}-(01|16)$/.test(explicitPeriod) ? explicitPeriod : "";
+        if (!resolved) {
+            try {
+                const saved = sessionStorage.getItem(PERIOD_STORAGE_KEY) || "";
+                if (/^\d{4}-\d{2}-(01|16)$/.test(saved))
+                    resolved = saved;
+            }
+            catch {
+                resolved = "";
+            }
+        }
+        if (!resolved && periodSelect && /^\d{4}-\d{2}-(01|16)$/.test(periodSelect.value)) {
+            resolved = periodSelect.value;
+        }
+        if (!resolved && timeEntries.length > 0) {
+            const entryCutoffs = Array.from(new Set(timeEntries
+                .map((te) => normalizeDate(te["Time Entry"]))
+                .filter((d) => d.length >= 10)
+                .map((d) => Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`))).sort();
+            if (entryCutoffs.length > 0) {
+                resolved = entryCutoffs[entryCutoffs.length - 1];
+            }
+        }
+        if (!resolved)
+            resolved = getCurrentCutoffKey();
+        cutoffKey = resolved;
+        range = getCutoffRange(cutoffKey);
+        cutoffStart = range.start;
+        cutoffEnd = range.end;
+        if (periodSelect && periodSelect.value !== cutoffKey) {
+            const hasOption = Array.from(periodSelect.options).some((o) => o.value === cutoffKey);
+            if (hasOption)
+                periodSelect.value = cutoffKey;
+        }
     };
     /**
      * Wires filter controls, pagination, modal form, and header sync listeners.
@@ -1231,12 +1297,7 @@ async function initDtrAudit() {
                 saveOtForm(data);
         });
         const handlePeriod = (period) => {
-            if (!period || !/^\d{4}-\d{2}-(01|16)$/.test(period))
-                return;
-            cutoffKey = period;
-            range = getCutoffRange(period);
-            cutoffStart = range.start;
-            cutoffEnd = range.end;
+            syncCutoffPeriod(period);
             flagPage = 1;
             disputePage = 1;
             otPage = 1;
@@ -1258,7 +1319,7 @@ async function initDtrAudit() {
     const reload = async () => {
         setNotice("Loading audit data from Google Sheets...");
         try {
-            const [empData, teData, disputeData, otData, schedData, histData, breakData, holData, setData] = await Promise.all([
+            const [empData, teData, disputeData, otData, schedData, histData, breakData, holData, setData,] = await Promise.all([
                 PayrollStore.getTable("Employees", {
                     forceRefresh: false,
                     onRevalidated: (freshRows) => {
@@ -1272,6 +1333,7 @@ async function initDtrAudit() {
                     onRevalidated: (freshRows) => {
                         const overlay = readDemoOverlay();
                         timeEntries = overlay.timeEntries ?? freshRows;
+                        syncCutoffPeriod();
                         renderAll();
                     },
                 }),
@@ -1337,6 +1399,7 @@ async function initDtrAudit() {
             breaks = breakData;
             holidays = holData;
             settings = setData;
+            syncCutoffPeriod();
             renderAll();
             setNotice(`Loaded ${auditRows.length} audited employee-days for ${getCutoffLabel(cutoffKey)} cutoff (${disputes.length} disputes, ${overtime.length} overtime rows).`);
         }

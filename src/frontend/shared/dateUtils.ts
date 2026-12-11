@@ -15,7 +15,9 @@ function formatUtcComponents(date: Date): string {
  * Checks whether a timestamp string carries an explicit timezone designator (Z or UTC offset).
  */
 function isTimezoneAwareIso(text: string): boolean {
-  return /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/i.test(text.trim());
+  return /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/i.test(
+    text.trim()
+  );
 }
 
 /**
@@ -161,8 +163,16 @@ export function normalizeComponentType(raw: unknown): "ADD" | "DEDUCT" {
 }
 
 /**
- * Formats period-separated employee names (e.g. "Angelica.Talucod") into space-separated display names.
+ * Formats period-separated or lowercase employee names (e.g. "Angelica.Talucod" or "rose ann ignacio")
+ * into clean Title Case display names.
  */
 export function formatEmployeeName(rawName: unknown): string {
-  return String(rawName ?? "").trim().replace(/\./g, " ");
+  return String(rawName ?? "")
+    .trim()
+    .replace(/\./g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b([a-zA-Z])([a-zA-Z]*)/g, (_, first: string, rest: string) =>
+      `${first.toUpperCase()}${rest.toLowerCase()}`
+    );
 }

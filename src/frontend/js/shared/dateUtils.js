@@ -147,8 +147,14 @@ export function normalizeComponentType(raw) {
     return normalized === "DEDUCT" ? "DEDUCT" : "ADD";
 }
 /**
- * Formats period-separated employee names (e.g. "Angelica.Talucod") into space-separated display names.
+ * Formats period-separated or lowercase employee names (e.g. "Angelica.Talucod" or "rose ann ignacio")
+ * into clean Title Case display names.
  */
 export function formatEmployeeName(rawName) {
-    return String(rawName ?? "").trim().replace(/\./g, " ");
+    return String(rawName ?? "")
+        .trim()
+        .replace(/\./g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/\b([a-zA-Z])([a-zA-Z]*)/g, (_, first, rest) => `${first.toUpperCase()}${rest.toLowerCase()}`);
 }
