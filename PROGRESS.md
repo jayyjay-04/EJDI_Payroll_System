@@ -16,7 +16,7 @@ Last updated: 2026-12-11
 | 6 | DTR_Audit | ✅ Checked — `5d37ba0` |
 | 7 | Payroll_Generation | ✅ Checked — `5d37ba0` (dark tokens), no further changes |
 | 8 | Reports_Payslips | ✅ Checked — `5d37ba0` (dark tokens), no further changes |
-| 9 | Auth (Login) | ⏳ Pending |
+| 9 | Auth (Login) | ✅ Checked — `af7f2c5` |
 | 10 | Shared utilities | ⏳ Pending |
 | 11 | Backend (Apps Script) | ⏳ Pending |
 
@@ -27,7 +27,7 @@ Last updated: 2026-12-11
 |--------|-------|-------|
 | Header | `src/frontend/Header/Header.html` `.ts` `.css` → `src/frontend/js/Header/Header.js` | Cutoff period selector (generated `YYYY-MM-01`/`16` keys), FINANCE/HR preview-role switcher (`ejdi_preview_role`), dispatches `periodchange` / `rolechange` / `headerready` |
 | Sidebar | `src/frontend/Sidebar/Sidebar.html` `.ts` `.css` → `src/frontend/js/Sidebar/Sidebar.js` | Nav + active-section highlight + mobile drawer + theme toggle + sign-out (clears `ejdi_role`, `ejdi_user`, `ejdi_period`, `ejdi_preview_role`) |
-| Auth | `src/frontend/Auth/Login.html` `.ts` `.css`, `loginBridge.ts` → `js/Auth/Login.js`, `js/Auth/loginBridge.js` | Google GIS login, server-side `verifyLogin`, sets `ejdi_role` (Admin/Manager/Dev) + `ejdi_user` |
+| Auth | `src/frontend/Auth/Login.html` `.css`, `loginBridge.ts` → `js/Auth/loginBridge.js` | Google GIS login, server-side `verifyLogin`, sets `ejdi_role` (Admin/Manager/Dev) + `ejdi_user` (legacy `Login.ts` stub deleted in `af7f2c5`) |
 | Shared CSS | `src/frontend/Modules/Module_Shared.css` | Theme tokens (light/dark), `.table-scroll`, `.db-table`, KPI cards, breakpoints 1024/768/480 |
 
 ### Feature modules (Stage order)
@@ -71,10 +71,12 @@ Last updated: 2026-12-11
 - ⚠️ `MIGRATION_HANDOFF.md` referenced by commit `b37d6b7` is missing from the working tree/tracking — confirm whether it should exist.
 - ⚠️ Dashboard `readDemoLockedRuns()` reads `ejdi_demo_runs`, but no module writes that key (dead path; LOCKED stage falls back to month-granularity matching on `Generated_Payroll`, so both cutoffs in a month can show LOCKED). Payroll_Generation writes real `Generated_Payroll` rows — consider exact cutoff matching.
 - Unconfirmed legacy interpretations (payroll engine): statutory rate scale, schedule cell formats, overbreak definition, holiday prior-day lookback, Monthly-frequency cutoff (assumed first cutoff), 1-punch valid-day rule, UT grace.
+- ⚠️ Google JWT email claim in `loginBridge.ts` is parsed client-side without server-side token verification (inherent to static frontend; password path uses server `verifyLogin`). Consider server-side GIS token verification in Apps Script.
 
 ## Update log (newest first)
 
 ### 2026-12-11
+- `af7f2c5` — **Auth**: removed `?email=` query-param auto-login in `loginBridge.ts` (anyone appending `?email=<admin>` got an Admin session with no credential — GIS callback is now the only Google-email path). Deleted dead `Login.ts`/`Login.js` (legacy stub that "verified" any non-empty input; unreferenced by any page). `Login.css` intentionally NOT dark-remapped: its private tokens have inverted semantics (`--muted-light` is the dark-gray text token) and the page is dark-by-design in both themes (white logo panel must stay white for `EJDI_Logo.jpg`); floating theme toggle still persists choice for app pages.
 - `5d37ba0` (Reports part) — **Reports_Payslips** pass: no code changes needed. Verified `periodchange`/`headerready` + `honorExplicit` sync, cutoff badge sync; no role badge/HR gating needed (read/export-only page). Print verified theme-safe: PDF popup hardcodes light styles, in-page `@media print` forces black-on-white `.payslip-card`. Dark tokens fixed in same commit.
 - `5d37ba0` (Payroll part) — **Payroll_Generation** pass: no code changes needed. Verified preview-role precedence, `periodchange`/`headerready`/`rolechange` + `honorExplicit` cutoff sync, HR gating on Lock & Save, `initTheme`, no `toISOString` defaults, no modal (Escape N/A). Lock & Save writes overlay `lockedRuns` (Reports-compatible); dark tokens fixed in same commit.
 - `5d37ba0` — **DTR_Audit (+ Payroll_Generation.css, Reports_Payslips.css)**: Stage 3–5 CSS used private tokens (`--surface`, `--white`, `--black`…) with **no dark overrides** — dark mode left those pages light while Sidebar/Header went dark. Added `:root[data-theme="dark"]` remaps (usage-audited: inversion-safe pairings) to all three files. DTR_Audit modal now also closes on Escape (close button/backdrop already worked). Event wiring (`periodchange`/`headerready`/`rolechange`, `honorExplicit` period sync, preview-role key) verified OK.
