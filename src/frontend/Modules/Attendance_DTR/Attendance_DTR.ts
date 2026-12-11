@@ -235,7 +235,6 @@ function pivotTimeEntries(
 
 /**
  * Parses uploaded CSV text into normalized RawTimeEntryRow records.
- * Supports either (Employee ID, Time Entry) or (Employee ID, Date, Time) columns.
  */
 function parseCsvTimeEntries(
   csvText: string,
@@ -288,17 +287,33 @@ function parseCsvTimeEntries(
 }
 
 /**
- * Initializes the Stage 2 Attendance & DTR module with cutoff sync, date pagination,
- * color-coded 6-slot punches, CSV upload preview, and client-side persistence.
+ * Initializes the Stage 2 Attendance & DTR module with date-sorted pagination,
+ * cutoff synchronization, color-coded 6-slot punches, and CSV upload preview.
  */
 async function initAttendanceDtr(): Promise<void> {
   const notice = document.getElementById("attendanceNotice");
   const roleBadge = document.getElementById("attendanceRoleBadge");
   const searchInput = document.getElementById("dtrSearch") as HTMLInputElement | null;
+  const rawSearchInput = document.getElementById("rawSearch") as HTMLInputElement | null;
   const stateFilter = document.getElementById("dtrStateFilter") as HTMLSelectElement | null;
   const dateSelect = document.getElementById("dtrDateSelect") as HTMLSelectElement | null;
-  const prevDateBtn = document.getElementById("btnPrevDate") as HTMLButtonElement | null;
-  const nextDateBtn = document.getElementById("btnNextDate") as HTMLButtonElement | null;
+
+  const pivotedPageSizeSelect = document.getElementById("pivotedPageSize") as HTMLSelectElement | null;
+  const pivotedPageInfo = document.getElementById("pivotedPageInfo");
+  const pivotedPageNum = document.getElementById("pivotedPageNum");
+  const pivotedFirstBtn = document.getElementById("pivotedFirstBtn") as HTMLButtonElement | null;
+  const pivotedPrevBtn = document.getElementById("pivotedPrevBtn") as HTMLButtonElement | null;
+  const pivotedNextBtn = document.getElementById("pivotedNextBtn") as HTMLButtonElement | null;
+  const pivotedLastBtn = document.getElementById("pivotedLastBtn") as HTMLButtonElement | null;
+
+  const rawPageSizeSelect = document.getElementById("rawPageSize") as HTMLSelectElement | null;
+  const rawPageInfo = document.getElementById("rawPageInfo");
+  const rawPageNum = document.getElementById("rawPageNum");
+  const rawFirstBtn = document.getElementById("rawFirstBtn") as HTMLButtonElement | null;
+  const rawPrevBtn = document.getElementById("rawPrevBtn") as HTMLButtonElement | null;
+  const rawNextBtn = document.getElementById("rawNextBtn") as HTMLButtonElement | null;
+  const rawLastBtn = document.getElementById("rawLastBtn") as HTMLButtonElement | null;
+
   const modalBackdrop = document.getElementById("attendanceModalBackdrop");
   const modalTitle = document.getElementById("attendanceModalTitle");
   const modalForm = document.getElementById("attendanceModalForm") as HTMLFormElement | null;
@@ -310,10 +325,18 @@ async function initAttendanceDtr(): Promise<void> {
   let employees: EmployeeRow[] = [];
   let allPivotedRows: PivotedDtrRow[] = [];
   let activeCutoff = "";
+
   let pivotSortKey: keyof PivotedDtrRow = "date";
   let pivotSortDir: SortDirection = "asc";
+  let pivotedPage = 1;
+  let pivotedPageSize = 25;
+  let pivotedTotalPages = 1;
+
   let rawSortKey: keyof RawTimeEntryRow = "Time Entry";
-  let rawSortDir: SortDirection = "desc";
+  let rawSortDir: SortDirection = "asc";
+  let rawPage = 1;
+  let rawPageSize = 50;
+  let rawTotalPages = 1;
 
   const setNotice = (message: string): void => {
     if (notice) notice.textContent = message;
@@ -381,8 +404,8 @@ async function initAttendanceDtr(): Promise<void> {
    */
   const syncMergedData = (): void => {
     const overlay = readDemoOverlay();
-    employees = overlay.employees ?? baseEmployees;
-    entries = overlay.timeEntries ?? baseEntries;
+    employees = overlay.employees && overlay.employees.length > 0 ? overlay.employees : baseEmployees;
+    entries = overlay.timeEntries && overlay.timeEntries.length > 0 ? overlay.timeEntries : baseEntries;
     allPivotedRows = pivotTimeEntries(entries, employees);
 
     const sourceEl = document.getElementById("lastSyncSourceValue");
@@ -402,10 +425,8 @@ async function initAttendanceDtr(): Promise<void> {
     }
     const now = new Date();
     const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    cutoffSet.add(`${curMonth}-01`);
-    cutoffSet.add(`${curMonth}-16`);
-
-    const cutoffs = Array.from(cutoffSet).sort().reverse();
+    const dataCutoffs = Array.from(cutoffSet).sort().reverse();
+    const cutoffs = Array.from(new Set([...dataCutoffs, `${curMonth}-01`, `${curMonth}-16`])).sort().reverse();
     const periodSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
 
     let saved = "";
@@ -416,11 +437,11 @@ async function initAttendanceDtr(): Promise<void> {
     }
 
     activeCutoff =
-      saved && cutoffs.includes(saved)
+      saved && dataCutoffs.includes(saved)
         ? saved
-        : periodSelect?.value && cutoffs.includes(periodSelect.value)
+        : periodSelect?.value && dataCutoffs.includes(periodSelect.value)
         ? periodSelect.value
-        : cutoffs[0];
+        : dataCutoffs[0] || (saved && cutoffs.includes(saved) ? saved : cutoffs[0]);
 
     if (periodSelect && cutoffs.length > 0) {
       periodSelect.innerHTML = cutoffs
@@ -432,14 +453,16 @@ async function initAttendanceDtr(): Promise<void> {
         periodSelect.dataset.stage2Bound = "true";
         periodSelect.addEventListener("change", () => {
           activeCutoff = periodSelect.value;
+          pivotedPage = 1;
+          rawPage = 1;
           try {
             sessionStorage.setItem(PERIOD_STORAGE_KEY, activeCutoff);
           } catch {
-            populateDatePager();
+            populateDateFilter();
             renderAll();
             return;
           }
-          populateDatePager();
+          populateDateFilter();
           renderAll();
         });
       }
@@ -447,9 +470,9 @@ async function initAttendanceDtr(): Promise<void> {
   };
 
   /**
-   * Populates the date-by-date pagination dropdown for the active cutoff.
+   * Populates the work-date dropdown filter for the active cutoff.
    */
-  const populateDatePager = (): void => {
+  const populateDateFilter = (): void => {
     if (!dateSelect) return;
     const cutoffRows = allPivotedRows.filter(
       (r) => !activeCutoff || getCutoffKey(r.date) === activeCutoff
@@ -467,18 +490,6 @@ async function initAttendanceDtr(): Promise<void> {
     } else {
       dateSelect.value = "ALL";
     }
-    updateDatePagerButtons();
-  };
-
-  /**
-   * Enables or disables Prev/Next date pagination buttons based on current date index.
-   */
-  const updateDatePagerButtons = (): void => {
-    if (!dateSelect || !prevDateBtn || !nextDateBtn) return;
-    const options = Array.from(dateSelect.options).map((o) => o.value);
-    const idx = options.indexOf(dateSelect.value);
-    prevDateBtn.disabled = options.length <= 1 || idx <= 0;
-    nextDateBtn.disabled = options.length <= 1 || idx >= options.length - 1;
   };
 
   /**
@@ -494,7 +505,43 @@ async function initAttendanceDtr(): Promise<void> {
   };
 
   /**
-   * Renders the pivoted 6-slot DTR table, raw Time_Entries table, and KPI cards.
+   * Updates the pagination footer controls and range readout for a paginated table.
+   */
+  const updatePaginationFooter = (
+    totalItems: number,
+    page: number,
+    pageSize: number,
+    infoEl: HTMLElement | null,
+    numEl: HTMLElement | null,
+    firstBtn: HTMLButtonElement | null,
+    prevBtn: HTMLButtonElement | null,
+    nextBtn: HTMLButtonElement | null,
+    lastBtn: HTMLButtonElement | null
+  ): { safePage: number; totalPages: number; startIdx: number; endIdx: number } => {
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const safePage = Math.min(Math.max(1, page), totalPages);
+    const startIdx = totalItems === 0 ? 0 : (safePage - 1) * pageSize;
+    const endIdx = Math.min(startIdx + pageSize, totalItems);
+
+    if (infoEl) {
+      infoEl.textContent =
+        totalItems === 0
+          ? "Showing 0 of 0 records"
+          : `Showing ${startIdx + 1}–${endIdx} of ${totalItems.toLocaleString()} records`;
+    }
+    if (numEl) {
+      numEl.textContent = `Page ${safePage} of ${totalPages}`;
+    }
+    if (firstBtn) firstBtn.disabled = safePage <= 1;
+    if (prevBtn) prevBtn.disabled = safePage <= 1;
+    if (nextBtn) nextBtn.disabled = safePage >= totalPages;
+    if (lastBtn) lastBtn.disabled = safePage >= totalPages;
+
+    return { safePage, totalPages, startIdx, endIdx };
+  };
+
+  /**
+   * Renders the data-sorted, paginated Pivoted Daily DTR table, Raw Time_Entries table, and KPI cards.
    */
   const renderAll = (): void => {
     const cutoffPivoted = allPivotedRows.filter(
@@ -543,34 +590,40 @@ async function initAttendanceDtr(): Promise<void> {
       });
 
       const pivotSortType = pivotSortKey === "employeeId" ? "number" : pivotSortKey === "date" ? "date" : "string";
-      const sorted = sortRows(
-        filtered,
-        (r) => {
-          if (pivotSortKey === "employeeId") return r.employeeId;
-          if (pivotSortKey === "name") return r.name;
-          if (pivotSortKey === "date") return r.date;
-          if (pivotSortKey === "state") return r.state;
-          const slotIndex = Number(String(pivotSortKey).slice(1)) - 1;
-          return r.slots[slotIndex] ?? "";
-        },
-        pivotSortDir,
-        pivotSortType
+      const sorted = sortRows(filtered, pivotSortKey, pivotSortDir, pivotSortType);
+      const pageMeta = updatePaginationFooter(
+        sorted.length,
+        pivotedPage,
+        pivotedPageSize,
+        pivotedPageInfo,
+        pivotedPageNum,
+        pivotedFirstBtn,
+        pivotedPrevBtn,
+        pivotedNextBtn,
+        pivotedLastBtn
       );
+      pivotedPage = pageMeta.safePage;
+      pivotedTotalPages = pageMeta.totalPages;
 
-      tbody.innerHTML = sorted
-        .map(
-          (r) => `
-          <tr>
-            <td class="mono">${escapeHtml(r.employeeId)}</td>
-            <td><strong>${escapeHtml(r.name)}</strong></td>
-            <td class="mono">${escapeHtml(r.date)}</td>
-            ${r.slots.map((s, idx) => renderSlotCell(s, idx)).join("")}
-            <td>
-              <span class="pill ${r.state === "Complete" ? "pill-dark" : "pill-outline"}">${r.state}</span>
-            </td>
-          </tr>`
-        )
-        .join("");
+      const pageSlice = sorted.slice(pageMeta.startIdx, pageMeta.endIdx);
+
+      tbody.innerHTML =
+        pageSlice.length === 0
+          ? `<tr><td colspan="10" class="empty-cell">No DTR records match the active filter.</td></tr>`
+          : pageSlice
+              .map(
+                (r) => `
+                <tr>
+                  <td class="mono">${escapeHtml(r.employeeId)}</td>
+                  <td><strong>${escapeHtml(r.name)}</strong></td>
+                  <td class="mono">${escapeHtml(r.date)}</td>
+                  ${r.slots.map((s, idx) => renderSlotCell(s, idx)).join("")}
+                  <td>
+                    <span class="pill ${r.state === "Complete" ? "pill-dark" : "pill-outline"}">${r.state}</span>
+                  </td>
+                </tr>`
+              )
+              .join("");
 
       if (pivotedTable && pivotedTable.dataset.sortBound !== "true") {
         pivotedTable.dataset.sortBound = "true";
@@ -585,6 +638,7 @@ async function initAttendanceDtr(): Promise<void> {
         bindSortableHeaders(pivotedTable, (key, dir) => {
           pivotSortKey = key as keyof PivotedDtrRow;
           pivotSortDir = dir;
+          pivotedPage = 1;
           renderAll();
         });
       }
@@ -593,20 +647,48 @@ async function initAttendanceDtr(): Promise<void> {
     const rawBody = document.getElementById("rawEntriesBody");
     const rawTable = document.getElementById("rawEntriesTable") as HTMLTableElement | null;
     if (rawBody) {
+      const rawQuery = (rawSearchInput?.value || "").trim().toLowerCase();
+      const filteredRaw = cutoffRaw.filter(
+        (r) =>
+          !rawQuery ||
+          String(r.ID).toLowerCase().includes(rawQuery) ||
+          String(r["Employee ID"]).includes(rawQuery) ||
+          String(r.name ?? "").toLowerCase().includes(rawQuery) ||
+          String(r["Time Entry"] ?? "").toLowerCase().includes(rawQuery)
+      );
+
       const rawSortType = rawSortKey === "Employee ID" ? "number" : rawSortKey === "Time Entry" ? "date" : "string";
-      const sortedRaw = sortRows(cutoffRaw, rawSortKey, rawSortDir, rawSortType);
-      rawBody.innerHTML = sortedRaw
-        .slice(0, 500)
-        .map(
-          (r) => `
-          <tr>
-            <td class="mono">${escapeHtml(r.ID)}</td>
-            <td class="mono">${escapeHtml(r["Employee ID"])}</td>
-            <td>${escapeHtml(r.name)}</td>
-            <td class="mono">${escapeHtml(r["Time Entry"])}</td>
-          </tr>`
-        )
-        .join("");
+      const sortedRaw = sortRows(filteredRaw, rawSortKey, rawSortDir, rawSortType);
+      const rawMeta = updatePaginationFooter(
+        sortedRaw.length,
+        rawPage,
+        rawPageSize,
+        rawPageInfo,
+        rawPageNum,
+        rawFirstBtn,
+        rawPrevBtn,
+        rawNextBtn,
+        rawLastBtn
+      );
+      rawPage = rawMeta.safePage;
+      rawTotalPages = rawMeta.totalPages;
+
+      const rawSlice = sortedRaw.slice(rawMeta.startIdx, rawMeta.endIdx);
+
+      rawBody.innerHTML =
+        rawSlice.length === 0
+          ? `<tr><td colspan="4" class="empty-cell">No raw time entries found for this cutoff.</td></tr>`
+          : rawSlice
+              .map(
+                (r) => `
+                <tr>
+                  <td class="mono">${escapeHtml(r.ID)}</td>
+                  <td class="mono">${escapeHtml(r["Employee ID"])}</td>
+                  <td>${escapeHtml(r.name)}</td>
+                  <td class="mono">${escapeHtml(r["Time Entry"])}</td>
+                </tr>`
+              )
+              .join("");
 
       if (rawTable && rawTable.dataset.sortBound !== "true") {
         rawTable.dataset.sortBound = "true";
@@ -621,12 +703,78 @@ async function initAttendanceDtr(): Promise<void> {
         bindSortableHeaders(rawTable, (key, dir) => {
           rawSortKey = key as keyof RawTimeEntryRow;
           rawSortDir = dir;
+          rawPage = 1;
           renderAll();
         });
       }
     }
 
     applyRolePermissions();
+  };
+
+  /**
+   * Wires pagination buttons and page-size selectors for both tables.
+   */
+  const bindPaginationControls = (): void => {
+    pivotedPageSizeSelect?.addEventListener("change", () => {
+      pivotedPageSize = Number(pivotedPageSizeSelect.value) || 25;
+      pivotedPage = 1;
+      renderAll();
+    });
+
+    pivotedFirstBtn?.addEventListener("click", () => {
+      pivotedPage = 1;
+      renderAll();
+    });
+
+    pivotedPrevBtn?.addEventListener("click", () => {
+      if (pivotedPage > 1) {
+        pivotedPage -= 1;
+        renderAll();
+      }
+    });
+
+    pivotedNextBtn?.addEventListener("click", () => {
+      if (pivotedPage < pivotedTotalPages) {
+        pivotedPage += 1;
+        renderAll();
+      }
+    });
+
+    pivotedLastBtn?.addEventListener("click", () => {
+      pivotedPage = pivotedTotalPages;
+      renderAll();
+    });
+
+    rawPageSizeSelect?.addEventListener("change", () => {
+      rawPageSize = Number(rawPageSizeSelect.value) || 50;
+      rawPage = 1;
+      renderAll();
+    });
+
+    rawFirstBtn?.addEventListener("click", () => {
+      rawPage = 1;
+      renderAll();
+    });
+
+    rawPrevBtn?.addEventListener("click", () => {
+      if (rawPage > 1) {
+        rawPage -= 1;
+        renderAll();
+      }
+    });
+
+    rawNextBtn?.addEventListener("click", () => {
+      if (rawPage < rawTotalPages) {
+        rawPage += 1;
+        renderAll();
+      }
+    });
+
+    rawLastBtn?.addEventListener("click", () => {
+      rawPage = rawTotalPages;
+      renderAll();
+    });
   };
 
   /**
@@ -711,7 +859,7 @@ async function initAttendanceDtr(): Promise<void> {
             });
             syncMergedData();
             syncCutoffSelector();
-            populateDatePager();
+            populateDateFilter();
             renderAll();
             setNotice(`Logged punch ${workDate} ${punchTime} for Employee #${employeeId}.`);
           }
@@ -778,7 +926,9 @@ async function initAttendanceDtr(): Promise<void> {
               });
               syncMergedData();
               syncCutoffSelector();
-              populateDatePager();
+              populateDateFilter();
+              pivotedPage = 1;
+              rawPage = 1;
               renderAll();
               setNotice(`Imported ${parsedRows.length} punches from "${file.name}" into demo state.`);
             }
@@ -791,7 +941,8 @@ async function initAttendanceDtr(): Promise<void> {
       .querySelector<HTMLButtonElement>('[data-action="clean-pivot"]')
       ?.addEventListener("click", () => {
         syncMergedData();
-        populateDatePager();
+        populateDateFilter();
+        pivotedPage = 1;
         renderAll();
         setNotice(
           `Re-ran 10-minute anti-spam filter & 6-slot pivot across ${entries.length.toLocaleString()} raw entries.`
@@ -829,7 +980,7 @@ async function initAttendanceDtr(): Promise<void> {
             baseEntries = freshRows as RawTimeEntryRow[];
             syncMergedData();
             syncCutoffSelector();
-            populateDatePager();
+            populateDateFilter();
             renderAll();
           },
         }),
@@ -839,7 +990,7 @@ async function initAttendanceDtr(): Promise<void> {
             baseEmployees = freshRows as EmployeeRow[];
             syncMergedData();
             syncCutoffSelector();
-            populateDatePager();
+            populateDateFilter();
             renderAll();
           },
         }),
@@ -849,7 +1000,7 @@ async function initAttendanceDtr(): Promise<void> {
       baseEmployees = empData;
       syncMergedData();
       syncCutoffSelector();
-      populateDatePager();
+      populateDateFilter();
       renderAll();
 
       const cutoffRows = allPivotedRows.filter(
@@ -864,37 +1015,29 @@ async function initAttendanceDtr(): Promise<void> {
     }
   };
 
-  prevDateBtn?.addEventListener("click", () => {
-    if (!dateSelect) return;
-    const idx = dateSelect.selectedIndex;
-    if (idx > 0) {
-      dateSelect.selectedIndex = idx - 1;
-      updateDatePagerButtons();
-      renderAll();
-    }
-  });
-
-  nextDateBtn?.addEventListener("click", () => {
-    if (!dateSelect) return;
-    const idx = dateSelect.selectedIndex;
-    if (idx < dateSelect.options.length - 1) {
-      dateSelect.selectedIndex = idx + 1;
-      updateDatePagerButtons();
-      renderAll();
-    }
-  });
-
-  dateSelect?.addEventListener("change", () => {
-    updateDatePagerButtons();
+  searchInput?.addEventListener("input", () => {
+    pivotedPage = 1;
     renderAll();
   });
 
-  searchInput?.addEventListener("input", renderAll);
-  stateFilter?.addEventListener("change", renderAll);
+  rawSearchInput?.addEventListener("input", () => {
+    rawPage = 1;
+    renderAll();
+  });
+
+  stateFilter?.addEventListener("change", () => {
+    pivotedPage = 1;
+    renderAll();
+  });
+
+  dateSelect?.addEventListener("change", () => {
+    pivotedPage = 1;
+    renderAll();
+  });
 
   document.addEventListener("headerready", () => {
     syncCutoffSelector();
-    populateDatePager();
+    populateDateFilter();
     renderAll();
   });
 
@@ -908,6 +1051,7 @@ async function initAttendanceDtr(): Promise<void> {
   });
 
   setupTabs();
+  bindPaginationControls();
   bindActions();
   await reload(false);
 }

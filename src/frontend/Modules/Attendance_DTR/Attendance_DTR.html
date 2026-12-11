@@ -33,7 +33,7 @@
               <h2>Attendance &amp; DTR Input</h2>
               <p>
                 Biometric punch ingestion with 10-minute anti-spam filtering,
-                date-by-date DTR inspection, CSV upload preview, and 6-slot daily logs.
+                date-sorted pagination, CSV upload preview, and 6-slot daily logs.
               </p>
             </div>
             <span class="stage-badge" id="attendanceRoleBadge">FINANCE</span>
@@ -121,24 +121,17 @@
                   <option value="Complete">Complete Only</option>
                   <option value="Incomplete">Incomplete Only</option>
                 </select>
-              </div>
-              <div class="date-pager" aria-label="Date Pagination">
-                <button type="button" class="btn-outline btn-xs" id="btnPrevDate">
-                  &larr; Prev
-                </button>
-                <select id="dtrDateSelect" class="filter-select" aria-label="Select work date">
+                <select id="dtrDateSelect" class="filter-select" aria-label="Filter by work date">
                   <option value="ALL">All Dates in Cutoff</option>
                 </select>
-                <button type="button" class="btn-outline btn-xs" id="btnNextDate">
-                  Next &rarr;
-                </button>
+              </div>
+              <div class="slot-legend">
+                <span class="legend-chip"><i class="dot dot-work"></i> Shift In / Out</span>
+                <span class="legend-chip"><i class="dot dot-break"></i> Break 1 &amp; 2</span>
+                <span class="legend-chip"><i class="dot dot-missing"></i> Missing</span>
               </div>
             </div>
-            <div class="slot-legend">
-              <span class="legend-chip"><i class="dot dot-work"></i> Shift In / Out</span>
-              <span class="legend-chip"><i class="dot dot-break"></i> Break 1 &amp; 2</span>
-              <span class="legend-chip"><i class="dot dot-missing"></i> Missing Punch</span>
-            </div>
+
             <div class="table-scroll">
               <table class="db-table" id="pivotedDtrTable">
                 <thead>
@@ -158,6 +151,26 @@
                 <tbody id="pivotedDtrBody"></tbody>
               </table>
             </div>
+
+            <div class="pagination-bar" id="pivotedPagination" aria-label="Pivoted DTR Pagination">
+              <span class="pagination-info" id="pivotedPageInfo">Showing 0–0 of 0</span>
+              <div class="pagination-controls">
+                <label class="page-size-label">
+                  <span>Rows</span>
+                  <select id="pivotedPageSize" class="filter-select page-size-select">
+                    <option value="15">15</option>
+                    <option value="25" selected>25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                </label>
+                <button type="button" class="btn-outline btn-xs" id="pivotedFirstBtn">First</button>
+                <button type="button" class="btn-outline btn-xs" id="pivotedPrevBtn">&larr; Prev</button>
+                <span class="page-indicator" id="pivotedPageNum">Page 1 of 1</span>
+                <button type="button" class="btn-outline btn-xs" id="pivotedNextBtn">Next &rarr;</button>
+                <button type="button" class="btn-outline btn-xs" id="pivotedLastBtn">Last</button>
+              </div>
+            </div>
           </section>
 
           <!-- TAB 2: Raw Time_Entries -->
@@ -168,9 +181,17 @@
                   <h3>Raw Time_Entries Log</h3>
                   <span class="schema-tag">Sheet: Time_Entries</span>
                 </div>
+                <input
+                  type="search"
+                  id="rawSearch"
+                  class="filter-input"
+                  placeholder="Filter ID, Employee, or Date..."
+                  aria-label="Filter raw entries"
+                />
               </div>
               <span class="tab-meta">PK: ID (Employee ID + MMDDYYYY)</span>
             </div>
+
             <div class="table-scroll">
               <table class="db-table" id="rawEntriesTable">
                 <thead>
@@ -183,6 +204,25 @@
                 </thead>
                 <tbody id="rawEntriesBody"></tbody>
               </table>
+            </div>
+
+            <div class="pagination-bar" id="rawPagination" aria-label="Raw Entries Pagination">
+              <span class="pagination-info" id="rawPageInfo">Showing 0–0 of 0</span>
+              <div class="pagination-controls">
+                <label class="page-size-label">
+                  <span>Rows</span>
+                  <select id="rawPageSize" class="filter-select page-size-select">
+                    <option value="25">25</option>
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                  </select>
+                </label>
+                <button type="button" class="btn-outline btn-xs" id="rawFirstBtn">First</button>
+                <button type="button" class="btn-outline btn-xs" id="rawPrevBtn">&larr; Prev</button>
+                <span class="page-indicator" id="rawPageNum">Page 1 of 1</span>
+                <button type="button" class="btn-outline btn-xs" id="rawNextBtn">Next &rarr;</button>
+                <button type="button" class="btn-outline btn-xs" id="rawLastBtn">Last</button>
+              </div>
             </div>
           </section>
 

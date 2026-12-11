@@ -123,7 +123,7 @@ body {
 }
 
 .table-scroll {
-  max-height: 410px;
+  max-height: 365px;
   overflow-y: auto;
   overflow-x: auto;
 }
@@ -146,22 +146,67 @@ body {
   color: var(--text-muted);
 }
 
-.date-pager {
+.empty-cell {
+  text-align: center;
+  padding: 1.5rem;
+  color: var(--text-muted);
+}
+
+/* Table Pagination Bar */
+.pagination-bar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.65rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.pagination-info {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.page-size-label {
+  display: inline-flex;
+  align-items: center;
   gap: 0.35rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-right: 0.25rem;
+}
+
+.page-size-select {
+  padding: 0.24rem 0.45rem;
+  font-size: 0.74rem;
+}
+
+.page-indicator {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding: 0 0.35rem;
 }
 
 .btn-xs {
-  padding: 0.26rem 0.55rem;
+  padding: 0.24rem 0.52rem;
   font-size: 0.72rem;
 }
 
 .slot-legend {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0 0 0.55rem 0;
+  gap: 0.85rem;
   font-size: 0.72rem;
   color: var(--text-muted);
 }
