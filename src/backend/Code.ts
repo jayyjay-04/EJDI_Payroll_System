@@ -218,6 +218,9 @@ function getLockedCutoffKeys(): Set<string> {
         const iso = text.match(/(\d{4}-\d{2}-(01|16))/);
         if (iso) keys.add(iso[1]);
 
+        const compact = text.match(/(\d{4})(\d{2})(01|16)/);
+        if (compact) keys.add(`${compact[1]}-${compact[2]}-${compact[3]}`);
+
         const label = text.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}).*?(\d{4})/);
         if (label) {
           const monthIndex = monthNames.indexOf(label[1].toLowerCase());
@@ -306,7 +309,14 @@ function onEdit(e: GoogleAppsScript.Events.SheetsOnEdit): void {
     updatesSheet.getRange(foundRow, byCol + 1).setValue(email);
     updatesSheet.getRange(foundRow, tsCol + 1).setValue(timestamp);
   } else {
-    updatesSheet.appendRow([tableName, email, timestamp]);
+    const rowValues = headerRow.map((header) => {
+      const name = String(header ?? "").trim();
+      if (name === "Table") return tableName;
+      if (name === "UpdatedBy") return email;
+      if (name === "TimeStamp") return timestamp;
+      return "";
+    });
+    updatesSheet.appendRow(rowValues);
   }
 }
 
@@ -341,19 +351,15 @@ function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.Tex
       let authorized = false;
       let employeeId: number | null = null;
 
-      if (role === "Admin") {
-        authorized = true;
-      } else {
-        for (let i = 1; i < values.length; i++) {
-          const rowRole = String(values[i][accessCol] ?? "").trim();
-          const rowEmail = String(values[i][emailCol] ?? "").trim().toLowerCase();
-          const rowPass = String(values[i][passCol] ?? "");
-          if (rowRole === role && rowEmail === email && rowPass === password) {
-            authorized = true;
-            const rawEmp = values[i][empIdCol];
-            employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
-            break;
-          }
+      for (let i = 1; i < values.length; i++) {
+        const rowRole = String(values[i][accessCol] ?? "").trim();
+        const rowEmail = String(values[i][emailCol] ?? "").trim().toLowerCase();
+        const rowPass = String(values[i][passCol] ?? "");
+        if (password.length > 0 && rowRole === role && rowEmail === email && rowPass === password) {
+          authorized = true;
+          const rawEmp = values[i][empIdCol];
+          employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
+          break;
         }
       }
 

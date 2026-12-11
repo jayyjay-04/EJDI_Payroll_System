@@ -204,6 +204,9 @@ function getLockedCutoffKeys() {
                 const iso = text.match(/(\d{4}-\d{2}-(01|16))/);
                 if (iso)
                     keys.add(iso[1]);
+                const compact = text.match(/(\d{4})(\d{2})(01|16)/);
+                if (compact)
+                    keys.add(`${compact[1]}-${compact[2]}-${compact[3]}`);
                 const label = text.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}).*?(\d{4})/);
                 if (label) {
                     const monthIndex = monthNames.indexOf(label[1].toLowerCase());
@@ -292,7 +295,17 @@ function onEdit(e) {
         updatesSheet.getRange(foundRow, tsCol + 1).setValue(timestamp);
     }
     else {
-        updatesSheet.appendRow([tableName, email, timestamp]);
+        const rowValues = headerRow.map((header) => {
+            const name = String(header !== null && header !== void 0 ? header : "").trim();
+            if (name === "Table")
+                return tableName;
+            if (name === "UpdatedBy")
+                return email;
+            if (name === "TimeStamp")
+                return timestamp;
+            return "";
+        });
+        updatesSheet.appendRow(rowValues);
     }
 }
 /**
@@ -322,20 +335,15 @@ function doPost(e) {
             const password = String((_c = payload.password) !== null && _c !== void 0 ? _c : "");
             let authorized = false;
             let employeeId = null;
-            if (role === "Admin") {
-                authorized = true;
-            }
-            else {
-                for (let i = 1; i < values.length; i++) {
-                    const rowRole = String((_d = values[i][accessCol]) !== null && _d !== void 0 ? _d : "").trim();
-                    const rowEmail = String((_e = values[i][emailCol]) !== null && _e !== void 0 ? _e : "").trim().toLowerCase();
-                    const rowPass = String((_f = values[i][passCol]) !== null && _f !== void 0 ? _f : "");
-                    if (rowRole === role && rowEmail === email && rowPass === password) {
-                        authorized = true;
-                        const rawEmp = values[i][empIdCol];
-                        employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
-                        break;
-                    }
+            for (let i = 1; i < values.length; i++) {
+                const rowRole = String((_d = values[i][accessCol]) !== null && _d !== void 0 ? _d : "").trim();
+                const rowEmail = String((_e = values[i][emailCol]) !== null && _e !== void 0 ? _e : "").trim().toLowerCase();
+                const rowPass = String((_f = values[i][passCol]) !== null && _f !== void 0 ? _f : "");
+                if (password.length > 0 && rowRole === role && rowEmail === email && rowPass === password) {
+                    authorized = true;
+                    const rawEmp = values[i][empIdCol];
+                    employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
+                    break;
                 }
             }
             output.setContent(JSON.stringify({ ok: true, authorized, role, email: payload.email, employeeId }));
