@@ -127,6 +127,7 @@ async function initMasterData() {
         modalTitle.textContent = title;
         modalForm.innerHTML = bodyHtml;
         modalBackdrop.hidden = false;
+        modalForm.querySelector("input, select, textarea")?.focus();
         modalForm.onsubmit = (event) => {
             event.preventDefault();
             const formData = new FormData(modalForm);
@@ -598,6 +599,10 @@ async function initMasterData() {
                 const basicRate = Number(formData.get("basicRate") || 0);
                 if (!name || !Number.isFinite(employeeId))
                     return;
+                if (employees.some((e) => Number(e["Employee ID"]) === employeeId)) {
+                    setNotice(`Employee #${employeeId} already exists. Please use a different Employee ID.`);
+                    return;
+                }
                 employees = [
                     ...employees,
                     {
@@ -832,6 +837,10 @@ async function initMasterData() {
                 const grace = Number(formData.get("gracePeriod") || 0);
                 if (!scheduleId)
                     return;
+                if (schedules.some((s) => String(s["Schedule ID"] ?? "").trim().toLowerCase() === scheduleId.toLowerCase())) {
+                    setNotice(`Shift template "${scheduleId}" already exists.`);
+                    return;
+                }
                 schedules = [
                     ...schedules,
                     {
@@ -969,7 +978,7 @@ async function initMasterData() {
             inputs.forEach((input) => {
                 const param = input.dataset.settingParam || "";
                 const num = Number(input.value);
-                if (param && Number.isFinite(num)) {
+                if (param && input.value.trim() !== "" && Number.isFinite(num)) {
                     updatedMap.set(param, num);
                 }
             });
@@ -994,7 +1003,7 @@ async function initMasterData() {
           </label>
           <label class="modal-field">
             <span>Initial Password</span>
-            <input type="text" name="password" placeholder="Optional" />
+            <input type="password" name="password" placeholder="Optional" />
           </label>
           <div class="modal-actions">
             <button type="submit" class="btn-primary">Grant Access</button>
@@ -1005,6 +1014,10 @@ async function initMasterData() {
                 const password = String(formData.get("password") || "");
                 if (!email)
                     return;
+                if (accessRows.some((r) => String(r.Email ?? "").trim().toLowerCase() === email.toLowerCase())) {
+                    setNotice(`Access for ${email} already exists.`);
+                    return;
+                }
                 accessRows = [
                     ...accessRows,
                     {
@@ -1026,37 +1039,54 @@ async function initMasterData() {
      */
     const loadAllStage1Tables = async (forceRefresh = false) => {
         setNotice("Loading Stage 1 Master Data...");
-        try {
-            const [empData, compDefData, compData, schedData, schedHistData, breakData, settingsData, holidayData, accessData,] = await Promise.all([
-                PayrollStore.getTable("Employees", { forceRefresh }),
-                PayrollStore.getTable("Pay_Components", { forceRefresh }),
-                PayrollStore.getTable("Compensation", { forceRefresh }),
-                PayrollStore.getTable("Schedules", { forceRefresh }),
-                PayrollStore.getTable("Schedule_History", { forceRefresh }),
-                PayrollStore.getTable("Custom_Breaks", { forceRefresh }),
-                PayrollStore.getTable("Settings", { forceRefresh }),
-                PayrollStore.getTable("Holidays", { forceRefresh }),
-                PayrollStore.getTable("Access", { forceRefresh }),
-            ]);
-            const overlay = forceRefresh ? {} : readDemoOverlay();
-            employees = overlay.employees ?? empData;
-            components = overlay.payComponents ?? compDefData;
-            compensation = overlay.compensation ?? compData;
-            schedules = overlay.schedules ?? schedData;
-            scheduleHistory = overlay.scheduleHistory ?? schedHistData;
-            customBreaks = overlay.customBreaks ?? breakData;
-            settings = overlay.settings ?? settingsData;
-            holidays = overlay.holidays ?? holidayData;
-            accessRows = overlay.accessRows ?? accessData;
-            renderEmployees();
-            renderCompensation();
-            renderSchedules();
-            renderSettingsAndAccess();
-            setNotice(`Loaded ${employees.length} employees, ${compensation.length} compensation items, and ${accessRows.length} access records.`);
-        }
-        catch (err) {
-            setNotice(err instanceof Error ? err.message : "Failed to load Master Data.");
-        }
+        const settled = await Promise.allSettled([
+            PayrollStore.getTable("Employees", { forceRefresh }),
+            PayrollStore.getTable("Pay_Components", { forceRefresh }),
+            PayrollStore.getTable("Compensation", { forceRefresh }),
+            PayrollStore.getTable("Schedules", { forceRefresh }),
+            PayrollStore.getTable("Schedule_History", { forceRefresh }),
+            PayrollStore.getTable("Custom_Breaks", { forceRefresh }),
+            PayrollStore.getTable("Settings", { forceRefresh }),
+            PayrollStore.getTable("Holidays", { forceRefresh }),
+            PayrollStore.getTable("Access", { forceRefresh }),
+        ]);
+        const tableLabels = [
+            "Employees",
+            "Pay_Components",
+            "Compensation",
+            "Schedules",
+            "Schedule_History",
+            "Custom_Breaks",
+            "Settings",
+            "Holidays",
+            "Access",
+        ];
+        const failedTables = tableLabels.filter((_, i) => settled[i].status === "rejected");
+        const settledValue = (result, fallback) => result.status === "fulfilled" ? result.value : fallback;
+        const empData = settledValue(settled[0], []);
+        const compDefData = settledValue(settled[1], []);
+        const compData = settledValue(settled[2], []);
+        const schedData = settledValue(settled[3], []);
+        const schedHistData = settledValue(settled[4], []);
+        const breakData = settledValue(settled[5], []);
+        const settingsData = settledValue(settled[6], []);
+        const holidayData = settledValue(settled[7], []);
+        const accessData = settledValue(settled[8], []);
+        const overlay = forceRefresh ? {} : readDemoOverlay();
+        employees = overlay.employees ?? empData;
+        components = overlay.payComponents ?? compDefData;
+        compensation = overlay.compensation ?? compData;
+        schedules = overlay.schedules ?? schedData;
+        scheduleHistory = overlay.scheduleHistory ?? schedHistData;
+        customBreaks = overlay.customBreaks ?? breakData;
+        settings = overlay.settings ?? settingsData;
+        holidays = overlay.holidays ?? holidayData;
+        accessRows = overlay.accessRows ?? accessData;
+        renderEmployees();
+        renderCompensation();
+        renderSchedules();
+        renderSettingsAndAccess();
+        setNotice(`Loaded ${employees.length} employees, ${compensation.length} compensation items, and ${accessRows.length} access records.${failedTables.length > 0 ? ` Some tables failed to load: ${failedTables.join(", ")}.` : ""}`);
     };
     /**
      * Wires tab switching between Stage 1 Master Data panels.
