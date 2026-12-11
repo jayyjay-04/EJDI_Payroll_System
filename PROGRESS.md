@@ -18,7 +18,7 @@ Last updated: 2026-12-11
 | 8 | Reports_Payslips | ✅ Checked — `5d37ba0` (dark tokens), no further changes |
 | 9 | Auth (Login) | ✅ Checked — `af7f2c5` |
 | 10 | Shared utilities | ✅ Checked — `0994d40` (+ theme in `3d742c2`) |
-| 11 | Backend (Apps Script) | ⏳ Pending |
+| 11 | Backend (Apps Script) | ✅ Checked — `a8b2a33` (deploy pending, see Pending) |
 
 ## Module / file inventory
 
@@ -65,8 +65,10 @@ Last updated: 2026-12-11
 | `npx clasp push` (+ new web-app deployment) | Apps Script deploy |
 
 ## Pending / known issues
-- ⏳ Backend `formatManilaTimestamp` compiled to `dist/Code.js` but **not yet deployed** — needs `npx clasp push` + new web-app deployment version.
-- ⚠️ Repo backend contains only `Main.ts` + `Code.ts`; live `getTable`/`updateCell` handlers exist only in the deployed Apps Script project. Confirm they are ported into `src/backend/` before next `clasp push` would overwrite them.
+- ⏳ Backend compiled in repo (`dist/`) but **not yet deployed** — run `npx clasp push` + create a new web-app deployment version to publish `formatManilaTimestamp` handling, `verifyLogin` fix, and freeze parsing. Repo backend now contains the full handlers (`doGet`/`doPost`/`getTable`/`getAll`/mutations/`verifyLogin`/cutoff freeze in `src/backend/Main.ts` + `Code.ts`, ported in `aa7623c`), so a push should no longer clobber deployed-only code — still diff against the live project before pushing.
+- ⚠️ **Action needed in sheet:** the single Admin row in `Access` has an empty `Password` cell (verified 2026-12-11). After `a8b2a33` deploys, Admin password login will fail until a Password is set for that row — Admins can still sign in via Google (frontend GIS path). Set the Admin password in the sheet before/while deploying.
+- ℹ️ `dist/index.html` is a legacy standalone landing stub (blue/Slate styling) served by `doGet` at the web-app root; not part of the static frontend modules. Leave or replace separately.
+- ⚠️ Freeze hardening (optional): `payloadCutoffKeys` only inspects `Date`/`Time Entry` fields in the mutation payload, so an `updateRow` touching only non-date fields of a locked-cutoff row would not be blocked server-side. Frontend gating covers normal flows.
 - ⚠️ Live `Settings` rates anomaly: `SSS_Rate=12`, `PhilHealth_Rate=12`, `PagIBIG_Rate=12` (uniform values look like seed data; frontend normalizes `<1` as fraction).
 - ⚠️ `MIGRATION_HANDOFF.md` referenced by commit `b37d6b7` is missing from the working tree/tracking — confirm whether it should exist.
 - ⚠️ Dashboard `readDemoLockedRuns()` reads `ejdi_demo_runs`, but no module writes that key (dead path; LOCKED stage falls back to month-granularity matching on `Generated_Payroll`, so both cutoffs in a month can show LOCKED). Payroll_Generation writes real `Generated_Payroll` rows — consider exact cutoff matching.
@@ -76,6 +78,7 @@ Last updated: 2026-12-11
 ## Update log (newest first)
 
 ### 2026-12-11
+- `a8b2a33` — **Backend `Code.ts`**: removed `verifyLogin` Admin bypass (any password with role=Admin previously authorized server-side) — all roles now require a matching Access row with non-empty password equality; `getLockedCutoffKeys` also parses compact `RUN-YYYYMMDD` SSIDs (freeze previously relied solely on Period labels); `onEdit` Updates append now maps values by header like `stampUpdatesTable`. Backend `tsc` clean, `dist/` in sync. **Not deployed** — needs `clasp push` + new deployment (see Pending sheet action for Admin password).
 - `0994d40` — **Shared `store.ts`**: cache-timestamp fallback now `normalizeTimestamp(new Date())` (Asia/Manila) instead of UTC ISO, matching the Updates-sheet format so stale-while-revalidate comparisons don't force needless refetches; removed unused `STORAGE_PREFIX`. `dateUtils.ts`, `sheetsApi.ts`, `tableSort.ts` audited — no changes needed.
 - `af7f2c5` — **Auth**: removed `?email=` query-param auto-login in `loginBridge.ts` (anyone appending `?email=<admin>` got an Admin session with no credential — GIS callback is now the only Google-email path). Deleted dead `Login.ts`/`Login.js` (legacy stub that "verified" any non-empty input; unreferenced by any page). `Login.css` intentionally NOT dark-remapped: its private tokens have inverted semantics (`--muted-light` is the dark-gray text token) and the page is dark-by-design in both themes (white logo panel must stay white for `EJDI_Logo.jpg`); floating theme toggle still persists choice for app pages.
 - `5d37ba0` (Reports part) — **Reports_Payslips** pass: no code changes needed. Verified `periodchange`/`headerready` + `honorExplicit` sync, cutoff badge sync; no role badge/HR gating needed (read/export-only page). Print verified theme-safe: PDF popup hardcodes light styles, in-page `@media print` forces black-on-white `.payslip-card`. Dark tokens fixed in same commit.
