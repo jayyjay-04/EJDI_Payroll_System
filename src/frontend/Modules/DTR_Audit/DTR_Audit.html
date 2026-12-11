@@ -40,42 +40,42 @@
 
           <section class="kpi-strip" aria-label="DTR Audit Metrics">
             <article class="kpi-box kpi-dark">
-              <span class="kpi-label">Flagged Shifts</span>
-              <strong class="kpi-value" id="flaggedShiftsValue">7</strong>
-              <span class="kpi-sub">Late, UT, Overbreak, Missing</span>
+              <span class="kpi-label">Audit Exceptions</span>
+              <strong class="kpi-value" id="exceptionCountValue">0</strong>
+              <span class="kpi-sub">Late, UT, Overbreak, Incomplete days</span>
             </article>
             <article class="kpi-box">
-              <span class="kpi-label">TimeEntry_Dispute</span>
-              <strong class="kpi-value" id="disputeCountValue">94</strong>
-              <span class="kpi-sub">Correction &amp; LEAVE rows</span>
+              <span class="kpi-label">Late / UT / Overbreak Mins</span>
+              <strong class="kpi-value" id="flagMinsValue">0</strong>
+              <span class="kpi-sub" id="flagMinsSub">—</span>
             </article>
             <article class="kpi-box">
-              <span class="kpi-label">Approved Overtime</span>
-              <strong class="kpi-value" id="overtimeCountValue">663</strong>
-              <span class="kpi-sub">Rows in Overtime sheet</span>
+              <span class="kpi-label">Disputes &amp; Leave Entries</span>
+              <strong class="kpi-value" id="disputeCountValue">0</strong>
+              <span class="kpi-sub">Rows in active cutoff</span>
             </article>
             <article class="kpi-box">
-              <span class="kpi-label">Audit Status</span>
-              <strong class="kpi-value">Pending</strong>
-              <span class="kpi-sub">Resolve flags to unlock Stage 4</span>
+              <span class="kpi-label">Approved Overtime Hours</span>
+              <strong class="kpi-value" id="overtimeHoursValue">0.00</strong>
+              <span class="kpi-sub" id="overtimeCountSub">0 rows in active cutoff</span>
             </article>
           </section>
 
           <nav class="tab-bar" aria-label="DTR Audit Views">
             <div class="tab-list" role="tablist">
               <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="flags">
-                Shift Evaluation Flags
+                DTR Audit &amp; Exceptions Queue
               </button>
               <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="disputes">
-                TimeEntry_Dispute
+                TimeEntry_Dispute &amp; Leave
               </button>
               <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="overtime">
-                Overtime
+                Approved Overtime
               </button>
             </div>
             <div class="toolbar-right">
               <button type="button" class="btn-outline" data-action="file-dispute">
-                + Dispute / Leave
+                + Log Dispute / Leave
               </button>
               <button type="button" class="btn-primary" data-action="finalize-dtr">
                 Finalize DTR
@@ -88,27 +88,58 @@
             <div class="panel-toolbar">
               <div class="toolbar-left">
                 <div class="panel-title-group">
-                  <h3>Evaluated Shift Discrepancies</h3>
+                  <h3>DTR Audit &amp; Exceptions Queue</h3>
                   <span class="schema-tag">Schedules + Custom_Breaks + Time_Entries</span>
                 </div>
+                <label class="toggle-label">
+                  <input type="checkbox" id="exceptionsOnlyToggle" checked />
+                  Exceptions Only
+                </label>
+                <select id="flagTypeFilter" class="filter-select" aria-label="Filter by flag type">
+                  <option value="ALL">All Flags</option>
+                  <option value="INCOMPLETE">Incomplete Punches</option>
+                  <option value="LATE_UT">Late / Undertime</option>
+                  <option value="OVERBREAK">Overbreak</option>
+                  <option value="CORRECTED_LEAVE">Corrected / Leave</option>
+                </select>
+                <input
+                  type="search"
+                  id="flagSearch"
+                  class="filter-input"
+                  placeholder="Search ID or Name..."
+                  aria-label="Search audit rows by employee"
+                />
               </div>
-              <span class="tab-meta">Paid LEAVE entries are exempt from Late/UT/Overbreak</span>
+              <span class="tab-meta" id="auditCutoffLabel">—</span>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="flagsTable">
                 <thead>
                   <tr>
                     <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
                     <th data-sort-key="name" data-sort-type="string">Name</th>
                     <th data-sort-key="date" data-sort-type="date">Date</th>
-                    <th data-sort-key="schedule" data-sort-type="string">Schedule</th>
-                    <th data-sort-key="flagType" data-sort-type="string">Flag Type</th>
-                    <th class="num" data-sort-key="minutes" data-sort-type="number">Minutes</th>
-                    <th data-sort-key="resolution" data-sort-type="string">Resolution</th>
+                    <th data-sort-key="scheduleLabel" data-sort-type="string">Scheduled Shift</th>
+                    <th>Actual Punches</th>
+                    <th class="num" data-sort-key="lateMins" data-sort-type="number">Late (mins)</th>
+                    <th class="num" data-sort-key="undertimeMins" data-sort-type="number">Undertime (mins)</th>
+                    <th class="num" data-sort-key="overbreakMins" data-sort-type="number">Overbreak (mins)</th>
+                    <th data-sort-key="status" data-sort-type="string">Audit Status</th>
+                    <th>Action</th>
                   </tr>
                 </thead>
                 <tbody id="auditFlagsBody"></tbody>
               </table>
+            </div>
+            <div class="pagination-bar">
+              <span class="page-info" id="flagsPageInfo">—</span>
+              <select id="flagsPageSize" class="filter-select page-size-select" aria-label="Flags rows per page">
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+              <button type="button" class="btn-outline btn-xs" id="flagsPrev">Prev</button>
+              <button type="button" class="btn-outline btn-xs" id="flagsNext">Next</button>
             </div>
           </section>
 
@@ -126,54 +157,80 @@
                   <option value="LEAVE">LEAVE</option>
                 </select>
               </div>
-              <span class="tab-meta">Normalized Date &amp; 24h/12h Time Entry 1..6</span>
+              <button type="button" class="btn-primary" data-action="file-dispute">
+                + Log Dispute / Leave
+              </button>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="disputesTable">
                 <thead>
                   <tr>
                     <th data-sort-key="date" data-sort-type="date">Date</th>
                     <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
+                    <th data-sort-key="name" data-sort-type="string">Employee Name</th>
                     <th>Time Entry 1</th>
                     <th>Time Entry 2</th>
                     <th>Time Entry 3</th>
                     <th>Time Entry 4</th>
                     <th>Time Entry 5</th>
                     <th>Time Entry 6</th>
-                    <th>Remarks</th>
+                    <th data-sort-key="remarks" data-sort-type="string">Remarks</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody id="disputesBody"></tbody>
               </table>
+            </div>
+            <div class="pagination-bar">
+              <span class="page-info" id="disputesPageInfo">—</span>
+              <select id="disputesPageSize" class="filter-select page-size-select" aria-label="Disputes rows per page">
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+              <button type="button" class="btn-outline btn-xs" id="disputesPrev">Prev</button>
+              <button type="button" class="btn-outline btn-xs" id="disputesNext">Next</button>
             </div>
           </section>
 
           <!-- TAB 3: Overtime -->
           <section class="data-panel" id="panel-overtime" data-tab-panel="overtime" hidden>
             <div class="panel-toolbar">
-              <div class="toolbar-left">
-                <div class="panel-title-group">
-                  <h3>Approved Overtime Requests</h3>
-                  <span class="schema-tag">Sheet: Overtime</span>
-                </div>
+              <div class="panel-title-group">
+                <h3>Approved Overtime Requests</h3>
+                <span class="schema-tag">Sheet: Overtime</span>
               </div>
-              <button type="button" class="btn-outline" data-action="add-ot-record">
-                + Add OT Record
-              </button>
+              <div class="toolbar-right">
+                <span class="tab-meta" id="otMultiplierTag">OT Multiplier: 1.25×</span>
+                <button type="button" class="btn-primary" data-action="add-ot-record">
+                  + Log Overtime
+                </button>
+              </div>
             </div>
             <div class="table-scroll">
-              <table class="db-table">
+              <table class="db-table" id="overtimeTable">
                 <thead>
                   <tr>
-                    <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
-                    <th>Employee Name</th>
                     <th data-sort-key="date" data-sort-type="date">Date</th>
-                    <th class="num">Hours</th>
-                    <th>OT Multiplier (Settings)</th>
+                    <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
+                    <th data-sort-key="name" data-sort-type="string">Employee Name</th>
+                    <th class="num" data-sort-key="hours" data-sort-type="number">Hours</th>
+                    <th data-sort-key="reason" data-sort-type="string">Reason / Remarks</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody id="overtimeBody"></tbody>
               </table>
+            </div>
+            <div class="pagination-bar">
+              <span class="page-info" id="overtimePageInfo">—</span>
+              <select id="overtimePageSize" class="filter-select page-size-select" aria-label="Overtime rows per page">
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+              <button type="button" class="btn-outline btn-xs" id="overtimePrev">Prev</button>
+              <button type="button" class="btn-outline btn-xs" id="overtimeNext">Next</button>
             </div>
           </section>
 
@@ -181,6 +238,19 @@
             Live audit data loading from Google Sheets...
           </p>
         </main>
+      </div>
+    </div>
+
+    <!-- Reusable Monochrome Modal Dialog -->
+    <div class="modal-backdrop" id="auditModalBackdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle">
+        <div class="modal-header">
+          <h3 id="auditModalTitle">Action</h3>
+          <button type="button" class="modal-close" id="auditModalClose" aria-label="Close modal">
+            &times;
+          </button>
+        </div>
+        <form id="auditModalForm" class="modal-body"></form>
       </div>
     </div>
 
