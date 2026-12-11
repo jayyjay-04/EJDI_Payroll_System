@@ -1,6 +1,500 @@
 import { PayrollStore } from "../../shared/store.js";
-import { normalizeDate } from "../../shared/dateUtils.js";
+import { normalizeDate, normalizeTime24 } from "../../shared/dateUtils.js";
+const ANTI_SPAM_MINUTES = 10;
+/**
+ * Formats a numeric amount as Philippine Peso currency.
+ */
 const php = (n) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/**
+ * Rounds a monetary value to two decimal places.
+ */
+function round2(value) {
+    return Math.round(value * 100) / 100;
+}
+/**
+ * Reads a numeric Settings parameter, falling back when the row or value is absent.
+ */
+function getSettingNumber(settings, key, fallback) {
+    const row = settings.find((s) => String(s.Parameter).trim() === key);
+    const value = row ? Number(row.Value) : NaN;
+    return Number.isFinite(value) ? value : fallback;
+}
+/**
+ * Reads a statutory percentage rate from Settings, accepting both percent-point
+ * values such as 12 and fractional values such as 0.12 from legacy sheets.
+ */
+function getPercentRate(settings, key, fallbackPercent) {
+    const raw = getSettingNumber(settings, key, fallbackPercent);
+    return raw > 0 && raw < 1 ? raw * 100 : raw;
+}
+/**
+ * Adds or subtracts whole days from a YYYY-MM-DD date string.
+ */
+function addDays(dateStr, delta) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const date = new Date(y, m - 1, d + delta);
+    const yy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    return `${yy}-${mm}-${dd}`;
+}
+/**
+ * Returns the weekday column name of the Schedules sheet for a date.
+ */
+function weekdayName(dateStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    return names[new Date(y, m - 1, d).getDay()];
+}
+/**
+ * Converts an HH:mm:ss time string into total minutes since midnight.
+ */
+function timeToMinutes(time) {
+    const parts = time.split(":");
+    return Number(parts[0]) * 60 + Number(parts[1]);
+}
+/**
+ * Converts one schedule-cell time token, including optional AM or PM markers,
+ * into total minutes since midnight.
+ */
+function tokenToMinutes(hoursRaw, minutesRaw, periodRaw) {
+    let hours = Number(hoursRaw);
+    const period = String(periodRaw ?? "").toUpperCase();
+    if (period === "PM" && hours < 12)
+        hours += 12;
+    if (period === "AM" && hours === 12)
+        hours = 0;
+    return hours * 60 + Number(minutesRaw);
+}
+/**
+ * Parses a Schedules day cell such as "08:00 - 17:00" or "8:00 AM - 5:00 PM"
+ * into a shift window, returning null for rest-day and empty cells.
+ */
+function parseScheduleCell(cell) {
+    const text = String(cell ?? "").trim();
+    if (!text)
+        return null;
+    const upper = text.toUpperCase();
+    if (upper.includes("REST") || upper.includes("DAY OFF") || /\bOFF\b/.test(upper) || upper.includes("NO WORK")) {
+        return null;
+    }
+    const matches = Array.from(text.matchAll(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/gi));
+    if (matches.length < 2)
+        return null;
+    const startMinutes = tokenToMinutes(matches[0][1], matches[0][2], matches[0][4]);
+    let endMinutes = tokenToMinutes(matches[1][1], matches[1][2], matches[1][4]);
+    if (!Number.isFinite(startMinutes) || !Number.isFinite(endMinutes))
+        return null;
+    const overnight = endMinutes <= startMinutes;
+    if (overnight)
+        endMinutes += 1440;
+    return { startMinutes, endMinutes, overnight };
+}
+/**
+ * Checks whether a date falls inside an effective-from and effective-to window.
+ */
+function isWithinWindow(fromRaw, toRaw, dateStr) {
+    const from = normalizeDate(fromRaw ?? "");
+    const to = normalizeDate(toRaw ?? "");
+    if (from && dateStr < from)
+        return false;
+    if (to && dateStr > to)
+        return false;
+    return true;
+}
+/**
+ * Builds the shift window for a template on a given date, or null on rest days.
+ */
+function windowFromTemplate(template, dateStr) {
+    const cell = template[weekdayName(dateStr)];
+    const parsed = parseScheduleCell(cell);
+    if (!parsed)
+        return null;
+    const grace = Number(template["Grace Period"] ?? 0);
+    return { ...parsed, graceMinutes: Number.isFinite(grace) && grace > 0 ? grace : 0 };
+}
+/**
+ * Resolves the active shift window for an employee on a date by checking
+ * schedule history first, then the employee Base_Schedule template or range.
+ */
+function resolveScheduleWindow(emp, dateStr, templatesById, historyByEmp) {
+    const employeeId = emp["Employee ID"];
+    const history = (historyByEmp.get(employeeId) ?? [])
+        .filter((h) => isWithinWindow(h.Effective_From, h.Effective_To, dateStr))
+        .sort((a, b) => normalizeDate(b.Effective_From).localeCompare(normalizeDate(a.Effective_From)));
+    for (const row of history) {
+        const template = templatesById.get(String(row["Schedule ID"] ?? "").trim());
+        if (template)
+            return windowFromTemplate(template, dateStr);
+    }
+    const base = String(emp.Base_Schedule ?? "").trim();
+    const baseTemplate = templatesById.get(base);
+    if (baseTemplate)
+        return windowFromTemplate(baseTemplate, dateStr);
+    const direct = parseScheduleCell(base);
+    if (direct)
+        return { ...direct, graceMinutes: 0 };
+    return null;
+}
+/**
+ * Resolves the active custom break allowances for an employee on a date.
+ */
+function resolveCustomBreak(employeeId, dateStr, breaksByEmp) {
+    const active = (breaksByEmp.get(employeeId) ?? [])
+        .filter((b) => isWithinWindow(b.Effective_From, b.Effective_To, dateStr))
+        .sort((a, b) => normalizeDate(b.Effective_From).localeCompare(normalizeDate(a.Effective_From)));
+    const row = active[0];
+    if (!row)
+        return null;
+    const break1 = Number(row["Break 1 Mins"] ?? 0);
+    const break2 = Number(row["Break 2 Mins"] ?? 0);
+    return {
+        break1Mins: Number.isFinite(break1) && break1 > 0 ? break1 : 0,
+        break2Mins: Number.isFinite(break2) && break2 > 0 ? break2 : 0,
+    };
+}
+/**
+ * Removes consecutive punches that fall inside the 10-minute anti-spam window
+ * of the previously kept punch.
+ */
+function applyAntiSpamFilter(punches) {
+    const filtered = [];
+    let lastMinutes = null;
+    for (const punch of punches) {
+        const minutes = timeToMinutes(punch);
+        if (!Number.isFinite(minutes))
+            continue;
+        if (lastMinutes !== null && minutes - lastMinutes < ANTI_SPAM_MINUTES)
+            continue;
+        filtered.push(punch);
+        lastMinutes = minutes;
+    }
+    return filtered;
+}
+/**
+ * Builds per-employee date indexes of raw punches and dispute rows.
+ */
+function buildEngineContext(timeEntries, disputes, templates, history, breaks, holidays, compensation, overtime, settings, cutoffStart, cutoffEnd) {
+    const punchesByEmpDate = new Map();
+    for (const entry of timeEntries) {
+        const employeeId = Number(entry["Employee ID"]);
+        const date = normalizeDate(entry["Time Entry"]);
+        if (!Number.isFinite(employeeId) || !date)
+            continue;
+        if (!punchesByEmpDate.has(employeeId))
+            punchesByEmpDate.set(employeeId, new Map());
+        const byDate = punchesByEmpDate.get(employeeId);
+        const bucket = byDate.get(date) ?? [];
+        bucket.push(String(entry["Time Entry"] ?? ""));
+        byDate.set(date, bucket);
+    }
+    const disputesByEmpDate = new Map();
+    for (const row of disputes) {
+        const employeeId = Number(row["Employee ID"]);
+        const date = normalizeDate(row.Date);
+        if (!Number.isFinite(employeeId) || !date)
+            continue;
+        if (!disputesByEmpDate.has(employeeId))
+            disputesByEmpDate.set(employeeId, new Map());
+        const byDate = disputesByEmpDate.get(employeeId);
+        const bucket = byDate.get(date) ?? [];
+        bucket.push(row);
+        byDate.set(date, bucket);
+    }
+    const holidaysByDate = new Map();
+    for (const holiday of holidays) {
+        const date = normalizeDate(holiday.Date);
+        if (!date)
+            continue;
+        const bucket = holidaysByDate.get(date) ?? [];
+        bucket.push(holiday);
+        holidaysByDate.set(date, bucket);
+    }
+    const templatesById = new Map();
+    for (const template of templates) {
+        templatesById.set(String(template["Schedule ID"] ?? "").trim(), template);
+    }
+    const historyByEmp = new Map();
+    for (const row of history) {
+        const employeeId = Number(row["Employee ID"]);
+        if (!Number.isFinite(employeeId))
+            continue;
+        const bucket = historyByEmp.get(employeeId) ?? [];
+        bucket.push(row);
+        historyByEmp.set(employeeId, bucket);
+    }
+    const breaksByEmp = new Map();
+    for (const row of breaks) {
+        const employeeId = Number(row["Employee ID"]);
+        if (!Number.isFinite(employeeId))
+            continue;
+        const bucket = breaksByEmp.get(employeeId) ?? [];
+        bucket.push(row);
+        breaksByEmp.set(employeeId, bucket);
+    }
+    const compByEmp = new Map();
+    for (const row of compensation) {
+        const employeeId = Number(row["Employee ID"]);
+        if (!Number.isFinite(employeeId))
+            continue;
+        const bucket = compByEmp.get(employeeId) ?? [];
+        bucket.push(row);
+        compByEmp.set(employeeId, bucket);
+    }
+    const otByEmp = new Map();
+    for (const row of overtime) {
+        const employeeId = Number(row["Employee ID"]);
+        if (!Number.isFinite(employeeId))
+            continue;
+        const bucket = otByEmp.get(employeeId) ?? [];
+        bucket.push(row);
+        otByEmp.set(employeeId, bucket);
+    }
+    return {
+        punchesByEmpDate,
+        disputesByEmpDate,
+        templatesById,
+        historyByEmp,
+        breaksByEmp,
+        holidaysByDate,
+        compByEmp,
+        otByEmp,
+        settings,
+        cutoffStart,
+        cutoffEnd,
+    };
+}
+/**
+ * Resolves one employee-day punch record, preferring correction entries from
+ * TimeEntry_Dispute over raw biometric punches when corrections exist.
+ */
+function getDayRecord(employeeId, dateStr, ctx) {
+    const disputeRows = ctx.disputesByEmpDate.get(employeeId)?.get(dateStr) ?? [];
+    const isLeave = disputeRows.some((r) => String(r.Remarks ?? "").trim().toUpperCase() === "LEAVE");
+    const hasCountedDispute = disputeRows.some((r) => {
+        const remarks = String(r.Remarks ?? "").trim().toUpperCase();
+        return remarks === "LEAVE" || remarks === "CORRECTION";
+    });
+    const correctionTimes = [];
+    for (const row of disputeRows) {
+        if (String(row.Remarks ?? "").trim().toUpperCase() !== "CORRECTION")
+            continue;
+        for (let i = 1; i <= 6; i++) {
+            const value = row[`Time Entry ${i}`];
+            if (value !== null && value !== undefined && String(value).trim() !== "") {
+                correctionTimes.push(String(value));
+            }
+        }
+    }
+    const rawTimes = ctx.punchesByEmpDate.get(employeeId)?.get(dateStr) ?? [];
+    const sourceTimes = correctionTimes.length > 0 ? correctionTimes : rawTimes;
+    const normalized = sourceTimes
+        .map((t) => normalizeTime24(t))
+        .filter((t) => t.includes(":"))
+        .sort();
+    const punches = applyAntiSpamFilter(normalized);
+    const hasWork = punches.length > 0 && !isLeave;
+    return {
+        date: dateStr,
+        punches,
+        isLeave,
+        hasWork,
+        isPresent: hasWork || isLeave || hasCountedDispute,
+        isIncomplete: punches.length > 0 && !isLeave && punches.length % 2 === 1,
+    };
+}
+/**
+ * Checks whether a compensation description denotes Basic pay.
+ */
+function isBasicDescription(description) {
+    const text = String(description ?? "").toLowerCase();
+    return text.includes("basic") || text.includes("salary");
+}
+/**
+ * Computes late, undertime, and overbreak minutes for one worked day.
+ */
+function computeDayLateUtMins(emp, record, ctx) {
+    if (record.isLeave || !record.hasWork || record.punches.length === 0)
+        return 0;
+    const schedule = resolveScheduleWindow(emp, record.date, ctx.templatesById, ctx.historyByEmp);
+    if (!schedule)
+        return 0;
+    const firstMinutes = timeToMinutes(record.punches[0]);
+    const lastMinutes = timeToMinutes(record.punches[record.punches.length - 1]);
+    let total = 0;
+    total += Math.max(0, firstMinutes - (schedule.startMinutes + schedule.graceMinutes));
+    if (!schedule.overnight) {
+        total += Math.max(0, schedule.endMinutes - lastMinutes);
+    }
+    const customBreak = resolveCustomBreak(emp["Employee ID"], record.date, ctx.breaksByEmp);
+    if (customBreak) {
+        const breakPairs = [
+            { outIndex: 1, inIndex: 2, allowed: customBreak.break1Mins },
+            { outIndex: 3, inIndex: 4, allowed: customBreak.break2Mins },
+        ];
+        for (const pair of breakPairs) {
+            const outTime = record.punches[pair.outIndex];
+            const inTime = record.punches[pair.inIndex];
+            if (!outTime || !inTime)
+                continue;
+            const duration = timeToMinutes(inTime) - timeToMinutes(outTime);
+            if (duration > pair.allowed)
+                total += duration - pair.allowed;
+        }
+    }
+    return total;
+}
+/**
+ * Computes the 11 legacy payroll fields for one active employee in a cutoff.
+ */
+function computeEmployeePayroll(emp, ctx) {
+    const employeeId = emp["Employee ID"];
+    const startDay = Number(ctx.cutoffStart.slice(8, 10));
+    const isSecondCutoff = startDay >= 16;
+    const comps = (ctx.compByEmp.get(employeeId) ?? []).filter((c) => {
+        const effective = normalizeDate(c.Effective_Date ?? "");
+        return effective === "" || effective <= ctx.cutoffEnd;
+    });
+    /**
+     * Basic daily rate from ADD basic or salary compensation effective by cutoff end.
+     */
+    const basicDaily = round2(comps
+        .filter((c) => String(c.Type ?? "").trim().toUpperCase() === "ADD" && isBasicDescription(c.Description))
+        .reduce((sum, c) => {
+        const amount = Number(c.Amount ?? 0);
+        return sum + (Number.isFinite(amount) ? amount : 0);
+    }, 0));
+    /**
+     * Attendance records for every calendar date inside the cutoff.
+     */
+    const dayRecords = new Map();
+    for (let date = ctx.cutoffStart; date <= ctx.cutoffEnd; date = addDays(date, 1)) {
+        dayRecords.set(date, getDayRecord(employeeId, date, ctx));
+    }
+    const daysPresent = Array.from(dayRecords.values()).filter((r) => r.isPresent).length;
+    const grossBasic = round2(basicDaily * daysPresent);
+    /**
+     * Late, undertime, and overbreak deductions from scheduled shift comparisons.
+     */
+    let lateUtMins = 0;
+    let flags = 0;
+    for (const record of dayRecords.values()) {
+        const dayMins = computeDayLateUtMins(emp, record, ctx);
+        lateUtMins += dayMins;
+        if (record.isIncomplete || dayMins > 0)
+            flags += 1;
+    }
+    const minuteRate = basicDaily / 8 / 60;
+    const lateDeduction = round2(lateUtMins * minuteRate);
+    /**
+     * Holiday premiums with prior-day attendance lookback for unworked regular holidays.
+     */
+    let holidayPremium = 0;
+    for (const [date, holidayRows] of ctx.holidaysByDate) {
+        if (date < ctx.cutoffStart || date > ctx.cutoffEnd)
+            continue;
+        const record = dayRecords.get(date) ?? getDayRecord(employeeId, date, ctx);
+        for (const holiday of holidayRows) {
+            const type = String(holiday.Type ?? "").trim().toUpperCase();
+            if (type === "REGULAR") {
+                if (record.hasWork) {
+                    holidayPremium += basicDaily;
+                }
+                else {
+                    const previous = getDayRecord(employeeId, addDays(date, -1), ctx);
+                    if (previous.isPresent)
+                        holidayPremium += basicDaily;
+                }
+            }
+            else if (type === "SPECIAL" && record.hasWork) {
+                holidayPremium += basicDaily * 0.3;
+            }
+        }
+    }
+    holidayPremium = round2(holidayPremium);
+    /**
+     * Overtime pay from approved rows dated strictly inside the cutoff.
+     */
+    const otHours = (ctx.otByEmp.get(employeeId) ?? [])
+        .filter((o) => {
+        const date = normalizeDate(o.Date);
+        return date >= ctx.cutoffStart && date <= ctx.cutoffEnd;
+    })
+        .reduce((sum, o) => {
+        const hours = Number(o.Hours ?? 0);
+        return sum + (Number.isFinite(hours) ? hours : 0);
+    }, 0);
+    const otMultiplier = getSettingNumber(ctx.settings, "OT_Multiplier", 1.25);
+    const otPay = round2(otHours * (basicDaily / 8) * otMultiplier);
+    /**
+     * Other allowances and deductions by compensation frequency for this cutoff.
+     */
+    let otherAllowances = 0;
+    let otherDeductions = 0;
+    for (const comp of comps) {
+        if (isBasicDescription(comp.Description))
+            continue;
+        const amount = Number(comp.Amount ?? 0);
+        if (!Number.isFinite(amount))
+            continue;
+        const frequency = String(comp.Frequency ?? "").trim().toUpperCase();
+        let multiplier = 0;
+        if (frequency === "DAILY") {
+            multiplier = daysPresent;
+        }
+        else if (frequency === "" || frequency === "PER PAY PERIOD") {
+            multiplier = 1;
+        }
+        else if (frequency === "SECOND CUTOFF") {
+            multiplier = isSecondCutoff ? 1 : 0;
+        }
+        else if (frequency === "MONTHLY") {
+            multiplier = startDay === 1 ? 1 : 0;
+        }
+        else if (frequency === "ONCE") {
+            const effective = normalizeDate(comp.Effective_Date ?? "");
+            multiplier = effective >= ctx.cutoffStart && effective <= ctx.cutoffEnd ? 1 : 0;
+        }
+        if (multiplier === 0)
+            continue;
+        const type = String(comp.Type ?? "").trim().toUpperCase();
+        if (type === "ADD") {
+            otherAllowances += amount * multiplier;
+        }
+        else if (type === "DEDUCT" || type === "SUB") {
+            otherDeductions += amount * multiplier;
+        }
+    }
+    otherAllowances = round2(otherAllowances);
+    otherDeductions = round2(otherDeductions);
+    /**
+     * Statutory deductions from Settings percentage rates applied to gross basic.
+     */
+    const sss = round2(grossBasic * (getPercentRate(ctx.settings, "SSS_Rate", 12) / 100));
+    const philHealth = round2(grossBasic * (getPercentRate(ctx.settings, "PhilHealth_Rate", 5) / 100));
+    const pagIbig = round2(grossBasic * (getPercentRate(ctx.settings, "PagIBIG_Rate", 2) / 100));
+    const netPay = round2(grossBasic - lateDeduction + holidayPremium + otPay + otherAllowances - (sss + philHealth + pagIbig + otherDeductions));
+    return {
+        employeeId,
+        basicDaily,
+        daysPresent,
+        grossBasic,
+        lateUtMins,
+        lateDeduction,
+        holidayPremium,
+        otPay,
+        otherAllowances,
+        otherDeductions,
+        sss,
+        philHealth,
+        pagIbig,
+        netPay,
+        flags,
+    };
+}
+/**
+ * Embeds the semi-monthly cutoff key used by the dashboard selector.
+ */
 function getCutoffKey(dateStr) {
     const d = new Date(dateStr);
     if (isNaN(d.getTime()))
@@ -10,9 +504,11 @@ function getCutoffKey(dateStr) {
     const day = d.getDate();
     if (day <= 15)
         return `${y}-${m}-01`;
-    const lastDay = new Date(y, d.getMonth() + 1, 0).getDate();
     return `${y}-${m}-16`;
 }
+/**
+ * Formats a cutoff key into its display label.
+ */
 function getCutoffLabel(key) {
     const [y, m, d] = key.split("-");
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -32,7 +528,6 @@ async function initLandingPage() {
     const breakdownList = document.getElementById("breakdownList");
     const enginePeriodLabel = document.getElementById("enginePeriodLabel");
     const cycleSummaryText = document.getElementById("cycleSummaryText");
-    const cutoffSelect = document.getElementById("periodSelect");
     const setNotice = (message) => {
         if (navNotice)
             navNotice.textContent = message;
@@ -40,28 +535,41 @@ async function initLandingPage() {
     setNotice("Loading dashboard data from Google Sheets...");
     let employees = [];
     let timeEntries = [];
+    let disputes = [];
     let compensation = [];
     let settings = [];
     let overtime = [];
     let holidays = [];
+    let templates = [];
+    let scheduleHistory = [];
+    let customBreaks = [];
     let generated = [];
+    let refreshDashboard = null;
     try {
         const results = await Promise.all([
-            PayrollStore.getTable("Employees", { onRevalidated: (f) => { employees = f; } }),
-            PayrollStore.getTable("Time_Entries", { onRevalidated: (f) => { timeEntries = f; } }),
-            PayrollStore.getTable("Compensation", { onRevalidated: (f) => { compensation = f; } }),
-            PayrollStore.getTable("Settings", { onRevalidated: (f) => { settings = f; } }),
-            PayrollStore.getTable("Overtime", { onRevalidated: (f) => { overtime = f; } }),
-            PayrollStore.getTable("Holidays", { onRevalidated: (f) => { holidays = f; } }),
-            PayrollStore.getTable("Generated_Payroll", { onRevalidated: (f) => { generated = f; } }),
+            PayrollStore.getTable("Employees", { onRevalidated: (f) => { employees = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Time_Entries", { onRevalidated: (f) => { timeEntries = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("TimeEntry_Dispute", { onRevalidated: (f) => { disputes = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Compensation", { onRevalidated: (f) => { compensation = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Settings", { onRevalidated: (f) => { settings = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Overtime", { onRevalidated: (f) => { overtime = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Holidays", { onRevalidated: (f) => { holidays = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Schedules", { onRevalidated: (f) => { templates = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Schedule_History", { onRevalidated: (f) => { scheduleHistory = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Custom_Breaks", { onRevalidated: (f) => { customBreaks = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Generated_Payroll", { onRevalidated: (f) => { generated = f; refreshDashboard?.(); } }),
         ]);
         employees = results[0];
         timeEntries = results[1];
-        compensation = results[2];
-        settings = results[3];
-        overtime = results[4];
-        holidays = results[5];
-        generated = results[6];
+        disputes = results[2];
+        compensation = results[3];
+        settings = results[4];
+        overtime = results[5];
+        holidays = results[6];
+        templates = results[7];
+        scheduleHistory = results[8];
+        customBreaks = results[9];
+        generated = results[10];
     }
     catch (err) {
         setNotice(err instanceof Error ? err.message : "Failed to load dashboard data.");
@@ -79,95 +587,95 @@ async function initLandingPage() {
     cutoffSet.add(`${curMonth}-01`);
     cutoffSet.add(`${curMonth}-16`);
     const cutoffs = Array.from(cutoffSet).sort().reverse();
-    if (cutoffSelect) {
-        cutoffSelect.innerHTML = cutoffs.map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`).join("");
-    }
     const lockedPeriods = new Set(generated.map((g) => normalizeDate(g.TimeStamp).slice(0, 7)));
+    /**
+     * Aggregates the legacy payroll engine across active employees for one cutoff.
+     */
     function computeForCutoff(key) {
         const [y, m, d] = key.split("-");
         const startDay = d === "01" ? 1 : 16;
         const endDay = d === "01" ? 15 : new Date(Number(y), Number(m), 0).getDate();
-        const sssRate = Number(settings.find((s) => s.Parameter === "SSS_Rate")?.Value ?? 0.12);
-        const phRate = Number(settings.find((s) => s.Parameter === "PhilHealth_Rate")?.Value ?? 0.05);
-        const piRate = Number(settings.find((s) => s.Parameter === "PagIBIG_Rate")?.Value ?? 0.02);
-        const otMult = Number(settings.find((s) => s.Parameter === "OT_Multiplier")?.Value ?? 1.25);
-        const compByEmp = new Map();
-        for (const c of compensation) {
-            if (!compByEmp.has(c["Employee ID"]))
-                compByEmp.set(c["Employee ID"], []);
-            compByEmp.get(c["Employee ID"]).push(c);
-        }
+        const cutoffStart = `${y}-${m}-${String(startDay).padStart(2, "0")}`;
+        const cutoffEnd = `${y}-${m}-${String(endDay).padStart(2, "0")}`;
+        const ctx = buildEngineContext(timeEntries, disputes, templates, scheduleHistory, customBreaks, holidays, compensation, overtime, settings, cutoffStart, cutoffEnd);
         let flags = 0;
-        for (const t of timeEntries) {
-            const nd = normalizeDate(t["Time Entry"]);
-            if (!nd.startsWith(`${y}-${m}`))
-                continue;
-            const day = Number(nd.slice(8, 10));
-            if (day < startDay || day > endDay)
-                continue;
-            if (!t["Time Entry"])
-                flags++;
-        }
-        let basic = 0;
-        let holiday = 0;
-        let ot = 0;
-        let allowances = 0;
-        let late = 0;
+        let grossBasic = 0;
+        let holidayPremium = 0;
+        let otPay = 0;
+        let otherAllowances = 0;
+        let lateDeduction = 0;
         let statutory = 0;
-        let gross = 0;
+        let otherDeductions = 0;
+        let daysPresent = 0;
         let net = 0;
         for (const emp of activeEmployees) {
-            const id = emp["Employee ID"];
-            const comps = compByEmp.get(id) ?? [];
-            let empBasic = 0;
-            let empAllow = 0;
-            for (const c of comps) {
-                if (String(c.Type ?? "").toUpperCase() !== "ADD")
-                    continue;
-                const desc = String(c.Description ?? "").toLowerCase();
-                if (desc.includes("basic") || desc.includes("salary"))
-                    empBasic += Number(c.Amount ?? 0);
-                else
-                    empAllow += Number(c.Amount ?? 0);
-            }
-            if (empBasic === 0 && comps.length > 0) {
-                empBasic = comps.filter((c) => String(c.Type ?? "").toUpperCase() === "ADD").reduce((s, c) => s + Number(c.Amount ?? 0), 0);
-                empAllow = 0;
-            }
-            const dailyBasic = empBasic > 0 ? empBasic / 22 : 0;
-            const empOt = overtime.filter((o) => o["Employee ID"] === id).reduce((s, o) => s + Number(o.Hours ?? 0), 0);
-            const otPay = empOt * (dailyBasic / 8) * otMult;
-            const empStat = empBasic * sssRate + empBasic * phRate + empBasic * piRate;
-            basic += empBasic;
-            allowances += empAllow;
-            ot += otPay;
-            statutory += empStat;
-            gross += empBasic + empAllow + otPay;
-            net += empBasic + empAllow + otPay - empStat;
+            const result = computeEmployeePayroll(emp, ctx);
+            flags += result.flags;
+            grossBasic += result.grossBasic;
+            holidayPremium += result.holidayPremium;
+            otPay += result.otPay;
+            otherAllowances += result.otherAllowances;
+            lateDeduction += result.lateDeduction;
+            statutory += result.sss + result.philHealth + result.pagIbig;
+            otherDeductions += result.otherDeductions;
+            daysPresent += result.daysPresent;
+            net += result.netPay;
         }
-        return { flags, gross, net, basic, holiday, ot, allowances, late, statutory };
+        const totals = {
+            grossBasic: round2(grossBasic),
+            holidayPremium: round2(holidayPremium),
+            otPay: round2(otPay),
+            otherAllowances: round2(otherAllowances),
+            lateDeduction: round2(lateDeduction),
+            statutory: round2(statutory),
+            otherDeductions: round2(otherDeductions),
+        };
+        return {
+            flags,
+            gross: round2(totals.grossBasic + totals.holidayPremium + totals.otPay + totals.otherAllowances),
+            net: round2(net),
+            basic: totals.grossBasic,
+            holiday: totals.holidayPremium,
+            ot: totals.otPay,
+            allowances: totals.otherAllowances,
+            late: totals.lateDeduction,
+            statutory: totals.statutory,
+            otherDeductions: totals.otherDeductions,
+            daysPresent,
+        };
     }
+    /**
+     * Renders the computation breakdown with bars scaled to the largest value.
+     */
     function renderBreakdown(res) {
         if (!breakdownList)
             return;
         const items = [
-            { label: "Gross Basic Pay", value: res.basic, bar: 100 },
-            { label: "Holiday Premiums", value: res.holiday, bar: 30 },
-            { label: "Approved Overtime", value: res.ot, bar: 20 },
-            { label: "Allowances & Additions", value: res.allowances, bar: 25 },
-            { label: "Late / UT / Overbreak Deductions", value: res.late, bar: 5 },
-            { label: "Statutory Deductions (SSS, PhilHealth, Pag-IBIG)", value: res.statutory, bar: 15 },
-            { label: "Estimated Net Pay", value: res.net, bar: 85 },
+            { label: "Gross Basic Pay", value: res.basic },
+            { label: "Holiday Premiums", value: res.holiday },
+            { label: "Approved Overtime", value: res.ot },
+            { label: "Allowances & Additions", value: res.allowances },
+            { label: "Late / UT / Overbreak Deductions", value: res.late },
+            { label: "Statutory Deductions (SSS, PhilHealth, Pag-IBIG)", value: res.statutory },
+            { label: "Other Deductions", value: res.otherDeductions },
+            { label: "Estimated Net Pay", value: res.net },
         ];
+        const maxValue = Math.max(...items.map((it) => it.value), 1);
         breakdownList.innerHTML = items
-            .map((it) => `
+            .map((it) => {
+            const width = it.value > 0 ? Math.max(4, Math.round((it.value / maxValue) * 100)) : 0;
+            return `
         <div class="breakdown-item">
           <div class="breakdown-label">${it.label}</div>
-          <div class="breakdown-bar"><div class="breakdown-fill" style="width:${it.bar}%"></div></div>
+          <div class="breakdown-bar"><div class="breakdown-fill" style="width:${width}%"></div></div>
           <div class="breakdown-value">${php(it.value)}</div>
-        </div>`)
+        </div>`;
+        })
             .join("");
     }
+    /**
+     * Renders one audit row per derived cutoff with its stage badge.
+     */
     function renderAuditTable() {
         const tbody = document.querySelector(".dashboard-grid .table-wrap tbody");
         if (!tbody)
@@ -182,6 +690,9 @@ async function initLandingPage() {
         })
             .join("");
     }
+    /**
+     * Recomputes and renders every dashboard panel for the selected cutoff.
+     */
     function updateAll(key) {
         const res = computeForCutoff(key);
         if (statEmployees)
@@ -197,17 +708,38 @@ async function initLandingPage() {
         if (enginePeriodLabel)
             enginePeriodLabel.textContent = getCutoffLabel(key);
         if (cycleSummaryText)
-            cycleSummaryText.textContent = `Payroll cycle overview for ${getCutoffLabel(key)}.`;
+            cycleSummaryText.textContent = `Payroll cycle overview for ${getCutoffLabel(key)} — ${res.daysPresent} employee-days present.`;
         renderBreakdown(res);
         renderAuditTable();
     }
-    if (cutoffSelect) {
-        cutoffSelect.addEventListener("change", () => updateAll(cutoffSelect.value));
+    /**
+     * Populates the header period selector with data-derived cutoffs and binds
+     * its change event once, tolerating late header component injection.
+     */
+    function syncCutoffSelect() {
+        const cutoffSelect = document.getElementById("periodSelect");
+        if (!cutoffSelect || cutoffs.length === 0)
+            return;
+        const current = cutoffSelect.value && cutoffs.includes(cutoffSelect.value) ? cutoffSelect.value : cutoffs[0];
+        cutoffSelect.innerHTML = cutoffs.map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`).join("");
+        cutoffSelect.value = current;
+        if (cutoffSelect.dataset.cutoffBound !== "true") {
+            cutoffSelect.dataset.cutoffBound = "true";
+            cutoffSelect.addEventListener("change", () => updateAll(cutoffSelect.value));
+        }
     }
+    document.addEventListener("headerready", () => {
+        syncCutoffSelect();
+    });
+    refreshDashboard = () => {
+        const cutoffSelect = document.getElementById("periodSelect");
+        const key = cutoffSelect?.value && cutoffs.includes(cutoffSelect.value) ? cutoffSelect.value : cutoffs[0];
+        if (key)
+            updateAll(key);
+    };
+    syncCutoffSelect();
     if (cutoffs.length > 0) {
         updateAll(cutoffs[0]);
-        if (cutoffSelect)
-            cutoffSelect.value = cutoffs[0];
     }
     setNotice(`Loaded ${activeEmployees.length} active employees across ${cutoffs.length} cutoff periods.`);
 }
