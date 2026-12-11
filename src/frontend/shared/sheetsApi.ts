@@ -1,5 +1,5 @@
 const APPS_SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbyo9xz_hKlqvtkBMhEakxu9UMYWk_NOTFRp5oPPsu4NcCPqOeUlh-aF2nVq984kkXw/exec";
+  "https://script.google.com/macros/s/AKfycbxE9_fxaI-tnj6PWQa1Rbfhq0zc2QOhMF9JnjONtHPcoIHxH4XOyXauXrEZwVdXqvWNtQ/exec";
 
 /**
  * Fetches all rows from a named Google Sheet tab as typed JSON objects.
