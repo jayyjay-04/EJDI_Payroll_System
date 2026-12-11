@@ -17,7 +17,7 @@ Last updated: 2026-12-11
 | 7 | Payroll_Generation | ✅ Checked — `5d37ba0` (dark tokens), no further changes |
 | 8 | Reports_Payslips | ✅ Checked — `5d37ba0` (dark tokens), no further changes |
 | 9 | Auth (Login) | ✅ Checked — `af7f2c5` |
-| 10 | Shared utilities | ⏳ Pending |
+| 10 | Shared utilities | ✅ Checked — `0994d40` (+ theme in `3d742c2`) |
 | 11 | Backend (Apps Script) | ⏳ Pending |
 
 ## Module / file inventory
@@ -76,6 +76,7 @@ Last updated: 2026-12-11
 ## Update log (newest first)
 
 ### 2026-12-11
+- `0994d40` — **Shared `store.ts`**: cache-timestamp fallback now `normalizeTimestamp(new Date())` (Asia/Manila) instead of UTC ISO, matching the Updates-sheet format so stale-while-revalidate comparisons don't force needless refetches; removed unused `STORAGE_PREFIX`. `dateUtils.ts`, `sheetsApi.ts`, `tableSort.ts` audited — no changes needed.
 - `af7f2c5` — **Auth**: removed `?email=` query-param auto-login in `loginBridge.ts` (anyone appending `?email=<admin>` got an Admin session with no credential — GIS callback is now the only Google-email path). Deleted dead `Login.ts`/`Login.js` (legacy stub that "verified" any non-empty input; unreferenced by any page). `Login.css` intentionally NOT dark-remapped: its private tokens have inverted semantics (`--muted-light` is the dark-gray text token) and the page is dark-by-design in both themes (white logo panel must stay white for `EJDI_Logo.jpg`); floating theme toggle still persists choice for app pages.
 - `5d37ba0` (Reports part) — **Reports_Payslips** pass: no code changes needed. Verified `periodchange`/`headerready` + `honorExplicit` sync, cutoff badge sync; no role badge/HR gating needed (read/export-only page). Print verified theme-safe: PDF popup hardcodes light styles, in-page `@media print` forces black-on-white `.payslip-card`. Dark tokens fixed in same commit.
 - `5d37ba0` (Payroll part) — **Payroll_Generation** pass: no code changes needed. Verified preview-role precedence, `periodchange`/`headerready`/`rolechange` + `honorExplicit` cutoff sync, HR gating on Lock & Save, `initTheme`, no `toISOString` defaults, no modal (Escape N/A). Lock & Save writes overlay `lockedRuns` (Reports-compatible); dark tokens fixed in same commit.
