@@ -49,6 +49,12 @@ interface DemoStateOverlay {
 }
 
 const SLOT_COUNT = 6;
+
+/**
+ * Standard workday slot expectations: 08:00 time in, lunch out 12:00 and in 13:00,
+ * afternoon break out 15:00 and in 15:20, time out 17:00.
+ */
+const SLOT_EXPECTED_TIMES = ["08:00", "12:00", "13:00", "15:00", "15:20", "17:00"];
 const ANTI_SPAM_MINUTES = 10;
 const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
@@ -415,7 +421,7 @@ async function initAttendanceDtr(): Promise<void> {
   };
 
   /**
-   * Synchronizes the header period selector with available cutoffs and sessionStorage.
+   * Synchronizes the header period selector with available cutoffs, defaulting to All Cutoffs.
    */
   const syncCutoffSelector = (): void => {
     const cutoffSet = new Set<string>();
@@ -425,28 +431,16 @@ async function initAttendanceDtr(): Promise<void> {
     }
     const now = new Date();
     const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const dataCutoffs = Array.from(cutoffSet).sort().reverse();
-    const cutoffs = Array.from(new Set([...dataCutoffs, `${curMonth}-01`, `${curMonth}-16`])).sort().reverse();
+    const cutoffs = Array.from(new Set([...cutoffSet, `${curMonth}-01`, `${curMonth}-16`])).sort().reverse();
     const periodSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
 
-    let saved = "";
-    try {
-      saved = sessionStorage.getItem(PERIOD_STORAGE_KEY) || "";
-    } catch {
-      saved = "";
-    }
-
-    activeCutoff =
-      saved && dataCutoffs.includes(saved)
-        ? saved
-        : periodSelect?.value && dataCutoffs.includes(periodSelect.value)
-        ? periodSelect.value
-        : dataCutoffs[0] || (saved && cutoffs.includes(saved) ? saved : cutoffs[0]);
+    activeCutoff = "";
 
     if (periodSelect && cutoffs.length > 0) {
-      periodSelect.innerHTML = cutoffs
-        .map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`)
-        .join("");
+      periodSelect.innerHTML = [
+        `<option value="">All Cutoffs</option>`,
+        ...cutoffs.map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`),
+      ].join("");
       periodSelect.value = activeCutoff;
 
       if (periodSelect.dataset.stage2Bound !== "true") {
@@ -496,12 +490,13 @@ async function initAttendanceDtr(): Promise<void> {
    * Formats a single punch slot cell with semantic color coding (Shift vs Break vs Missing).
    */
   const renderSlotCell = (value: string | null, slotIndex: number): string => {
+    const expected = SLOT_EXPECTED_TIMES[slotIndex] ?? "";
     if (!value) {
-      return `<td class="mono"><span class="slot-badge slot-missing">—</span></td>`;
+      return `<td class="mono"><span class="slot-badge slot-missing">—</span><span class="slot-expected">${expected}</span></td>`;
     }
     const isBreak = slotIndex >= 1 && slotIndex <= 4;
     const cls = isBreak ? "slot-badge slot-break" : "slot-badge slot-work";
-    return `<td class="mono"><span class="${cls}">${escapeHtml(value)}</span></td>`;
+    return `<td class="mono"><span class="${cls}" title="Expected ${expected}">${escapeHtml(value)}</span></td>`;
   };
 
   /**
@@ -1008,7 +1003,7 @@ async function initAttendanceDtr(): Promise<void> {
       );
       const incomplete = cutoffRows.filter((r) => r.state === "Incomplete").length;
       setNotice(
-        `Loaded ${cutoffRows.length} daily DTR rows for ${getCutoffLabel(activeCutoff)} (${incomplete} incomplete).`
+        `Loaded ${cutoffRows.length} daily DTR rows for ${activeCutoff ? getCutoffLabel(activeCutoff) : "All Cutoffs"} (${incomplete} incomplete).`
       );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Failed to load Time_Entries or Employees.");

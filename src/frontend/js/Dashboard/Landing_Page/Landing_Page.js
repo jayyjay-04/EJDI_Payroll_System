@@ -3,6 +3,13 @@ import { normalizeDate, normalizeTime24 } from "../../shared/dateUtils.js";
 import { bindSortableHeaders, sortRows } from "../../shared/tableSort.js";
 import { initTheme } from "../../shared/theme.js";
 const ANTI_SPAM_MINUTES = 10;
+/**
+ * Standard shift used when no schedule template resolves for an employee:
+ * 08:00-17:00 with lunch break 12:00-13:00 and afternoon break 15:00-15:20.
+ */
+const DEFAULT_SHIFT_WINDOW = { startMinutes: 480, endMinutes: 1020, overnight: false, graceMinutes: 0 };
+const DEFAULT_BREAK1_MINS = 60;
+const DEFAULT_BREAK2_MINS = 20;
 const DEMO_STATE_KEY = "ejdi_demo_state";
 const DEMO_RUNS_KEY = "ejdi_demo_runs";
 const PERIOD_STORAGE_KEY = "ejdi_period";
@@ -158,7 +165,8 @@ function windowFromTemplate(template, dateStr) {
 }
 /**
  * Resolves the active shift window for an employee on a date by checking
- * schedule history first, then the employee Base_Schedule template or range.
+ * schedule history first, then the employee Base_Schedule template or range,
+ * falling back to the standard 08:00-17:00 shift when no template resolves.
  */
 function resolveScheduleWindow(emp, dateStr, templatesById, historyByEmp) {
     const employeeId = emp["Employee ID"];
@@ -177,7 +185,7 @@ function resolveScheduleWindow(emp, dateStr, templatesById, historyByEmp) {
     const direct = parseScheduleCell(base);
     if (direct)
         return { ...direct, graceMinutes: 0 };
-    return null;
+    return DEFAULT_SHIFT_WINDOW;
 }
 /**
  * Resolves the active custom break allowances for an employee on a date.
@@ -369,21 +377,22 @@ function computeDayLateUtMins(emp, record, ctx) {
     if (!schedule.overnight) {
         total += Math.max(0, schedule.endMinutes - lastMinutes);
     }
-    const customBreak = resolveCustomBreak(emp["Employee ID"], record.date, ctx.breaksByEmp);
-    if (customBreak) {
-        const breakPairs = [
-            { outIndex: 1, inIndex: 2, allowed: customBreak.break1Mins },
-            { outIndex: 3, inIndex: 4, allowed: customBreak.break2Mins },
-        ];
-        for (const pair of breakPairs) {
-            const outTime = record.punches[pair.outIndex];
-            const inTime = record.punches[pair.inIndex];
-            if (!outTime || !inTime)
-                continue;
-            const duration = timeToMinutes(inTime) - timeToMinutes(outTime);
-            if (duration > pair.allowed)
-                total += duration - pair.allowed;
-        }
+    const customBreak = resolveCustomBreak(emp["Employee ID"], record.date, ctx.breaksByEmp) ?? {
+        break1Mins: DEFAULT_BREAK1_MINS,
+        break2Mins: DEFAULT_BREAK2_MINS,
+    };
+    const breakPairs = [
+        { outIndex: 1, inIndex: 2, allowed: customBreak.break1Mins },
+        { outIndex: 3, inIndex: 4, allowed: customBreak.break2Mins },
+    ];
+    for (const pair of breakPairs) {
+        const outTime = record.punches[pair.outIndex];
+        const inTime = record.punches[pair.inIndex];
+        if (!outTime || !inTime)
+            continue;
+        const duration = timeToMinutes(inTime) - timeToMinutes(outTime);
+        if (duration > pair.allowed)
+            total += duration - pair.allowed;
     }
     return total;
 }

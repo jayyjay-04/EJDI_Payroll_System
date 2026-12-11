@@ -261,6 +261,12 @@ body {
   opacity: 0.65;
 }
 
+.slot-expected {
+  margin-left: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
 /* Monochrome Modal Dialog */
 .modal-backdrop {
   position: fixed;
