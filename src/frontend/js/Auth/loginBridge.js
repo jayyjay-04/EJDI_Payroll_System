@@ -144,11 +144,6 @@ async function initLoginBridge() {
         });
         window.google.accounts.id.prompt();
     }
-    const params = new URLSearchParams(window.location.search);
-    const queryEmail = params.get("email");
-    if (queryEmail && accessRecords.length > 0) {
-        applyGoogleEmailPolicy(queryEmail);
-    }
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const role = (googleLockedRecord?.Access || roleSelect.value).trim();
