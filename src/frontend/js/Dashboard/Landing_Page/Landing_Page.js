@@ -1,15 +1,59 @@
 import { PayrollStore } from "../../shared/store.js";
 import { normalizeDate, normalizeTime24 } from "../../shared/dateUtils.js";
+import { bindSortableHeaders, sortRows } from "../../shared/tableSort.js";
+import { initTheme } from "../../shared/theme.js";
 const ANTI_SPAM_MINUTES = 10;
-/**
- * Formats a numeric amount as Philippine Peso currency.
- */
+const DEMO_STATE_KEY = "ejdi_demo_state";
+const DEMO_RUNS_KEY = "ejdi_demo_runs";
+const PERIOD_STORAGE_KEY = "ejdi_period";
+const ROLE_STORAGE_KEY = "ejdi_preview_role";
 const php = (n) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /**
  * Rounds a monetary value to two decimal places.
  */
 function round2(value) {
     return Math.round(value * 100) / 100;
+}
+/**
+ * Reads any client-side demo state overlay saved in localStorage.
+ */
+function readDemoOverlay() {
+    try {
+        const raw = localStorage.getItem(DEMO_STATE_KEY);
+        if (!raw)
+            return {};
+        return JSON.parse(raw);
+    }
+    catch {
+        return {};
+    }
+}
+/**
+ * Reads locked payroll runs stored in localStorage under ejdi_demo_runs.
+ */
+function readDemoLockedRuns() {
+    try {
+        const raw = localStorage.getItem(DEMO_RUNS_KEY);
+        if (!raw)
+            return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    }
+    catch {
+        return [];
+    }
+}
+/**
+ * Reads the active preview role from sessionStorage, defaulting to FINANCE.
+ */
+function getActiveRole() {
+    try {
+        const raw = (sessionStorage.getItem(ROLE_STORAGE_KEY) || "FINANCE").toUpperCase();
+        return raw === "HR" ? "HR" : "FINANCE";
+    }
+    catch {
+        return "FINANCE";
+    }
 }
 /**
  * Reads a numeric Settings parameter, falling back when the row or value is absent.
@@ -21,7 +65,7 @@ function getSettingNumber(settings, key, fallback) {
 }
 /**
  * Reads a statutory percentage rate from Settings, accepting both percent-point
- * values such as 12 and fractional values such as 0.12 from legacy sheets.
+ * values such as 12 and fractional values such as 0.12.
  */
 function getPercentRate(settings, key, fallbackPercent) {
     const raw = getSettingNumber(settings, key, fallbackPercent);
@@ -67,8 +111,7 @@ function tokenToMinutes(hoursRaw, minutesRaw, periodRaw) {
     return hours * 60 + Number(minutesRaw);
 }
 /**
- * Parses a Schedules day cell such as "08:00 - 17:00" or "8:00 AM - 5:00 PM"
- * into a shift window, returning null for rest-day and empty cells.
+ * Parses a Schedules day cell into a shift window, returning null for rest days.
  */
 function parseScheduleCell(cell) {
     const text = String(cell ?? "").trim();
@@ -345,7 +388,7 @@ function computeDayLateUtMins(emp, record, ctx) {
     return total;
 }
 /**
- * Computes the 11 legacy payroll fields for one active employee in a cutoff.
+ * Computes the 11 payroll fields for one active employee in a cutoff.
  */
 function computeEmployeePayroll(emp, ctx) {
     const employeeId = emp["Employee ID"];
@@ -355,27 +398,18 @@ function computeEmployeePayroll(emp, ctx) {
         const effective = normalizeDate(c.Effective_Date ?? "");
         return effective === "" || effective <= ctx.cutoffEnd;
     });
-    /**
-     * Basic daily rate from ADD basic or salary compensation effective by cutoff end.
-     */
     const basicDaily = round2(comps
         .filter((c) => String(c.Type ?? "").trim().toUpperCase() === "ADD" && isBasicDescription(c.Description))
         .reduce((sum, c) => {
         const amount = Number(c.Amount ?? 0);
         return sum + (Number.isFinite(amount) ? amount : 0);
     }, 0));
-    /**
-     * Attendance records for every calendar date inside the cutoff.
-     */
     const dayRecords = new Map();
     for (let date = ctx.cutoffStart; date <= ctx.cutoffEnd; date = addDays(date, 1)) {
         dayRecords.set(date, getDayRecord(employeeId, date, ctx));
     }
     const daysPresent = Array.from(dayRecords.values()).filter((r) => r.isPresent).length;
     const grossBasic = round2(basicDaily * daysPresent);
-    /**
-     * Late, undertime, and overbreak deductions from scheduled shift comparisons.
-     */
     let lateUtMins = 0;
     let flags = 0;
     for (const record of dayRecords.values()) {
@@ -386,9 +420,6 @@ function computeEmployeePayroll(emp, ctx) {
     }
     const minuteRate = basicDaily / 8 / 60;
     const lateDeduction = round2(lateUtMins * minuteRate);
-    /**
-     * Holiday premiums with prior-day attendance lookback for unworked regular holidays.
-     */
     let holidayPremium = 0;
     for (const [date, holidayRows] of ctx.holidaysByDate) {
         if (date < ctx.cutoffStart || date > ctx.cutoffEnd)
@@ -412,9 +443,6 @@ function computeEmployeePayroll(emp, ctx) {
         }
     }
     holidayPremium = round2(holidayPremium);
-    /**
-     * Overtime pay from approved rows dated strictly inside the cutoff.
-     */
     const otHours = (ctx.otByEmp.get(employeeId) ?? [])
         .filter((o) => {
         const date = normalizeDate(o.Date);
@@ -426,9 +454,6 @@ function computeEmployeePayroll(emp, ctx) {
     }, 0);
     const otMultiplier = getSettingNumber(ctx.settings, "OT_Multiplier", 1.25);
     const otPay = round2(otHours * (basicDaily / 8) * otMultiplier);
-    /**
-     * Other allowances and deductions by compensation frequency for this cutoff.
-     */
     let otherAllowances = 0;
     let otherDeductions = 0;
     for (const comp of comps) {
@@ -467,9 +492,6 @@ function computeEmployeePayroll(emp, ctx) {
     }
     otherAllowances = round2(otherAllowances);
     otherDeductions = round2(otherDeductions);
-    /**
-     * Statutory deductions from Settings percentage rates applied to gross basic.
-     */
     const sss = round2(grossBasic * (getPercentRate(ctx.settings, "SSS_Rate", 12) / 100));
     const philHealth = round2(grossBasic * (getPercentRate(ctx.settings, "PhilHealth_Rate", 5) / 100));
     const pagIbig = round2(grossBasic * (getPercentRate(ctx.settings, "PagIBIG_Rate", 2) / 100));
@@ -493,7 +515,7 @@ function computeEmployeePayroll(emp, ctx) {
     };
 }
 /**
- * Embeds the semi-monthly cutoff key used by the dashboard selector.
+ * Computes the semi-monthly cutoff key used by the dashboard selector.
  */
 function getCutoffKey(dateStr) {
     const d = new Date(dateStr);
@@ -518,6 +540,10 @@ function getCutoffLabel(key) {
     const lastDay = new Date(Number(y), mi + 1, 0).getDate();
     return `${months[mi]} 16 – ${lastDay}, ${y}`;
 }
+/**
+ * Initializes the Payroll Dashboard, merges client-side demo state overlays,
+ * binds cutoff and role controls, and renders KPIs, breakdown bars, and history.
+ */
 async function initLandingPage() {
     const statEmployees = document.getElementById("statEmployees");
     const statEmployeesMeta = document.getElementById("statEmployeesMeta");
@@ -528,46 +554,104 @@ async function initLandingPage() {
     const breakdownList = document.getElementById("breakdownList");
     const enginePeriodLabel = document.getElementById("enginePeriodLabel");
     const cycleSummaryText = document.getElementById("cycleSummaryText");
+    const dashboardRoleBadge = document.getElementById("dashboardRoleBadge");
+    let historySortKey = "key";
+    let historySortDir = "desc";
     const setNotice = (message) => {
         if (navNotice)
             navNotice.textContent = message;
     };
-    setNotice("Loading dashboard data from Google Sheets...");
-    let employees = [];
-    let timeEntries = [];
-    let disputes = [];
-    let compensation = [];
-    let settings = [];
-    let overtime = [];
-    let holidays = [];
+    setNotice("Loading dashboard data...");
+    let baseEmployees = [];
+    let baseTimeEntries = [];
+    let baseDisputes = [];
+    let baseCompensation = [];
+    let baseSettings = [];
+    let baseOvertime = [];
+    let baseHolidays = [];
     let templates = [];
-    let scheduleHistory = [];
+    let baseScheduleHistory = [];
     let customBreaks = [];
     let generated = [];
     let refreshDashboard = null;
     try {
         const results = await Promise.all([
-            PayrollStore.getTable("Employees", { onRevalidated: (f) => { employees = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Time_Entries", { onRevalidated: (f) => { timeEntries = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("TimeEntry_Dispute", { onRevalidated: (f) => { disputes = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Compensation", { onRevalidated: (f) => { compensation = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Settings", { onRevalidated: (f) => { settings = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Overtime", { onRevalidated: (f) => { overtime = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Holidays", { onRevalidated: (f) => { holidays = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Schedules", { onRevalidated: (f) => { templates = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Schedule_History", { onRevalidated: (f) => { scheduleHistory = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Custom_Breaks", { onRevalidated: (f) => { customBreaks = f; refreshDashboard?.(); } }),
-            PayrollStore.getTable("Generated_Payroll", { onRevalidated: (f) => { generated = f; refreshDashboard?.(); } }),
+            PayrollStore.getTable("Employees", {
+                onRevalidated: (f) => {
+                    baseEmployees = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Time_Entries", {
+                onRevalidated: (f) => {
+                    baseTimeEntries = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("TimeEntry_Dispute", {
+                onRevalidated: (f) => {
+                    baseDisputes = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Compensation", {
+                onRevalidated: (f) => {
+                    baseCompensation = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Settings", {
+                onRevalidated: (f) => {
+                    baseSettings = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Overtime", {
+                onRevalidated: (f) => {
+                    baseOvertime = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Holidays", {
+                onRevalidated: (f) => {
+                    baseHolidays = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Schedules", {
+                onRevalidated: (f) => {
+                    templates = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Schedule_History", {
+                onRevalidated: (f) => {
+                    baseScheduleHistory = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Custom_Breaks", {
+                onRevalidated: (f) => {
+                    customBreaks = f;
+                    refreshDashboard?.();
+                },
+            }),
+            PayrollStore.getTable("Generated_Payroll", {
+                onRevalidated: (f) => {
+                    generated = f;
+                    refreshDashboard?.();
+                },
+            }),
         ]);
-        employees = results[0];
-        timeEntries = results[1];
-        disputes = results[2];
-        compensation = results[3];
-        settings = results[4];
-        overtime = results[5];
-        holidays = results[6];
+        baseEmployees = results[0];
+        baseTimeEntries = results[1];
+        baseDisputes = results[2];
+        baseCompensation = results[3];
+        baseSettings = results[4];
+        baseOvertime = results[5];
+        baseHolidays = results[6];
         templates = results[7];
-        scheduleHistory = results[8];
+        baseScheduleHistory = results[8];
         customBreaks = results[9];
         generated = results[10];
     }
@@ -575,29 +659,50 @@ async function initLandingPage() {
         setNotice(err instanceof Error ? err.message : "Failed to load dashboard data.");
         return;
     }
-    const activeEmployees = employees.filter((e) => String(e.Status ?? "").trim() === "Active");
-    const cutoffSet = new Set();
-    for (const t of timeEntries) {
-        const key = getCutoffKey(normalizeDate(t["Time Entry"]));
-        if (key)
-            cutoffSet.add(key);
-    }
-    const now = new Date();
-    const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    cutoffSet.add(`${curMonth}-01`);
-    cutoffSet.add(`${curMonth}-16`);
-    const cutoffs = Array.from(cutoffSet).sort().reverse();
-    const lockedPeriods = new Set(generated.map((g) => normalizeDate(g.TimeStamp).slice(0, 7)));
     /**
-     * Aggregates the legacy payroll engine across active employees for one cutoff.
+     * Resolves effective tables by applying any client-side demo edits from localStorage.
+     */
+    function getMergedTables() {
+        const overlay = readDemoOverlay();
+        return {
+            employees: overlay.employees ?? baseEmployees,
+            timeEntries: overlay.timeEntries ?? baseTimeEntries,
+            disputes: overlay.disputes ?? baseDisputes,
+            compensation: overlay.compensation ?? baseCompensation,
+            settings: overlay.settings ?? baseSettings,
+            overtime: overlay.overtime ?? baseOvertime,
+            holidays: overlay.holidays ?? baseHolidays,
+            scheduleHistory: overlay.scheduleHistory ?? baseScheduleHistory,
+        };
+    }
+    /**
+     * Derives sorted cutoff keys from loaded time entries and current month boundaries.
+     */
+    function getAvailableCutoffs(timeEntries) {
+        const cutoffSet = new Set();
+        for (const t of timeEntries) {
+            const key = getCutoffKey(normalizeDate(t["Time Entry"]));
+            if (key)
+                cutoffSet.add(key);
+        }
+        const now = new Date();
+        const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        cutoffSet.add(`${curMonth}-01`);
+        cutoffSet.add(`${curMonth}-16`);
+        return Array.from(cutoffSet).sort().reverse();
+    }
+    /**
+     * Aggregates the payroll engine across active employees for one cutoff.
      */
     function computeForCutoff(key) {
+        const tables = getMergedTables();
+        const activeEmployees = tables.employees.filter((e) => String(e.Status ?? "").trim() === "Active");
         const [y, m, d] = key.split("-");
         const startDay = d === "01" ? 1 : 16;
         const endDay = d === "01" ? 15 : new Date(Number(y), Number(m), 0).getDate();
         const cutoffStart = `${y}-${m}-${String(startDay).padStart(2, "0")}`;
         const cutoffEnd = `${y}-${m}-${String(endDay).padStart(2, "0")}`;
-        const ctx = buildEngineContext(timeEntries, disputes, templates, scheduleHistory, customBreaks, holidays, compensation, overtime, settings, cutoffStart, cutoffEnd);
+        const ctx = buildEngineContext(tables.timeEntries, tables.disputes, templates, tables.scheduleHistory, customBreaks, tables.holidays, tables.compensation, tables.overtime, tables.settings, cutoffStart, cutoffEnd);
         let flags = 0;
         let grossBasic = 0;
         let holidayPremium = 0;
@@ -645,60 +750,115 @@ async function initLandingPage() {
         };
     }
     /**
-     * Renders the computation breakdown with bars scaled to the largest value.
+     * Renders the computation breakdown with semantic monochrome progress bars.
      */
     function renderBreakdown(res) {
         if (!breakdownList)
             return;
         const items = [
-            { label: "Gross Basic Pay", value: res.basic },
-            { label: "Holiday Premiums", value: res.holiday },
-            { label: "Approved Overtime", value: res.ot },
-            { label: "Allowances & Additions", value: res.allowances },
-            { label: "Late / UT / Overbreak Deductions", value: res.late },
-            { label: "Statutory Deductions (SSS, PhilHealth, Pag-IBIG)", value: res.statutory },
-            { label: "Other Deductions", value: res.otherDeductions },
-            { label: "Estimated Net Pay", value: res.net },
+            { label: "Gross Basic Pay", value: res.basic, isDeduction: false },
+            { label: "Holiday Premiums", value: res.holiday, isDeduction: false },
+            { label: "Approved Overtime", value: res.ot, isDeduction: false },
+            { label: "Allowances & Additions", value: res.allowances, isDeduction: false },
+            { label: "Late / UT / Overbreak Deductions", value: res.late, isDeduction: true },
+            { label: "Statutory Deductions (SSS, PhilHealth, Pag-IBIG)", value: res.statutory, isDeduction: true },
+            { label: "Other Deductions", value: res.otherDeductions, isDeduction: true },
+            { label: "Estimated Net Pay", value: res.net, isDeduction: false },
         ];
         const maxValue = Math.max(...items.map((it) => it.value), 1);
         breakdownList.innerHTML = items
             .map((it) => {
             const width = it.value > 0 ? Math.max(4, Math.round((it.value / maxValue) * 100)) : 0;
+            const fillClass = it.isDeduction ? "bar-fill deduction" : "bar-fill";
             return `
-        <div class="breakdown-item">
-          <div class="breakdown-label">${it.label}</div>
-          <div class="breakdown-bar"><div class="breakdown-fill" style="width:${width}%"></div></div>
-          <div class="breakdown-value">${php(it.value)}</div>
+        <div class="breakdown-row">
+          <div class="breakdown-top">
+            <span class="breakdown-name">${it.label}</span>
+            <span class="breakdown-amount">${php(it.value)}</span>
+          </div>
+          <div class="bar-track"><div class="${fillClass}" style="width:${width}%"></div></div>
         </div>`;
         })
             .join("");
     }
     /**
-     * Renders one audit row per derived cutoff with its stage badge.
+     * Renders the sortable Cut-off Audit & Run Status table combining sheet logs and localStorage locked runs.
      */
-    function renderAuditTable() {
-        const tbody = document.querySelector(".dashboard-grid .table-wrap tbody");
+    function renderAuditTable(cutoffs) {
+        const tbody = document.getElementById("cutoffHistoryBody");
+        const table = document.getElementById("cutoffHistoryTable");
         if (!tbody)
             return;
-        tbody.innerHTML = cutoffs
-            .map((c) => {
+        const lockedSheetPeriods = new Set(generated.map((g) => normalizeDate(g.TimeStamp).slice(0, 7)));
+        const demoRuns = readDemoLockedRuns();
+        const demoLockedMap = new Map();
+        for (const run of demoRuns) {
+            if (run.cutoffKey)
+                demoLockedMap.set(run.cutoffKey, run);
+        }
+        const rows = cutoffs.map((c) => {
             const res = computeForCutoff(c);
-            const periodKey = c.slice(0, 7);
-            const locked = lockedPeriods.has(periodKey);
-            const badge = locked ? '<span class="status-pill status-done">LOCKED</span>' : (res.flags > 0 ? '<span class="status-pill">DTR AUDIT</span>' : '<span class="status-pill">DRAFT</span>');
-            return `<tr><td>${getCutoffLabel(c)}</td><td>${res.flags} Flags</td><td>${php(res.net)}</td><td>${badge}</td></tr>`;
+            const demoRun = demoLockedMap.get(c);
+            const locked = Boolean(demoRun) || lockedSheetPeriods.has(c.slice(0, 7));
+            const stage = locked ? "LOCKED" : res.flags > 0 ? "DTR AUDIT" : "DRAFT";
+            const net = demoRun && typeof demoRun.netPay === "number" ? demoRun.netPay : res.net;
+            return {
+                key: c,
+                label: getCutoffLabel(c),
+                flags: res.flags,
+                net,
+                stage,
+                locked,
+            };
+        });
+        const sortType = historySortKey === "flags" || historySortKey === "net" ? "number" : historySortKey === "key" ? "date" : "string";
+        const sorted = sortRows(rows, historySortKey, historySortDir, sortType);
+        tbody.innerHTML = sorted
+            .map((row) => {
+            const badge = row.locked
+                ? '<span class="status-pill status-done">LOCKED</span>'
+                : `<span class="status-pill">${row.stage}</span>`;
+            return `<tr><td>${row.label}</td><td>${row.flags} Flags</td><td>${php(row.net)}</td><td>${badge}</td></tr>`;
         })
             .join("");
+        if (table && table.dataset.sortBound !== "true") {
+            table.dataset.sortBound = "true";
+            table.querySelectorAll("th[data-sort-key]").forEach((th) => {
+                if (!th.querySelector(".sort-indicator")) {
+                    const indicator = document.createElement("span");
+                    indicator.className = "sort-indicator";
+                    indicator.textContent = "⇅";
+                    th.appendChild(indicator);
+                }
+            });
+            bindSortableHeaders(table, (key, dir) => {
+                historySortKey = key;
+                historySortDir = dir;
+                renderAuditTable(getAvailableCutoffs(getMergedTables().timeEntries));
+            });
+        }
+    }
+    /**
+     * Updates the role indicator badge and status notice when FINANCE or HR is toggled.
+     */
+    function syncRoleBanner() {
+        const role = getActiveRole();
+        if (dashboardRoleBadge) {
+            dashboardRoleBadge.textContent = role;
+        }
     }
     /**
      * Recomputes and renders every dashboard panel for the selected cutoff.
      */
     function updateAll(key) {
+        const tables = getMergedTables();
+        const activeEmployees = tables.employees.filter((e) => String(e.Status ?? "").trim() === "Active");
+        const cutoffs = getAvailableCutoffs(tables.timeEntries);
         const res = computeForCutoff(key);
         if (statEmployees)
             statEmployees.textContent = String(activeEmployees.length);
         if (statEmployeesMeta)
-            statEmployeesMeta.textContent = `${employees.length} total roster`;
+            statEmployeesMeta.textContent = `${tables.employees.length} total roster`;
         if (statAuditFlags)
             statAuditFlags.textContent = String(res.flags);
         if (statEarnings)
@@ -707,42 +867,90 @@ async function initLandingPage() {
             statNetPay.textContent = php(res.net);
         if (enginePeriodLabel)
             enginePeriodLabel.textContent = getCutoffLabel(key);
-        if (cycleSummaryText)
+        if (cycleSummaryText) {
             cycleSummaryText.textContent = `Payroll cycle overview for ${getCutoffLabel(key)} — ${res.daysPresent} employee-days present.`;
+        }
+        syncRoleBanner();
         renderBreakdown(res);
-        renderAuditTable();
+        renderAuditTable(cutoffs);
     }
     /**
-     * Populates the header period selector with data-derived cutoffs and binds
-     * its change event once, tolerating late header component injection.
+     * Populates the header period selector with data-derived cutoffs and syncs selection across pages.
      */
     function syncCutoffSelect() {
+        const tables = getMergedTables();
+        const cutoffs = getAvailableCutoffs(tables.timeEntries);
         const cutoffSelect = document.getElementById("periodSelect");
         if (!cutoffSelect || cutoffs.length === 0)
             return;
-        const current = cutoffSelect.value && cutoffs.includes(cutoffSelect.value) ? cutoffSelect.value : cutoffs[0];
+        let savedPeriod = "";
+        try {
+            savedPeriod = sessionStorage.getItem(PERIOD_STORAGE_KEY) || "";
+        }
+        catch {
+            savedPeriod = "";
+        }
+        const current = savedPeriod && cutoffs.includes(savedPeriod)
+            ? savedPeriod
+            : cutoffSelect.value && cutoffs.includes(cutoffSelect.value)
+                ? cutoffSelect.value
+                : cutoffs[0];
         cutoffSelect.innerHTML = cutoffs.map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`).join("");
         cutoffSelect.value = current;
+        try {
+            sessionStorage.setItem(PERIOD_STORAGE_KEY, current);
+        }
+        catch {
+            return;
+        }
         if (cutoffSelect.dataset.cutoffBound !== "true") {
             cutoffSelect.dataset.cutoffBound = "true";
-            cutoffSelect.addEventListener("change", () => updateAll(cutoffSelect.value));
+            cutoffSelect.addEventListener("change", () => {
+                try {
+                    sessionStorage.setItem(PERIOD_STORAGE_KEY, cutoffSelect.value);
+                }
+                catch {
+                    updateAll(cutoffSelect.value);
+                    return;
+                }
+                updateAll(cutoffSelect.value);
+            });
         }
     }
     document.addEventListener("headerready", () => {
         syncCutoffSelect();
+        const cutoffSelect = document.getElementById("periodSelect");
+        if (cutoffSelect?.value) {
+            updateAll(cutoffSelect.value);
+        }
+    });
+    document.addEventListener("rolechange", () => {
+        syncRoleBanner();
+        const tables = getMergedTables();
+        const activeEmployees = tables.employees.filter((e) => String(e.Status ?? "").trim() === "Active");
+        const role = getActiveRole();
+        const roleHint = role === "HR" ? "HR Read-Only Preview active." : "FINANCE Full Control active.";
+        setNotice(`Loaded ${activeEmployees.length} active employees — ${roleHint}`);
     });
     refreshDashboard = () => {
+        const tables = getMergedTables();
+        const cutoffs = getAvailableCutoffs(tables.timeEntries);
         const cutoffSelect = document.getElementById("periodSelect");
         const key = cutoffSelect?.value && cutoffs.includes(cutoffSelect.value) ? cutoffSelect.value : cutoffs[0];
         if (key)
             updateAll(key);
     };
     syncCutoffSelect();
-    if (cutoffs.length > 0) {
-        updateAll(cutoffs[0]);
+    const initialTables = getMergedTables();
+    const initialCutoffs = getAvailableCutoffs(initialTables.timeEntries);
+    const activeCount = initialTables.employees.filter((e) => String(e.Status ?? "").trim() === "Active").length;
+    const cutoffSelect = document.getElementById("periodSelect");
+    const activeKey = cutoffSelect?.value && initialCutoffs.includes(cutoffSelect.value) ? cutoffSelect.value : initialCutoffs[0];
+    if (activeKey) {
+        updateAll(activeKey);
     }
-    setNotice(`Loaded ${activeEmployees.length} active employees across ${cutoffs.length} cutoff periods.`);
+    const roleHint = getActiveRole() === "HR" ? "HR Read-Only Preview active." : "FINANCE Full Control active.";
+    setNotice(`Loaded ${activeCount} active employees across ${initialCutoffs.length} cutoff periods — ${roleHint}`);
 }
 void initLandingPage();
-import { initTheme } from "../../shared/theme.js";
 initTheme();

@@ -10,27 +10,23 @@
   </head>
   <body>
     <div class="app-shell">
-      <!-- Reusable Sidebar Component -->
       <div
         id="sidebar-container"
         data-base-path="../.."
         data-active="Dashboard"
       ></div>
 
-      <!-- Main Area -->
       <div class="main-wrapper">
-        <!-- Reusable Header Component -->
         <div
           id="header-container"
           data-base-path="../.."
           data-eyebrow="EJDalanon Incorporated"
           data-title="Payroll Dashboard"
-          data-user="Payroll Officer"
+          data-user="FINANCE"
           data-show-period="true"
         ></div>
 
         <main class="content">
-          <!-- 5-Stage Payroll Cycle Overview (Flow 1) -->
           <section class="cycle-banner" aria-label="Payroll Cycle Progress">
             <div class="cycle-header">
               <div>
@@ -39,6 +35,7 @@
                   Payroll cycle overview across all 5 stages.
                 </p>
               </div>
+              <span class="preview-badge" id="dashboardRoleBadge">FINANCE</span>
             </div>
 
             <ol class="cycle-steps" id="cycleSteps">
@@ -52,36 +49,33 @@
 
           <p id="navNotice" class="nav-notice" role="status" aria-live="polite"></p>
 
-          <!-- Stats KPI Grid (Flow 1 & Flow 2) -->
           <section class="stats-grid" aria-label="Key Payroll Statistics">
             <article class="stat-card stat-card-primary">
               <span class="stat-label">Active Employees</span>
-              <strong class="stat-value" id="statEmployees">124</strong>
+              <strong class="stat-value" id="statEmployees">0</strong>
               <span class="stat-meta" id="statEmployeesMeta">Schedules &amp; rates loaded</span>
             </article>
 
             <article class="stat-card">
               <span class="stat-label">DTR Audit Flags</span>
-              <strong class="stat-value" id="statAuditFlags">7</strong>
+              <strong class="stat-value" id="statAuditFlags">0</strong>
               <span class="stat-meta" id="statAuditMeta">Late, UT, Overbreak, Missing</span>
             </article>
 
             <article class="stat-card">
               <span class="stat-label">Total Earnings</span>
-              <strong class="stat-value" id="statEarnings">₱1,845,200</strong>
+              <strong class="stat-value" id="statEarnings">₱0.00</strong>
               <span class="stat-meta" id="statEarningsMeta">Basic + Holiday + OT + Allow.</span>
             </article>
 
             <article class="stat-card">
               <span class="stat-label">Total Net Pay</span>
-              <strong class="stat-value" id="statNetPay">₱1,612,450</strong>
+              <strong class="stat-value" id="statNetPay">₱0.00</strong>
               <span class="stat-meta" id="statNetMeta">After statutory &amp; DTR deductions</span>
             </article>
           </section>
 
-          <!-- Dashboard Lower Grid -->
           <section class="dashboard-grid">
-            <!-- Payroll Computation Breakdown (Flow 2) -->
             <article class="panel">
               <div class="panel-header">
                 <h3>Computation Engine Breakdown</h3>
@@ -90,42 +84,22 @@
               <div class="breakdown-list" id="breakdownList"></div>
             </article>
 
-            <!-- Cut-off Audit & Cycle History (Flow 1 Stages 3-5) -->
             <article class="panel">
               <div class="panel-header">
                 <h3>Cut-off Audit &amp; Run Status</h3>
                 <span class="panel-tag">Cycle History</span>
               </div>
               <div class="table-wrap">
-                <table>
+                <table id="cutoffHistoryTable">
                   <thead>
                     <tr>
-                      <th>Cut-off Period</th>
-                      <th>DTR Audit</th>
-                      <th>Net Pay</th>
-                      <th>Stage</th>
+                      <th data-sort-key="key" data-sort-type="date">Cut-off Period</th>
+                      <th data-sort-key="flags" data-sort-type="number">DTR Audit</th>
+                      <th data-sort-key="net" data-sort-type="number">Net Pay</th>
+                      <th data-sort-key="stage" data-sort-type="string">Stage</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    <tr>
-                      <td>Dec 1 – Dec 15, 2026</td>
-                      <td>7 Flags</td>
-                      <td>₱1,612,450</td>
-                      <td><span class="status-pill">DTR Audit</span></td>
-                    </tr>
-                    <tr>
-                      <td>Nov 16 – Nov 30, 2026</td>
-                      <td>Finalized</td>
-                      <td>₱1,588,900</td>
-                      <td><span class="status-pill status-done">Locked</span></td>
-                    </tr>
-                    <tr>
-                      <td>Nov 1 – Nov 15, 2026</td>
-                      <td>Finalized</td>
-                      <td>₱1,571,320</td>
-                      <td><span class="status-pill status-done">Locked</span></td>
-                    </tr>
-                  </tbody>
+                  <tbody id="cutoffHistoryBody"></tbody>
                 </table>
               </div>
             </article>
