@@ -206,6 +206,10 @@ body {
   width: 4.25rem;
 }
 
+.data-panel .table-scroll {
+  min-height: 0;
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
