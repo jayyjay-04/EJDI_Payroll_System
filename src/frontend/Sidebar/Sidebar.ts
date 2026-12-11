@@ -17,15 +17,19 @@
         <a href="../../Modules/Reports_Payslips/Reports_Payslips.html" class="nav-item" data-section="Distribution & Reporting" data-route="/Modules/Reports_Payslips/Reports_Payslips.html">5. Reports &amp; Payslips</a>
       </nav>
       <div class="sidebar-footer">
+        <button type="button" id="ejdi-global-theme-toggle" data-theme-toggle class="theme-toggle-btn">DARK MODE</button>
         <div class="db-status">
           <span class="status-dot" aria-hidden="true"></span>
-          <span>Frontend Preview</span>
+          <span>Live Seed + Demo State</span>
         </div>
         <a href="../../Auth/Login.html" class="logout-link" id="sidebarLogout">Sign Out</a>
       </div>
     </aside>
   `;
 
+  /**
+   * Toggles the mobile navigation drawer visibility and updates aria-expanded state.
+   */
   function setDrawerOpen(sidebar: HTMLElement, isOpen: boolean): void {
     sidebar.classList.toggle("open", isOpen);
     const menuToggle = document.getElementById("menuToggle");
@@ -34,6 +38,9 @@
     }
   }
 
+  /**
+   * Resolves sidebar links, highlights the active stage, and binds drawer and sign-out handlers.
+   */
   function initSidebar(
     container: HTMLElement,
     basePath: string,
@@ -49,8 +56,9 @@
         try {
           sessionStorage.removeItem("ejdi_role");
           sessionStorage.removeItem("ejdi_user");
+          sessionStorage.removeItem("ejdi_period");
         } catch {
-          // Ignore storage errors
+          return;
         }
       });
     }
@@ -99,6 +107,9 @@
     }
   }
 
+  /**
+   * Loads Sidebar.html from basePath with an inline fallback for file:// or offline usage.
+   */
   function mountSidebar(): void {
     const container = document.getElementById("sidebar-container");
     if (!container) return;
