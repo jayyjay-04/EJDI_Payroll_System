@@ -3,6 +3,9 @@
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   background-color: var(--bg-surface, var(--white, #ffffff));
   color: var(--text-primary, var(--black, #0a0a0a));
   border-bottom: 1px solid var(--border-subtle, var(--border, #e5e5e5));
@@ -127,5 +130,21 @@
 @media (max-width: 768px) {
   .menu-toggle {
     display: inline-block;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .period-select {
+    width: 11rem;
+    min-height: 38px;
+  }
+
+  .role-btn,
+  .menu-toggle {
+    min-height: 38px;
   }
 }

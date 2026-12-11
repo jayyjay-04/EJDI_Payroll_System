@@ -32,8 +32,9 @@
 
 html,
 body {
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   background-color: var(--bg-canvas);
@@ -52,20 +53,17 @@ body {
 
 .app-shell {
   display: grid;
-  grid-template-columns: clamp(190px, 18vw, 240px) 1fr;
-  height: 100vh;
-  height: 100dvh;
-  width: 100vw;
-  overflow: hidden;
+  grid-template-columns: clamp(200px, 18vw, 240px) 1fr;
+  align-items: start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
 }
 
 .main-wrapper {
   display: flex;
   flex-direction: column;
-  height: 100%;
   min-width: 0;
-  min-height: 0;
-  overflow: hidden;
   background-color: var(--bg-canvas);
 }
 
@@ -77,8 +75,8 @@ body {
   gap: clamp(0.6rem, 1.5vh, 1.15rem);
   padding: clamp(0.7rem, 1.8vh, 1.5rem) clamp(0.9rem, 2.2vw, 1.75rem);
   width: 100%;
-  max-width: 1320px;
-  overflow: hidden;
+  max-width: 1600px;
+  margin-inline: auto;
 }
 
 .module-banner {
@@ -123,9 +121,11 @@ body {
 }
 
 .table-scroll {
-  max-height: 365px;
-  overflow-y: auto;
-  overflow-x: hidden;
+  min-height: 460px;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
 }
 
 .db-table thead th {
@@ -172,6 +172,7 @@ body {
 #pivotedDtrTable {
   table-layout: auto;
   width: 100%;
+  min-width: 920px;
 }
 
 .db-table thead th {
@@ -353,12 +354,13 @@ body {
 }
 
 .modal-card {
-  width: min(500px, 100%);
+  width: min(94vw, 520px);
+  max-height: 90dvh;
+  overflow-y: auto;
   background-color: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
   border-radius: 6px;
-  overflow: hidden;
 }
 
 .modal-header {
@@ -441,5 +443,32 @@ body {
 @media (max-height: 680px) {
   .module-banner p {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  #dtrSearch,
+  #rawSearch,
+  #dtrStateFilter,
+  #dtrDateSelect {
+    width: 100%;
+    flex: 1 1 100%;
+    min-height: 38px;
+  }
+
+  .toolbar-left,
+  .toolbar-right {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .btn-primary,
+  .btn-outline,
+  .page-size-select {
+    min-height: 38px;
+  }
+
+  .pagination-controls {
+    flex: 1 1 100%;
   }
 }

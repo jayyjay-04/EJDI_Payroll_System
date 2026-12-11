@@ -32,8 +32,9 @@
 
 html,
 body {
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   background-color: var(--bg-canvas);
@@ -52,20 +53,17 @@ body {
 
 .app-shell {
   display: grid;
-  grid-template-columns: clamp(190px, 18vw, 240px) 1fr;
-  height: 100vh;
-  height: 100dvh;
-  width: 100vw;
-  overflow: hidden;
+  grid-template-columns: clamp(200px, 18vw, 240px) 1fr;
+  align-items: start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
 }
 
 .main-wrapper {
   display: flex;
   flex-direction: column;
-  height: 100%;
   min-width: 0;
-  min-height: 0;
-  overflow: hidden;
   background-color: var(--bg-canvas);
 }
 
@@ -77,8 +75,8 @@ body {
   gap: clamp(0.45rem, 1.2vh, 0.95rem);
   padding: clamp(0.6rem, 1.5vh, 1.25rem) clamp(0.85rem, 2vw, 1.75rem);
   width: 100%;
-  max-width: 1320px;
-  overflow: hidden;
+  max-width: 1600px;
+  margin-inline: auto;
 }
 
 .cycle-banner {
@@ -232,12 +230,9 @@ body {
 }
 
 .dashboard-grid {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: 1fr 1.2fr;
   gap: clamp(0.5rem, 1.2vw, 1rem);
-  overflow: hidden;
 }
 
 .panel {
@@ -248,8 +243,6 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
-  overflow: hidden;
 }
 
 .panel-header {
@@ -335,15 +328,17 @@ body {
 }
 
 .table-wrap {
-  flex: 1;
-  min-height: 0;
+  min-height: 460px;
   display: flex;
   align-items: stretch;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
   font-size: clamp(0.7rem, 0.92vw, 0.85rem);
   table-layout: fixed;
@@ -444,5 +439,26 @@ tbody tr:last-child td {
 @media (max-height: 680px) {
   .cycle-header p {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cycle-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .btn-primary,
+  .btn-outline,
+  .filter-select,
+  .filter-input,
+  .page-size-select,
+  .period-select,
+  .role-btn,
+  .menu-toggle {
+    min-height: 38px;
   }
 }

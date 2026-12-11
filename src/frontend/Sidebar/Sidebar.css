@@ -3,14 +3,17 @@
 }
 
 .sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
   background-color: #0a0a0a;
   color: #fafafa;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: clamp(0.85rem, 2vh, 1.5rem) clamp(0.85rem, 1.5vw, 1.25rem);
   border-right: 1px solid var(--border-subtle, #27272a);
 }
@@ -185,5 +188,20 @@
 
   .sidebar.open {
     display: flex;
+  }
+}
+
+@media (max-width: 480px) {
+  .nav-item,
+  .theme-toggle-btn,
+  .logout-link {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
+
+  .theme-toggle-btn,
+  .logout-link {
+    justify-content: center;
   }
 }
