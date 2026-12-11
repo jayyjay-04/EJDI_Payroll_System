@@ -3,8 +3,8 @@
 }
 
 .sidebar {
-  background-color: var(--black, #0a0a0a);
-  color: var(--white, #ffffff);
+  background-color: #0a0a0a;
+  color: #fafafa;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -12,7 +12,13 @@
   min-height: 0;
   overflow: hidden;
   padding: clamp(0.85rem, 2vh, 1.5rem) clamp(0.85rem, 1.5vw, 1.25rem);
-  border-right: 1px solid var(--border-dark, #2e2e2e);
+  border-right: 1px solid var(--border-subtle, #27272a);
+}
+
+:root[data-theme="dark"] .sidebar {
+  background-color: var(--bg-surface, #121215);
+  color: var(--text-primary, #fafafa);
+  border-right-color: var(--border-subtle, #27272a);
 }
 
 .sidebar-brand {
@@ -20,7 +26,7 @@
   align-items: center;
   gap: 0.7rem;
   padding-bottom: clamp(0.75rem, 1.8vh, 1.35rem);
-  border-bottom: 1px solid var(--border-dark, #2e2e2e);
+  border-bottom: 1px solid #27272a;
   margin-bottom: clamp(0.65rem, 1.5vh, 1.25rem);
   flex-shrink: 0;
 }
@@ -28,8 +34,8 @@
 .ejdi-badge {
   width: clamp(32px, 4vh, 38px);
   height: clamp(32px, 4vh, 38px);
-  background-color: var(--white, #ffffff);
-  color: var(--black, #0a0a0a);
+  background-color: #fafafa;
+  color: #0a0a0a;
   display: grid;
   place-items: center;
   font-weight: 800;
@@ -56,7 +62,7 @@
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted-light, #a3a3a3);
+  color: #a1a1aa;
   margin-top: 0.15rem;
   white-space: nowrap;
   overflow: hidden;
@@ -73,7 +79,7 @@
 }
 
 .nav-item {
-  color: var(--muted-light, #a3a3a3);
+  color: #a1a1aa;
   text-decoration: none;
   padding: clamp(0.45rem, 1vh, 0.65rem) 0.8rem;
   border-radius: 4px;
@@ -87,18 +93,18 @@
 }
 
 .nav-item:hover {
-  color: var(--white, #ffffff);
-  background-color: var(--charcoal, #171717);
+  color: #fafafa;
+  background-color: #1c1c21;
 }
 
 .nav-item.active {
-  background-color: var(--white, #ffffff);
-  color: var(--black, #0a0a0a);
+  background-color: #fafafa;
+  color: #0a0a0a;
   font-weight: 700;
 }
 
 .sidebar-footer {
-  border-top: 1px solid var(--border-dark, #2e2e2e);
+  border-top: 1px solid #27272a;
   padding-top: clamp(0.65rem, 1.4vh, 1.1rem);
   display: flex;
   flex-direction: column;
@@ -111,14 +117,14 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.75rem;
-  color: var(--muted-light, #a3a3a3);
+  color: #a1a1aa;
 }
 
 .status-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: var(--white, #ffffff);
+  background-color: #fafafa;
   flex-shrink: 0;
 }
 
@@ -126,9 +132,9 @@
   display: inline-block;
   text-align: center;
   padding: clamp(0.42rem, 0.9vh, 0.55rem) 0.8rem;
-  border: 1px solid var(--border-dark, #2e2e2e);
+  border: 1px solid #27272a;
   border-radius: 4px;
-  color: var(--white, #ffffff);
+  color: #fafafa;
   text-decoration: none;
   font-size: 0.8rem;
   font-weight: 600;
@@ -138,8 +144,8 @@
 }
 
 .logout-link:hover {
-  background-color: var(--white, #ffffff);
-  color: var(--black, #0a0a0a);
+  background-color: #fafafa;
+  color: #0a0a0a;
 }
 
 @media (max-width: 768px) {
