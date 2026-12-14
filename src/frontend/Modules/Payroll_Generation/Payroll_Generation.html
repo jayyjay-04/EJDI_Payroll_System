@@ -123,25 +123,24 @@
               </table>
             </div>
 
-            <div class="table-pager">
-              <span class="pager-info" id="payrollPageInfo">Page 1 of 1 · 0 rows</span>
-              <div class="pager-controls">
-                <label class="pager-size">
-                  Rows
-                  <select id="payrollPageSize" aria-label="Rows per page">
-                    <option value="10" selected>10</option>
-                    <option value="25">25</option>
-                    <option value="50">50</option>
-                    <option value="150">150</option>
-                  </select>
-                </label>
-                <button type="button" class="btn-outline btn-xs" id="payrollPrev" disabled>
-                  Prev
-                </button>
-                <button type="button" class="btn-outline btn-xs" id="payrollNext" disabled>
-                  Next
-                </button>
-              </div>
+            <div class="pagination-bar">
+              <span class="page-info" id="payrollPageInfo">Page 1 of 1 · 0 rows</span>
+              <select
+                id="payrollPageSize"
+                class="filter-select page-size-select"
+                aria-label="Rows per page"
+              >
+                <option value="10" selected>10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="150">150</option>
+              </select>
+              <button type="button" class="btn-outline btn-xs" id="payrollPrev" disabled>
+                Prev
+              </button>
+              <button type="button" class="btn-outline btn-xs" id="payrollNext" disabled>
+                Next
+              </button>
             </div>
           </section>
 
