@@ -1,12 +1,20 @@
 import { PayrollStore } from "../../shared/store.js";
 import { sortRows, bindSortableHeaders, SortDirection, SortType } from "../../shared/tableSort.js";
 import {
-  formatEmployeeName,
-  normalizeComponentType,
+  computePayrollEngine,
+  computeCutoffTotals,
+  getCutoffRange,
+  getCutoffLabel,
+  getCurrentCutoffKey,
+  addDays,
+  round2,
+  getSetting,
+  getRateSetting,
   normalizeDate,
-  normalizeTime24,
   normalizeTimestamp,
-} from "../../shared/dateUtils.js";
+  EngineInput,
+  ComputedPayrollRow,
+} from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 
 interface EmployeeRow {
@@ -159,185 +167,12 @@ const DEFAULT_SHIFT_WINDOW: ScheduleWindow = {
 const php = (n: number): string =>
   `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function round2(n: number): number {
-  return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
-}
-
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function getSetting(settings: SettingRow[], key: string, fallback: number): number {
-  const row = settings.find((s) => String(s.Parameter).trim() === key);
-  const v = row ? Number(row.Value) : NaN;
-  return Number.isFinite(v) ? v : fallback;
-}
-
-/**
- * Reads a statutory percentage rate from Settings as a fraction, normalizing
- * whole-number percentages (12, 5, 2) into decimals (0.12, 0.05, 0.02).
- */
-function getRateSetting(settings: SettingRow[], key: string, fallback: number): number {
-  const raw = getSetting(settings, key, fallback);
-  const value = Number.isFinite(raw) ? raw : fallback;
-  return value > 1 ? value / 100 : value;
-}
-
-function to24h(raw: unknown): string {
-  const text = String(raw ?? "").trim();
-  if (!text) return "";
-  if (/^\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?$/i.test(text)) return normalizeTime24(text);
-  return normalizeTime24(normalizeTimestamp(text));
-}
-
-function timeToMinutes(time: string): number {
-  const parts = time.split(":");
-  return Number(parts[0]) * 60 + Number(parts[1]);
-}
-
-function tokenToMinutes(hoursRaw: string, minutesRaw: string, periodRaw: string | undefined): number {
-  let hours = Number(hoursRaw);
-  const period = String(periodRaw ?? "").toUpperCase();
-  if (period === "PM" && hours < 12) hours += 12;
-  if (period === "AM" && hours === 12) hours = 0;
-  return hours * 60 + Number(minutesRaw);
-}
-
-function parseScheduleCell(
-  cell: unknown
-): { startMinutes: number; endMinutes: number; overnight: boolean } | null {
-  const text = String(cell ?? "").trim();
-  if (!text) return null;
-  const upper = text.toUpperCase();
-  if (
-    upper.includes("REST") ||
-    upper.includes("DAY OFF") ||
-    /\bOFF\b/.test(upper) ||
-    upper.includes("NO WORK")
-  ) {
-    return null;
-  }
-  const matches = Array.from(text.matchAll(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/gi));
-  if (matches.length < 2) return null;
-  const startMinutes = tokenToMinutes(matches[0][1], matches[0][2], matches[0][4]);
-  let endMinutes = tokenToMinutes(matches[1][1], matches[1][2], matches[1][4]);
-  if (!Number.isFinite(startMinutes) || !Number.isFinite(endMinutes)) return null;
-  const overnight = endMinutes <= startMinutes;
-  if (overnight) endMinutes += 1440;
-  return { startMinutes, endMinutes, overnight };
-}
-
-function isWithinWindow(fromRaw: unknown, toRaw: unknown, dateStr: string): boolean {
-  const from = normalizeDate(fromRaw ?? "");
-  const to = normalizeDate(toRaw ?? "");
-  if (from && dateStr < from) return false;
-  if (to && dateStr > to) return false;
-  return true;
-}
-
-function weekdayName(dateStr: string): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  return names[new Date(y, m - 1, d).getDay()];
-}
-
-function windowFromTemplate(template: ScheduleTemplateRow, dateStr: string): ScheduleWindow | null {
-  const cell = (template as unknown as Record<string, unknown>)[weekdayName(dateStr)];
-  const parsed = parseScheduleCell(cell);
-  if (!parsed) return null;
-  const grace = Number(template["Grace Period"] ?? 0);
-  return { ...parsed, graceMinutes: Number.isFinite(grace) && grace > 0 ? grace : 0 };
-}
-
-function resolveScheduleWindow(
-  emp: EmployeeRow,
-  dateStr: string,
-  templatesById: Map<string, ScheduleTemplateRow>,
-  historyByEmp: Map<number, ScheduleHistoryRow[]>
-): ScheduleWindow | null {
-  const employeeId = Number(emp["Employee ID"]);
-  const history = (historyByEmp.get(employeeId) ?? [])
-    .filter((h) => isWithinWindow(h.Effective_From, h.Effective_To, dateStr))
-    .sort((a, b) => normalizeDate(b.Effective_From).localeCompare(normalizeDate(a.Effective_From)));
-  for (const row of history) {
-    const template = templatesById.get(String(row["Schedule ID"] ?? "").trim());
-    if (template) return windowFromTemplate(template, dateStr);
-  }
-  const base = String(emp.Base_Schedule ?? "").trim();
-  const baseTemplate = templatesById.get(base);
-  if (baseTemplate) return windowFromTemplate(baseTemplate, dateStr);
-  const direct = parseScheduleCell(base);
-  if (direct) return { ...direct, graceMinutes: 0 };
-  return DEFAULT_SHIFT_WINDOW;
-}
-
-function resolveCustomBreak(
-  employeeId: number,
-  dateStr: string,
-  breaksByEmp: Map<number, CustomBreakRow[]>
-): { break1Mins: number; break2Mins: number } | null {
-  const active = (breaksByEmp.get(employeeId) ?? [])
-    .filter((b) => isWithinWindow(b.Effective_From, b.Effective_To, dateStr))
-    .sort((a, b) => normalizeDate(b.Effective_From).localeCompare(normalizeDate(a.Effective_From)));
-  const row = active[0];
-  if (!row) return null;
-  const break1 = Number(row["Break 1 Mins"] ?? 0);
-  const break2 = Number(row["Break 2 Mins"] ?? 0);
-  return {
-    break1Mins: Number.isFinite(break1) && break1 > 0 ? break1 : 0,
-    break2Mins: Number.isFinite(break2) && break2 > 0 ? break2 : 0,
-  };
-}
-
-function applyAntiSpamFilter(punches: string[]): string[] {
-  const filtered: string[] = [];
-  let lastMinutes: number | null = null;
-  for (const punch of punches) {
-    const minutes = timeToMinutes(punch);
-    if (!Number.isFinite(minutes)) continue;
-    if (lastMinutes !== null && minutes - lastMinutes < ANTI_SPAM_MINUTES) continue;
-    filtered.push(punch);
-    lastMinutes = minutes;
-  }
-  return filtered;
-}
-
-function addDays(dateStr: string, delta: number): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const date = new Date(y, m - 1, d + delta);
-  const yy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return `${yy}-${mm}-${dd}`;
-}
-
-function getCutoffRange(key: string): { start: string; end: string } {
-  const [y, m, d] = key.split("-");
-  const startDay = d === "01" ? 1 : 16;
-  const endDay = d === "01" ? 15 : new Date(Number(y), Number(m), 0).getDate();
-  return {
-    start: `${y}-${m}-${String(startDay).padStart(2, "0")}`,
-    end: `${y}-${m}-${String(endDay).padStart(2, "0")}`,
-  };
-}
-
-function getCurrentCutoffKey(): string {
-  const today = normalizeDate(new Date());
-  const day = Number(today.slice(8, 10));
-  return day <= 15 ? `${today.slice(0, 7)}-01` : `${today.slice(0, 7)}-16`;
-}
-
-function getCutoffLabel(key: string): string {
-  const [y, m, d] = key.split("-");
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const mi = Number(m) - 1;
-  if (d === "01") return `${months[mi]} 1 – 15, ${y}`;
-  const lastDay = new Date(Number(y), mi + 1, 0).getDate();
-  return `${months[mi]} 16 – ${lastDay}, ${y}`;
 }
 
 function getActiveRole(): "FINANCE" | "HR" {
@@ -386,294 +221,44 @@ function computeDraft(
   cutoffStart: string,
   cutoffEnd: string
 ): DraftRow[] {
-  const sssRate = getRateSetting(settings, "SSS_Rate", 0.12);
-  const phRate = getRateSetting(settings, "PhilHealth_Rate", 0.05);
-  const piRate = getRateSetting(settings, "PagIBIG_Rate", 0.02);
-  const otMult = getSetting(settings, "OT_Multiplier", 1.25);
-  const regHolidayPrem = getSetting(settings, "Regular_Holiday_Rate", 1.0);
-  const specHolidayPrem = getSetting(settings, "Special_Holiday_Rate", 0.3);
-  const isFirstCutoff = cutoffStart.endsWith("-01");
+  const cutoffKey = cutoffStart.endsWith("-01") ? cutoffStart.slice(0, 7) + "-01" : cutoffStart.slice(0, 7) + "-16";
 
-  const templatesById = new Map<string, ScheduleTemplateRow>();
-  for (const t of templates) {
-    templatesById.set(String(t["Schedule ID"] ?? "").trim(), t);
-  }
+  const input: EngineInput = {
+    employees,
+    compensation,
+    settings,
+    overtime,
+    timeEntries,
+    disputes,
+    templates,
+    history,
+    breaks,
+    holidays,
+    cutoffKey,
+    cutoffStart,
+    cutoffEnd,
+  };
 
-  const historyByEmp = new Map<number, ScheduleHistoryRow[]>();
-  for (const h of history) {
-    const id = Number(h["Employee ID"]);
-    if (!Number.isFinite(id)) continue;
-    const list = historyByEmp.get(id) ?? [];
-    list.push(h);
-    historyByEmp.set(id, list);
-  }
+  const rows = computePayrollEngine(input);
 
-  const breaksByEmp = new Map<number, CustomBreakRow[]>();
-  for (const b of breaks) {
-    const id = Number(b["Employee ID"]);
-    if (!Number.isFinite(id)) continue;
-    const list = breaksByEmp.get(id) ?? [];
-    list.push(b);
-    breaksByEmp.set(id, list);
-  }
-
-  const holidayByDate = new Map<string, HolidayRow>();
-  for (const hol of holidays) {
-    const date = normalizeDate(hol.Date);
-    if (date) holidayByDate.set(date, hol);
-  }
-
-  const punchesByEmpDate = new Map<number, Map<string, string[]>>();
-  for (const entry of timeEntries) {
-    const id = Number(entry["Employee ID"]);
-    const date = normalizeDate(entry["Time Entry"]);
-    if (!Number.isFinite(id) || !date || date < cutoffStart || date > cutoffEnd) continue;
-    if (!punchesByEmpDate.has(id)) punchesByEmpDate.set(id, new Map());
-    const byDate = punchesByEmpDate.get(id)!;
-    const list = byDate.get(date) ?? [];
-    list.push(String(entry["Time Entry"] ?? ""));
-    byDate.set(date, list);
-  }
-
-  const disputesByEmpDate = new Map<number, Map<string, DisputeRow[]>>();
-  for (const disp of disputes) {
-    const id = Number(disp["Employee ID"]);
-    const date = normalizeDate(disp.Date);
-    if (!Number.isFinite(id) || !date || date < cutoffStart || date > cutoffEnd) continue;
-    if (!disputesByEmpDate.has(id)) disputesByEmpDate.set(id, new Map());
-    const byDate = disputesByEmpDate.get(id)!;
-    const list = byDate.get(date) ?? [];
-    list.push(disp);
-    byDate.set(date, list);
-  }
-
-  const compByEmp = new Map<number, CompensationRow[]>();
-  for (const c of compensation) {
-    const id = Number(c["Employee ID"]);
-    if (!Number.isFinite(id)) continue;
-    if (!compByEmp.has(id)) compByEmp.set(id, []);
-    compByEmp.get(id)!.push(c);
-  }
-
-  const otByEmp = new Map<number, number>();
-  for (const o of overtime) {
-    const id = Number(o["Employee ID"]);
-    const date = normalizeDate(o.Date);
-    if (!Number.isFinite(id) || !date || date < cutoffStart || date > cutoffEnd) continue;
-    const hrs = Number(o.Hours ?? 0);
-    if (Number.isFinite(hrs) && hrs > 0) {
-      otByEmp.set(id, (otByEmp.get(id) ?? 0) + hrs);
-    }
-  }
-
-  const active = employees.filter((e) => String(e.Status ?? "").trim() === "Active");
-  const rows: DraftRow[] = [];
-
-  for (const emp of active) {
-    const id = Number(emp["Employee ID"]);
-    const comps = compByEmp.get(id) ?? [];
-
-    let monthlyBasic = 0;
-    let semiMonthlyBasic = 0;
-    let dailyBasic = 0;
-    let periodAllowances = 0;
-    let dailyAllowanceRate = 0;
-    let otherDeductions = 0;
-    let dailyDeductionRate = 0;
-
-    for (const c of comps) {
-      const amt = Number(c.Amount ?? 0);
-      if (!Number.isFinite(amt) || amt === 0) continue;
-      const desc = String(c.Description ?? "").toLowerCase();
-      const freq = String(c.Frequency ?? "").trim().toLowerCase();
-      const type = normalizeComponentType(c.Type);
-
-      const effDate = normalizeDate(c.Effective_Date ?? "");
-      if (effDate && effDate > cutoffEnd) continue;
-      if (freq.includes("first") && !isFirstCutoff) continue;
-      if (freq.includes("second") && isFirstCutoff) continue;
-
-      const periodFactor =
-        freq === "" || freq.includes("semi") || freq.includes("cutoff") || freq.includes("per pay")
-          ? 1
-          : freq.includes("daily")
-            ? 0
-            : 0.5;
-
-      if (type === "DEDUCT") {
-        if (freq.includes("daily")) dailyDeductionRate += amt;
-        else otherDeductions += amt * periodFactor;
-        continue;
-      }
-
-      if (desc.includes("basic") || desc.includes("salary")) {
-        const isDailyBasic =
-          freq.includes("daily") || (!freq.includes("semi") && !freq.includes("month") && amt < 3000);
-        if (isDailyBasic) dailyBasic += amt;
-        else if (freq.includes("semi") || freq.includes("cutoff")) semiMonthlyBasic += amt;
-        else monthlyBasic += amt;
-      } else if (freq.includes("daily")) {
-        dailyAllowanceRate += amt;
-      } else {
-        periodAllowances += amt * periodFactor;
-      }
-    }
-
-    if (monthlyBasic === 0 && semiMonthlyBasic === 0 && dailyBasic === 0 && comps.length > 0) {
-      let fallbackMonthly = 0;
-      for (const c of comps) {
-        if (normalizeComponentType(c.Type) !== "ADD") continue;
-        const amt = Number(c.Amount ?? 0);
-        if (!Number.isFinite(amt) || amt === 0) continue;
-        const freq = String(c.Frequency ?? "").trim().toLowerCase();
-        if (amt < 3000 && !freq.includes("semi") && !freq.includes("month")) {
-          dailyBasic += amt;
-        } else {
-          fallbackMonthly += amt;
-        }
-      }
-      monthlyBasic = fallbackMonthly;
-      periodAllowances = 0;
-    }
-
-    let scheduledDays = 0;
-    let workedDays = 0;
-    let totalPenaltyMins = 0;
-    let holidayFactorTotal = 0;
-    let prevWorked = false;
-
-    for (let date = cutoffStart; date <= cutoffEnd; date = addDays(date, 1)) {
-      const schedule = resolveScheduleWindow(emp, date, templatesById, historyByEmp);
-      const dayDisputes = disputesByEmpDate.get(id)?.get(date) ?? [];
-      const isLeave = dayDisputes.some(
-        (r) => String(r.Remarks ?? "").trim().toUpperCase() === "LEAVE"
-      );
-      const correctionRows = dayDisputes.filter(
-        (r) => String(r.Remarks ?? "").trim().toUpperCase() === "CORRECTION"
-      );
-
-      const correctionTimes: string[] = [];
-      for (const row of correctionRows) {
-        for (let i = 1; i <= SLOT_COUNT; i++) {
-          const val = (row as unknown as Record<string, unknown>)[`Time Entry ${i}`];
-          if (val !== null && val !== undefined && String(val).trim() !== "") {
-            correctionTimes.push(String(val));
-          }
-        }
-      }
-
-      const rawTimes = punchesByEmpDate.get(id)?.get(date) ?? [];
-      const sourceTimes = correctionTimes.length > 0 ? correctionTimes : rawTimes;
-      const punches = applyAntiSpamFilter(
-        sourceTimes.map(to24h).filter((t) => t.includes(":")).sort()
-      ).slice(0, SLOT_COUNT);
-
-      if (schedule) scheduledDays += 1;
-      const isWorked = isLeave || punches.length > 0;
-      if (isWorked) workedDays += 1;
-
-      if (schedule && !isLeave && punches.length > 0) {
-        const lateMins = Math.max(
-          0,
-          timeToMinutes(punches[0]) - (schedule.startMinutes + schedule.graceMinutes)
-        );
-        let undertimeMins = 0;
-        if (!schedule.overnight) {
-          undertimeMins = Math.max(
-            0,
-            schedule.endMinutes - timeToMinutes(punches[punches.length - 1])
-          );
-        }
-
-        const customBreak = resolveCustomBreak(id, date, breaksByEmp) ?? {
-          break1Mins: DEFAULT_BREAK1_MINS,
-          break2Mins: DEFAULT_BREAK2_MINS,
-        };
-        let overbreakMins = 0;
-        const breakPairs = [
-          { outIndex: 1, inIndex: 2, allowed: customBreak.break1Mins },
-          { outIndex: 3, inIndex: 4, allowed: customBreak.break2Mins },
-        ];
-        for (const pair of breakPairs) {
-          const outPunch = punches[pair.outIndex];
-          const inPunch = punches[pair.inIndex];
-          if (outPunch === undefined || inPunch === undefined) continue;
-          const over = timeToMinutes(inPunch) - timeToMinutes(outPunch) - pair.allowed;
-          if (over > 0) overbreakMins += over;
-        }
-
-        totalPenaltyMins += lateMins + undertimeMins + overbreakMins;
-      }
-
-      const holiday = holidayByDate.get(date);
-      if (holiday) {
-        const holType = String(holiday.Type ?? "").trim().toLowerCase();
-        if (holType.includes("regular")) {
-          if (punches.length > 0 && !isLeave) holidayFactorTotal += regHolidayPrem;
-          else if (prevWorked) holidayFactorTotal += regHolidayPrem;
-        } else if (holType.includes("special") && punches.length > 0 && !isLeave) {
-          holidayFactorTotal += specHolidayPrem;
-        }
-      }
-      prevWorked = isWorked;
-    }
-
-    const fullCutoffBasic =
-      semiMonthlyBasic > 0
-        ? semiMonthlyBasic
-        : monthlyBasic > 0
-          ? monthlyBasic / 2
-          : dailyBasic * scheduledDays;
-
-    const effectiveDailyRate =
-      dailyBasic > 0
-        ? dailyBasic
-        : monthlyBasic > 0
-          ? monthlyBasic / STANDARD_WORK_DAYS_PER_MONTH
-          : scheduledDays > 0
-            ? fullCutoffBasic / scheduledDays
-            : 0;
-
-    const attendanceRatio =
-      scheduledDays > 0 ? Math.min(1, workedDays / scheduledDays) : workedDays > 0 ? 1 : 0;
-
-    const basic =
-      dailyBasic > 0 ? dailyBasic * workedDays : fullCutoffBasic * attendanceRatio;
-
-    const hourlyRate = effectiveDailyRate / 8;
-    const otHours = otByEmp.get(id) ?? 0;
-    const otPay = otHours * hourlyRate * otMult;
-    const holidayPay = holidayFactorTotal * effectiveDailyRate;
-    const dtrMinuteDeduction = totalPenaltyMins * (hourlyRate / 60);
-
-    const roundedBasic = round2(basic);
-    const roundedHoliday = round2(holidayPay);
-    const roundedOt = round2(otPay);
-    const roundedAllowances = round2(periodAllowances + dailyAllowanceRate * workedDays);
-    const roundedDtrMinDed = round2(dtrMinuteDeduction);
-    const roundedOtherDed = round2(otherDeductions + dailyDeductionRate * workedDays);
-
-    rows.push({
-      employeeId: id,
-      name: formatEmployeeName(emp.Name) || String(id),
-      days: workedDays,
-      scheduledDays,
-      basic: roundedBasic,
-      holidayPay: roundedHoliday,
-      otPay: roundedOt,
-      holidayOt: round2(roundedHoliday + roundedOt),
-      allowances: roundedAllowances,
-      sss: round2(roundedBasic * sssRate),
-      philhealth: round2(roundedBasic * phRate),
-      pagibig: round2(roundedBasic * piRate),
-      lateUtOverbreakMins: totalPenaltyMins,
-      dtrMinuteDeduction: roundedDtrMinDed,
-      otherDeductions: roundedOtherDed,
-      dtrDeduction: round2(roundedDtrMinDed + roundedOtherDed),
-    });
-  }
-
-  return rows;
+  return rows.map((r): DraftRow => ({
+    employeeId: r.employeeId,
+    name: r.name,
+    days: r.days,
+    scheduledDays: r.scheduledDays,
+    basic: r.basic,
+    holidayPay: r.holidayPay,
+    otPay: r.otPay,
+    holidayOt: r.holidayOt,
+    allowances: r.allowances,
+    sss: r.sss,
+    philhealth: r.philhealth,
+    pagibig: r.pagibig,
+    lateUtOverbreakMins: Math.round(r.dtrMinuteDeduction / (r.basic > 0 ? (r.basic / r.days / 8 / 60) : 1) * 100) / 100,
+    dtrMinuteDeduction: r.dtrMinuteDeduction,
+    otherDeductions: r.otherDeductions,
+    dtrDeduction: r.dtrDeduction,
+  }));
 }
 
 async function initPayrollGeneration(): Promise<void> {

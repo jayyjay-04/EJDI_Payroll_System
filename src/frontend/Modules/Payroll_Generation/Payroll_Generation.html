@@ -32,8 +32,9 @@
             <div>
               <h2>Payroll Generation &amp; Computation Engine</h2>
               <p>
-                Live payroll computation using <code>Settings</code> rates, <code>Compensation</code>,
-                <code>Holidays</code>, <code>Overtime</code>, and locking to <code>Generated_Payroll</code>.
+                Live cutoff payroll computation using <code>Settings</code> rates,
+                <code>Compensation</code>, <code>Time_Entries</code>, <code>Holidays</code>,
+                <code>Overtime</code>, and locking to <code>Generated_Payroll</code>.
               </p>
             </div>
             <span class="stage-badge" id="payrollCutoffBadge">—</span>
@@ -48,7 +49,7 @@
             <article class="kpi-box">
               <span class="kpi-label">Gross Earnings</span>
               <strong class="kpi-value" id="grossEarningsKpi">₱0.00</strong>
-              <span class="kpi-sub">Basic + Holiday + OT + Allow.</span>
+              <span class="kpi-sub" id="grossEarningsSub">Basic + Holiday + OT + Allow.</span>
             </article>
             <article class="kpi-box">
               <span class="kpi-label">Total Deductions</span>
@@ -58,7 +59,7 @@
             <article class="kpi-box">
               <span class="kpi-label">Draft Net Pay</span>
               <strong class="kpi-value" id="netPayKpi">₱0.00</strong>
-              <span class="kpi-sub">Ready for verification</span>
+              <span class="kpi-sub" id="netPaySub">Ready for verification</span>
             </article>
           </section>
 
@@ -67,29 +68,29 @@
               <div class="toolbar-left">
                 <div class="panel-title-group">
                   <h3>Draft Payroll Register</h3>
-                  <span class="schema-tag">Employees + Compensation + Settings</span>
+                  <span class="schema-tag">Employees + Compensation + DTR + Settings</span>
+                </div>
+                <div class="toggle-group" aria-label="Statutory Toggles">
+                  <label class="toggle-check">
+                    <input type="checkbox" id="toggleSSS" checked />
+                    <span id="labelSSS">SSS (12.0%)</span>
+                  </label>
+                  <label class="toggle-check">
+                    <input type="checkbox" id="togglePhilHealth" checked />
+                    <span id="labelPhilHealth">PhilHealth (5.0%)</span>
+                  </label>
+                  <label class="toggle-check">
+                    <input type="checkbox" id="togglePagIBIG" checked />
+                    <span id="labelPagIBIG">Pag-IBIG (2.0%)</span>
+                  </label>
                 </div>
                 <input
                   type="search"
                   id="payrollSearch"
-                  class="filter-input"
+                  class="toolbar-input"
                   placeholder="Search ID or Name..."
-                  aria-label="Search payroll register by employee"
+                  aria-label="Search employee ID or name"
                 />
-                <div class="toggle-group" aria-label="Statutory Toggles">
-                  <label class="toggle-check">
-                    <input type="checkbox" id="toggleSSS" checked />
-                    SSS <span id="labelSSS">(—)</span>
-                  </label>
-                  <label class="toggle-check">
-                    <input type="checkbox" id="togglePhilHealth" checked />
-                    PhilHealth <span id="labelPhilHealth">(—)</span>
-                  </label>
-                  <label class="toggle-check">
-                    <input type="checkbox" id="togglePagIBIG" checked />
-                    Pag-IBIG <span id="labelPagIBIG">(—)</span>
-                  </label>
-                </div>
               </div>
               <div class="toolbar-right">
                 <button type="button" class="btn-outline" data-action="recompute-draft">
@@ -109,8 +110,9 @@
                     <th data-sort-key="name" data-sort-type="string">Name</th>
                     <th class="num" data-sort-key="days" data-sort-type="number">Days</th>
                     <th class="num" data-sort-key="basic" data-sort-type="number">Basic Pay</th>
-                    <th class="num" data-sort-key="holidayOt" data-sort-type="number">Holiday / 
-OT</th>
+                    <th class="num" data-sort-key="holidayOt" data-sort-type="number">
+                      Holiday / OT
+                    </th>
                     <th class="num" data-sort-key="allowances" data-sort-type="number">Allowances</th>
                     <th class="num" data-sort-key="statutory" data-sort-type="number">Statutory</th>
                     <th class="num" data-sort-key="dtrDeduction" data-sort-type="number">DTR Ded.</th>
@@ -120,15 +122,26 @@ OT</th>
                 <tbody id="payrollRegisterBody"></tbody>
               </table>
             </div>
-            <div class="pagination-bar">
-              <span class="page-info" id="payrollPageInfo">—</span>
-              <select id="payrollPageSize" class="filter-select page-size-select" aria-label="Payroll rows per page">
-                <option value="10" selected>10</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-              </select>
-              <button type="button" class="btn-outline btn-xs" id="payrollPrev">Prev</button>
-              <button type="button" class="btn-outline btn-xs" id="payrollNext">Next</button>
+
+            <div class="table-pager">
+              <span class="pager-info" id="payrollPageInfo">Page 1 of 1 · 0 rows</span>
+              <div class="pager-controls">
+                <label class="pager-size">
+                  Rows
+                  <select id="payrollPageSize" aria-label="Rows per page">
+                    <option value="10" selected>10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="150">150</option>
+                  </select>
+                </label>
+                <button type="button" class="btn-outline btn-xs" id="payrollPrev" disabled>
+                  Prev
+                </button>
+                <button type="button" class="btn-outline btn-xs" id="payrollNext" disabled>
+                  Next
+                </button>
+              </div>
             </div>
           </section>
 
