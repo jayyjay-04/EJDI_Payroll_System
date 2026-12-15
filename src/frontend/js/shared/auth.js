@@ -4,9 +4,16 @@ const PREVIEW_ROLE_KEY = "ejdi_preview_role";
 const USER_KEY = "ejdi_user";
 const EMP_ID_KEY = "ejdi_employee_id";
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwZTCFk5YqaSoou0OZpcGhYXByzZWBM-UpLswkOqSV8r9l2nkphza0sgMtCjnkERDZ09Q/exec";
+function resolveLoginUrl() {
+    try {
+        return new URL("../../Auth/Login.html", window.location.href).href;
+    }
+    catch {
+        return "../../Auth/Login.html";
+    }
+}
 /**
- * Returns the active authenticated session or null if not logged in.
- * Synchronizes ejdi_preview_role with the verified permission tier.
+ * Returns the active authenticated session or null if logged out.
  */
 export function getSession() {
     try {
@@ -30,22 +37,37 @@ export function getSession() {
     }
 }
 /**
- * Enforces an active login session on protected pages, redirecting to Login.html if absent.
+ * Enforces an active session immediately and on browser Back/Forward restoration.
  */
-export function requireAuth(loginPath = "../../Auth/Login.html") {
-    const session = getSession();
-    if (!session) {
-        window.location.replace(loginPath);
-        throw new Error("Unauthenticated access — redirecting to login.");
-    }
-    return session;
+export function requireAuth(loginPath = resolveLoginUrl()) {
+    const verify = () => {
+        const session = getSession();
+        if (!session) {
+            window.location.replace(loginPath);
+            throw new Error("Unauthenticated access — redirecting to login.");
+        }
+        document.documentElement.style.visibility = "visible";
+        return session;
+    };
+    // Re-check if user clicks the browser Back button after logging out
+    window.addEventListener("pageshow", (event) => {
+        if (event.persisted && !getSession()) {
+            window.location.replace(loginPath);
+        }
+    });
+    return verify();
 }
 /**
- * Invalidates the backend session token, clears sessionStorage, and redirects to Login.html.
+ * Invalidates the server session token, clears sessionStorage, and redirects to Login.html.
  */
-export async function logoutAndRedirect(loginPath = "../../Auth/Login.html") {
+export async function logoutAndRedirect(loginPath = resolveLoginUrl()) {
     try {
         const token = sessionStorage.getItem(TOKEN_KEY) || "";
+        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(ROLE_KEY);
+        sessionStorage.removeItem(PREVIEW_ROLE_KEY);
+        sessionStorage.removeItem(USER_KEY);
+        sessionStorage.removeItem(EMP_ID_KEY);
         if (token) {
             await fetch(GAS_URL, {
                 method: "POST",
@@ -53,11 +75,6 @@ export async function logoutAndRedirect(loginPath = "../../Auth/Login.html") {
                 body: JSON.stringify({ action: "logout", token }),
             }).catch(() => undefined);
         }
-        sessionStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(ROLE_KEY);
-        sessionStorage.removeItem(PREVIEW_ROLE_KEY);
-        sessionStorage.removeItem(USER_KEY);
-        sessionStorage.removeItem(EMP_ID_KEY);
     }
     catch {
         /* Ignore storage errors */

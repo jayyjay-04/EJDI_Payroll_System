@@ -1,4 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
+import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders, SortDirection, SortType } from "../../shared/tableSort.js";
 import {
   computePayrollEngine,
@@ -1059,5 +1060,6 @@ async function initReportsPayslips(): Promise<void> {
   await reload();
 }
 
+requireAuth();
 void initReportsPayslips();
 initTheme();

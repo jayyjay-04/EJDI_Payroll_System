@@ -1,4 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
+import { requireAuth } from "../../shared/auth.js";
 import {
   computePayrollEngine,
   computeCutoffTotals,
@@ -641,4 +642,5 @@ async function initLandingPage(): Promise<void> {
 }
 
 initTheme();
+requireAuth();
 void initLandingPage();

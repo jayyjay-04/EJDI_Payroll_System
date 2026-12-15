@@ -1,4 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
+import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCurrentCutoffKey, round2, getRateSetting, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
@@ -476,5 +477,6 @@ async function initPayrollGeneration() {
     });
     await reload();
 }
+requireAuth();
 void initPayrollGeneration();
 initTheme();

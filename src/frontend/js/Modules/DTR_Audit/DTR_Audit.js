@@ -1,4 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
+import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { formatEmployeeName, normalizeDate, normalizeTime24, normalizeTimestamp, } from "../../shared/dateUtils.js";
 import { initTheme } from "../../shared/theme.js";
@@ -1488,5 +1489,6 @@ async function initDtrAudit() {
     setupControls();
     await reload();
 }
+requireAuth();
 void initDtrAudit();
 initTheme();

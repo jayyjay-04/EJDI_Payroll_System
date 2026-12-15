@@ -1,4 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
+import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders, SortDirection, SortType } from "../../shared/tableSort.js";
 import {
   formatEmployeeName,
@@ -1819,5 +1820,6 @@ async function initDtrAudit(): Promise<void> {
   await reload();
 }
 
+requireAuth();
 void initDtrAudit();
 initTheme();

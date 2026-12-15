@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DTR Audit &amp; Disputes | EJDI Payroll System</title>
+    <script>
+      (function () {
+        if (!sessionStorage.getItem("ejdi_token") || !sessionStorage.getItem("ejdi_role")) {
+          document.documentElement.style.visibility = "hidden";
+          window.location.replace("../../Auth/Login.html");
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="../../Sidebar/Sidebar.css" />
     <link rel="stylesheet" href="../../Header/Header.css" />
     <link rel="stylesheet" href="DTR_Audit.css" />
@@ -254,7 +262,7 @@
       </div>
     </div>
 
-    <script src="../../js/Sidebar/Sidebar.js"></script>
+    <script type="module" src="../../js/Sidebar/Sidebar.js"></script>
     <script src="../../js/Header/Header.js"></script>
     <script type="module" src="../../js/Modules/DTR_Audit/DTR_Audit.js"></script>
   </body>

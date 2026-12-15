@@ -1,4 +1,4 @@
-"use strict";
+import { logoutAndRedirect } from "../shared/auth.js";
 (() => {
     const FALLBACK_SIDEBAR_HTML = `
     <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
@@ -46,16 +46,15 @@
         const logoutLink = container.querySelector("#sidebarLogout");
         if (logoutLink && basePath) {
             logoutLink.setAttribute("href", `${basePath}/Auth/Login.html`);
-            logoutLink.addEventListener("click", () => {
+            logoutLink.addEventListener("click", (event) => {
+                event.preventDefault();
                 try {
-                    sessionStorage.removeItem("ejdi_role");
-                    sessionStorage.removeItem("ejdi_user");
                     sessionStorage.removeItem("ejdi_period");
-                    sessionStorage.removeItem("ejdi_preview_role");
                 }
                 catch {
-                    return;
+                    /* Ignore storage errors */
                 }
+                void logoutAndRedirect(`${basePath}/Auth/Login.html`);
             });
         }
         navItems.forEach((item) => {

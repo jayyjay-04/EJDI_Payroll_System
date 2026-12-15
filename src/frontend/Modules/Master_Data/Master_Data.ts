@@ -1,4 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
+import { requireAuth } from "../../shared/auth.js";
 import {
   formatEmployeeName,
   normalizeComponentType,
@@ -1491,5 +1492,6 @@ async function initMasterData(): Promise<void> {
   await loadAllStage1Tables(false);
 }
 
+requireAuth();
 void initMasterData();
 initTheme();

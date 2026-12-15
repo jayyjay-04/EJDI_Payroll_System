@@ -1,4 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
+import { requireAuth } from "../../shared/auth.js";
 import { formatEmployeeName, normalizeComponentType, normalizeDate, normalizeTimestamp, } from "../../shared/dateUtils.js";
 import { bindSortableHeaders, sortRows } from "../../shared/tableSort.js";
 import { initTheme } from "../../shared/theme.js";
@@ -1245,5 +1246,6 @@ async function initMasterData() {
     bindStage1Actions();
     await loadAllStage1Tables(false);
 }
+requireAuth();
 void initMasterData();
 initTheme();
