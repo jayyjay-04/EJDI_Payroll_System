@@ -1,11 +1,11 @@
 import { fetchSheetTable, postSheetMutation } from "./sheetsApi.js";
 import { normalizeTimestamp } from "./dateUtils.js";
+import { logoutAndRedirect } from "./auth.js";
 const DB_NAME = "ejdi_payroll_cache_db";
 const STORE_NAME = "tables";
 /**
  * Client-side cache and Google Sheets synchronization store backed by an
- * in-memory Map and IndexedDB for persistent, quota-safe storage of all
- * 15 sheets including the 18,817-row Time_Entries table.
+ * in-memory Map and IndexedDB for persistent, quota-safe storage.
  */
 class PayrollStoreManager {
     constructor() {
@@ -13,9 +13,6 @@ class PayrollStoreManager {
         this.pendingTimestamps = null;
         this.pendingFetches = new Map();
     }
-    /**
-     * Opens (or creates) the IndexedDB database and ensures the tables object store exists.
-     */
     openIndexedDB() {
         return new Promise((resolve, reject) => {
             const request = indexedDB.open(DB_NAME, 1);
@@ -29,9 +26,6 @@ class PayrollStoreManager {
             };
         });
     }
-    /**
-     * Reads a cached table entry from IndexedDB by table name.
-     */
     async readFromIndexedDB(tableName) {
         try {
             const db = await this.openIndexedDB();
@@ -50,9 +44,6 @@ class PayrollStoreManager {
             return null;
         }
     }
-    /**
-     * Writes a cached table entry to IndexedDB by table name.
-     */
     async writeToIndexedDB(tableName, entry) {
         try {
             const db = await this.openIndexedDB();
@@ -68,9 +59,6 @@ class PayrollStoreManager {
             /* Ignore IndexedDB write failures in restricted contexts */
         }
     }
-    /**
-     * Deletes a cached table entry from IndexedDB by table name.
-     */
     async deleteFromIndexedDB(tableName) {
         try {
             const db = await this.openIndexedDB();
@@ -86,10 +74,6 @@ class PayrollStoreManager {
             /* Ignore IndexedDB delete failures in restricted contexts */
         }
     }
-    /**
-     * Fetches the Updates sheet once to obtain the latest remote timestamp per table,
-     * deduplicating concurrent callers behind a single in-flight Promise.
-     */
     async fetchRemoteTimestamps() {
         if (this.pendingTimestamps) {
             return this.pendingTimestamps;
@@ -111,19 +95,11 @@ class PayrollStoreManager {
         })();
         return this.pendingTimestamps;
     }
-    /**
-     * Persists a table payload and its Updates timestamp to RAM and IndexedDB.
-     */
     saveToCache(tableName, rows, timestamp) {
         const entry = { timestamp, rows };
         this.memoryCache.set(tableName, entry);
         void this.writeToIndexedDB(tableName, entry);
     }
-    /**
-     * Returns rows for the requested sheet tab using a stale-while-revalidate strategy.
-     * Cached rows (RAM or IndexedDB) render immediately; remote timestamp verification
-     * happens in the background and triggers onRevalidated only when the timestamp changed.
-     */
     async getTable(tableName, options = {}) {
         const { forceRefresh = false, onRevalidated } = options;
         if (!forceRefresh) {
@@ -153,10 +129,6 @@ class PayrollStoreManager {
         this.pendingFetches.set(tableName, request);
         return request;
     }
-    /**
-     * Background revalidation: compares the remote timestamp against the cached timestamp
-     * and fetches fresh rows only when they differ, then invokes onRevalidated.
-     */
     async revalidateInBackground(tableName, cachedTimestamp, onRevalidated) {
         try {
             const timestamps = await this.fetchRemoteTimestamps();
@@ -164,7 +136,7 @@ class PayrollStoreManager {
             if (remoteTs && remoteTs !== cachedTimestamp) {
                 const freshRows = await fetchSheetTable(tableName);
                 this.saveToCache(tableName, freshRows, remoteTs);
-                onRevalidated(freshRows);
+                onRevalidated?.(freshRows);
             }
         }
         catch {
@@ -172,16 +144,24 @@ class PayrollStoreManager {
         }
     }
     /**
-     * Mutates a Google Sheet tab via Apps Script and refreshes the local cache timestamp.
+     * Mutates a Google Sheet tab via Apps Script with the active session token
+     * and invalidates the local cache for that table.
      */
     async mutateTable(payload) {
-        const result = await postSheetMutation(payload);
-        this.invalidateTable(payload.table);
-        return result;
+        const token = sessionStorage.getItem("ejdi_token") || "";
+        try {
+            const result = await postSheetMutation({ ...payload, token });
+            this.invalidateTable(payload.table);
+            return result;
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg.includes("UNAUTHORIZED:")) {
+                void logoutAndRedirect();
+            }
+            throw err;
+        }
     }
-    /**
-     * Clears cached data for a specific table from RAM and IndexedDB.
-     */
     invalidateTable(tableName) {
         this.memoryCache.delete(tableName);
         void this.deleteFromIndexedDB(tableName);

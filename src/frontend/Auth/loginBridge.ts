@@ -1,15 +1,20 @@
-import { PayrollStore } from "../shared/store.js";
-
-export interface AccessRecord {
-  TimeStamp: string;
-  Access: "Admin" | "Manager" | "Dev" | string;
-  Email: string;
-  "Employee ID"?: string;
-  Password?: string;
-}
+import { initTheme } from "../shared/theme.js";
 
 interface GoogleCredentialResponse {
   credential?: string;
+}
+
+interface LoginApiResponse {
+  ok: boolean;
+  authorized?: boolean;
+  found?: boolean;
+  autoAuthorized?: boolean;
+  token?: string;
+  role?: string;
+  permission?: "FINANCE" | "HR";
+  email?: string;
+  employeeId?: number | null;
+  error?: string;
 }
 
 declare global {
@@ -30,6 +35,8 @@ declare global {
 }
 
 const LANDING_URL = "../Dashboard/Landing_Page/Landing_Page.html";
+const GAS_URL =
+  "https://script.google.com/macros/s/AKfycbxE9_fxaI-tnj6PWQa1Rbfhq0zc2QOhMF9JnjONtHPcoIHxH4XOyXauXrEZwVdXqvWNtQ/exec";
 
 /**
  * Decodes the email claim from a Google Identity Services JWT credential payload.
@@ -53,14 +60,28 @@ function parseJwtEmail(token: string): string {
 }
 
 /**
- * Persists the authenticated user session and redirects to the Executive Dashboard.
+ * Persists the verified session token and RBAC permissions, then redirects to the Dashboard.
  */
-function createSessionAndRedirect(role: string, emailOrId: string, remember: boolean): void {
+function createSessionAndRedirect(
+  session: {
+    token: string;
+    role: string;
+    permission: "FINANCE" | "HR";
+    email: string;
+    employeeId?: number | null;
+  },
+  remember: boolean
+): void {
   try {
-    sessionStorage.setItem("ejdi_role", role);
-    sessionStorage.setItem("ejdi_user", emailOrId);
+    sessionStorage.setItem("ejdi_token", session.token);
+    sessionStorage.setItem("ejdi_role", session.role);
+    sessionStorage.setItem("ejdi_preview_role", session.permission);
+    sessionStorage.setItem("ejdi_user", session.email);
+    if (session.employeeId != null) {
+      sessionStorage.setItem("ejdi_employee_id", String(session.employeeId));
+    }
     if (remember) {
-      localStorage.setItem("ejdi_remember_user", emailOrId);
+      localStorage.setItem("ejdi_remember_user", session.email);
     } else {
       localStorage.removeItem("ejdi_remember_user");
     }
@@ -71,7 +92,7 @@ function createSessionAndRedirect(role: string, emailOrId: string, remember: boo
 }
 
 /**
- * Initializes the Login page with Access sheet verification and Google account detection.
+ * Initializes the Login page with server-side credential verification and Google account detection.
  */
 async function initLoginBridge(): Promise<void> {
   const form = document.getElementById("loginForm") as HTMLFormElement | null;
@@ -82,6 +103,7 @@ async function initLoginBridge(): Promise<void> {
   const forgotLink = document.getElementById("forgotLink") as HTMLAnchorElement | null;
   const rememberCheckbox = document.getElementById("remember") as HTMLInputElement | null;
   const formMessage = document.getElementById("formMessage") as HTMLElement | null;
+  const submitBtn = form?.querySelector<HTMLButtonElement>('button[type="submit"]') ?? null;
 
   if (
     !form ||
@@ -95,56 +117,65 @@ async function initLoginBridge(): Promise<void> {
     return;
   }
 
-  let accessRecords: AccessRecord[] = [];
-  let googleLockedRecord: AccessRecord | null = null;
+  let lockedRole = "";
 
-  /**
-   * Displays a status or error message on the login form.
-   */
   const showMessage = (text: string, isError = false): void => {
     formMessage.className = isError ? "form-message error" : "form-message";
     formMessage.textContent = text;
   };
 
   /**
-   * Evaluates a detected Google email against the Access sheet and applies Admin bypass or Manager/Dev lock.
+   * Evaluates a detected Google email on the server and applies Admin bypass or Manager/Dev lock.
    */
-  const applyGoogleEmailPolicy = (detectedEmail: string): void => {
+  const applyGoogleEmailPolicy = async (detectedEmail: string): Promise<void> => {
     const normalized = detectedEmail.trim().toLowerCase();
     if (!normalized) return;
 
-    const match = accessRecords.find(
-      (rec) => String(rec.Email ?? "").trim().toLowerCase() === normalized
-    );
+    showMessage(`Verifying Google account (${normalized})...`);
+    try {
+      const response = await fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "verifyGoogleEmail", email: normalized }),
+      });
+      const result = (await response.json()) as LoginApiResponse;
 
-    if (!match) {
-      showMessage(
-        `Unauthorized Google account (${detectedEmail}). Access is restricted to registered EJDI personnel.`,
-        true
-      );
-      window.alert(`Unauthorized account: ${detectedEmail} is not registered in the Access sheet.`);
-      return;
+      if (!result.ok || !result.found) {
+        showMessage(
+          `Unauthorized Google account (${detectedEmail}). Access is restricted to registered EJDI personnel.`,
+          true
+        );
+        window.alert(`Unauthorized account: ${detectedEmail} is not registered in the Access sheet.`);
+        return;
+      }
+
+      if (result.autoAuthorized && result.token && result.role && result.permission && result.email) {
+        showMessage(`Admin verified (${result.email}). Entering EJDI Payroll System...`);
+        createSessionAndRedirect(
+          {
+            token: result.token,
+            role: result.role,
+            permission: result.permission,
+            email: result.email,
+            employeeId: result.employeeId,
+          },
+          Boolean(rememberCheckbox?.checked)
+        );
+        return;
+      }
+
+      if (result.role && result.email) {
+        lockedRole = result.role;
+        roleSelect.value = result.role;
+        roleSelect.disabled = true;
+        usernameInput.value = result.email;
+        usernameInput.readOnly = true;
+        showMessage(`Google account detected (${result.role}). Enter your password to continue.`);
+        passwordInput.focus();
+      }
+    } catch {
+      showMessage("Unable to verify Google account with server.", true);
     }
-
-    const role = String(match.Access ?? "").trim();
-    if (role === "Admin") {
-      showMessage(`Admin verified (${match.Email}). Entering EJDI Payroll System...`);
-      createSessionAndRedirect("Admin", match.Email, Boolean(rememberCheckbox?.checked));
-      return;
-    }
-
-    if (role === "Manager" || role === "Dev") {
-      googleLockedRecord = match;
-      roleSelect.value = role;
-      roleSelect.disabled = true;
-      usernameInput.value = match.Email;
-      usernameInput.readOnly = true;
-      showMessage(`Google account detected (${role}). Enter your password to continue.`);
-      passwordInput.focus();
-      return;
-    }
-
-    showMessage(`Unsupported access role "${role}" for ${detectedEmail}.`, true);
   };
 
   togglePasswordBtn.addEventListener("click", () => {
@@ -169,13 +200,6 @@ async function initLoginBridge(): Promise<void> {
     /* Ignore storage read errors */
   }
 
-  try {
-    accessRecords = await PayrollStore.getTable<AccessRecord>("Access");
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unable to connect to Access sheet.";
-    showMessage(message, true);
-  }
-
   const googleClientId = document.body.dataset.googleClientId || "";
   if (googleClientId && window.google?.accounts?.id) {
     window.google.accounts.id.initialize({
@@ -185,7 +209,7 @@ async function initLoginBridge(): Promise<void> {
         if (response.credential) {
           const email = parseJwtEmail(response.credential);
           if (email) {
-            applyGoogleEmailPolicy(email);
+            void applyGoogleEmailPolicy(email);
           }
         }
       },
@@ -195,7 +219,7 @@ async function initLoginBridge(): Promise<void> {
 
   form.addEventListener("submit", async (event: SubmitEvent) => {
     event.preventDefault();
-    const role = (googleLockedRecord?.Access || roleSelect.value).trim();
+    const role = (lockedRole || roleSelect.value).trim();
     const identifier = usernameInput.value.trim().toLowerCase();
     const password = passwordInput.value;
 
@@ -207,37 +231,43 @@ async function initLoginBridge(): Promise<void> {
       return;
     }
 
-    if (accessRecords.length === 0) {
-      try {
-        accessRecords = await PayrollStore.getTable<AccessRecord>("Access", {
-          forceRefresh: true,
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Failed to load Access table.";
-        showMessage(message, true);
+    if (submitBtn) submitBtn.disabled = true;
+    showMessage("Verifying credentials...");
+
+    try {
+      const response = await fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "verifyLogin", role, email: identifier, password }),
+      });
+      const result = (await response.json()) as LoginApiResponse;
+
+      if (!result.ok || !result.authorized || !result.token || !result.role || !result.permission || !result.email) {
+        showMessage("Invalid credentials. Please retry.", true);
+        passwordInput.focus();
         return;
       }
-    }
 
-    const response = await fetch("https://script.google.com/macros/s/AKfycbxE9_fxaI-tnj6PWQa1Rbfhq0zc2QOhMF9JnjONtHPcoIHxH4XOyXauXrEZwVdXqvWNtQ/exec", {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "verifyLogin", role, email: identifier, password }),
-    });
-    const result = await response.json();
-    if (!result.ok || !result.authorized) {
-      showMessage("Invalid credentials. Please retry.", true);
-      passwordInput.focus();
-      return;
+      showMessage(`Verified (${result.role}). Entering EJDI Payroll System...`);
+      window.setTimeout(() => {
+        createSessionAndRedirect(
+          {
+            token: result.token!,
+            role: result.role!,
+            permission: result.permission!,
+            email: result.email!,
+            employeeId: result.employeeId,
+          },
+          Boolean(rememberCheckbox?.checked)
+        );
+      }, 250);
+    } catch {
+      showMessage("Connection error while verifying credentials. Please try again.", true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-    showMessage(`Verified (${result.role}). Entering EJDI Payroll System...`);
-    window.setTimeout(() => {
-      createSessionAndRedirect(result.role, result.email, Boolean(rememberCheckbox?.checked));
-    }, 250);
   });
 }
 
 void initLoginBridge();
-
-import { initTheme } from "../shared/theme.js";
 initTheme();

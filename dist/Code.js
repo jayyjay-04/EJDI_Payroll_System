@@ -1,4 +1,37 @@
 "use strict";
+const SESSION_TTL_SECONDS = 21600; // 6 hours
+const WRITE_ALLOWED_ROLES = ["Admin", "Dev", "FINANCE"];
+/**
+ * Maps Access sheet roles (Admin, Dev, Manager) to frontend permission tiers.
+ */
+function mapRoleToPermission(role) {
+    return WRITE_ALLOWED_ROLES.indexOf(role) !== -1 ? "FINANCE" : "HR";
+}
+/**
+ * Generates a short-lived session token stored in ScriptCache.
+ */
+function createSessionToken(session) {
+    const token = Utilities.getUuid();
+    CacheService.getScriptCache().put(`session_${token}`, JSON.stringify(session), SESSION_TTL_SECONDS);
+    return token;
+}
+/**
+ * Resolves and validates a client session token from ScriptCache.
+ */
+function getSessionFromToken(token) {
+    const rawToken = String(token !== null && token !== void 0 ? token : "").trim();
+    if (!rawToken)
+        return null;
+    const cached = CacheService.getScriptCache().get(`session_${rawToken}`);
+    if (!cached)
+        return null;
+    try {
+        return JSON.parse(cached);
+    }
+    catch {
+        return null;
+    }
+}
 /**
  * Formats a Date as Asia/Manila wall time (YYYY-MM-DD HH:mm:ss) for spreadsheet timestamp columns.
  */
@@ -34,6 +67,7 @@ function sheetToRows(sheet) {
 }
 /**
  * Handles getTable and getAll read requests as JSON row payloads.
+ * Blocks direct GET access to the Access sheet so passwords are never exposed.
  */
 function handleSheetReadRequest(e) {
     var _a, _b;
@@ -46,6 +80,8 @@ function handleSheetReadRequest(e) {
         if (action === "getAll") {
             const data = {};
             ss.getSheets().forEach((sheet) => {
+                if (sheet.getName() === "Access")
+                    return;
                 data[sheet.getName()] = sheetToRows(sheet);
             });
             output.setContent(JSON.stringify({ ok: true, data }));
@@ -54,6 +90,10 @@ function handleSheetReadRequest(e) {
         const table = String((_d = (_b = e.parameter) === null || _b === void 0 ? void 0 : _b.table) !== null && _d !== void 0 ? _d : "").trim();
         if (!table) {
             output.setContent(JSON.stringify({ ok: false, error: "Missing table" }));
+            return output;
+        }
+        if (table === "Access") {
+            output.setContent(JSON.stringify({ ok: false, error: "Access denied" }));
             return output;
         }
         const sheet = ss.getSheetByName(table);
@@ -131,6 +171,8 @@ function applySheetMutation(payload) {
     const table = String((_a = payload.table) !== null && _a !== void 0 ? _a : "").trim();
     if (!table)
         return { ok: false, error: "Missing table" };
+    if (table === "Access")
+        return { ok: false, error: "Access table is protected" };
     const sheet = ss.getSheetByName(table);
     if (!sheet)
         return { ok: false, error: `Sheet not found: ${table}` };
@@ -268,7 +310,7 @@ function onEdit(e) {
     if (!sheet)
         return;
     const tableName = sheet.getName();
-    if (tableName === "Updates" || tableName === "Logs")
+    if (tableName === "Updates" || tableName === "Logs" || tableName === "Access")
         return;
     const updatesSheet = e.source.getSheetByName("Updates");
     if (!updatesSheet)
@@ -309,14 +351,15 @@ function onEdit(e) {
     }
 }
 /**
- * Server-side entry point for client POST mutations and login verification.
+ * Server-side entry point for authentication, session management, and RBAC-guarded mutations.
  */
 function doPost(e) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
     const output = ContentService.createTextOutput();
     output.setMimeType(ContentService.MimeType.JSON);
     try {
         const payload = JSON.parse(e.postData.contents || "{}");
+        // 1. Credential verification (Role + Email/Employee ID + Password)
         if (payload.action === "verifyLogin") {
             const ss = SpreadsheetApp.getActiveSpreadsheet();
             const accessSheet = ss.getSheetByName("Access");
@@ -331,26 +374,92 @@ function doPost(e) {
             const empIdCol = header.indexOf("Employee ID");
             const passCol = header.indexOf("Password");
             const role = String((_a = payload.role) !== null && _a !== void 0 ? _a : "").trim();
-            const email = String((_b = payload.email) !== null && _b !== void 0 ? _b : "").trim().toLowerCase();
+            const identifier = String((_b = payload.email) !== null && _b !== void 0 ? _b : "").trim().toLowerCase();
             const password = String((_c = payload.password) !== null && _c !== void 0 ? _c : "");
-            let authorized = false;
-            let employeeId = null;
             for (let i = 1; i < values.length; i++) {
                 const rowRole = String((_d = values[i][accessCol]) !== null && _d !== void 0 ? _d : "").trim();
                 const rowEmail = String((_e = values[i][emailCol]) !== null && _e !== void 0 ? _e : "").trim().toLowerCase();
-                const rowPass = String((_f = values[i][passCol]) !== null && _f !== void 0 ? _f : "");
-                if (password.length > 0 && rowRole === role && rowEmail === email && rowPass === password) {
-                    authorized = true;
+                const rowEmpId = String((_f = values[i][empIdCol]) !== null && _f !== void 0 ? _f : "").trim().toLowerCase();
+                const rowPass = String((_g = values[i][passCol]) !== null && _g !== void 0 ? _g : "");
+                const idMatches = identifier === rowEmail || (rowEmpId !== "" && identifier === rowEmpId);
+                if (password.length > 0 && rowRole === role && idMatches && rowPass === password) {
                     const rawEmp = values[i][empIdCol];
-                    employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
-                    break;
+                    const employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
+                    const permission = mapRoleToPermission(rowRole);
+                    const session = {
+                        role: rowRole,
+                        permission,
+                        email: String((_h = values[i][emailCol]) !== null && _h !== void 0 ? _h : identifier).trim(),
+                        employeeId,
+                    };
+                    const token = createSessionToken(session);
+                    output.setContent(JSON.stringify({ ok: true, authorized: true, token, ...session }));
+                    return output;
                 }
             }
-            output.setContent(JSON.stringify({ ok: true, authorized, role, email: payload.email, employeeId }));
+            output.setContent(JSON.stringify({ ok: true, authorized: false }));
             return output;
         }
+        // 2. Google Identity email verification (Admin auto-login, Manager/Dev password lock)
+        if (payload.action === "verifyGoogleEmail") {
+            const ss = SpreadsheetApp.getActiveSpreadsheet();
+            const accessSheet = ss.getSheetByName("Access");
+            if (!accessSheet) {
+                output.setContent(JSON.stringify({ ok: false, error: "Access sheet missing" }));
+                return output;
+            }
+            const email = String((_j = payload.email) !== null && _j !== void 0 ? _j : "").trim().toLowerCase();
+            const rows = sheetToRows(accessSheet);
+            const match = rows.find((r) => { var _a; return String((_a = r["Email"]) !== null && _a !== void 0 ? _a : "").trim().toLowerCase() === email; });
+            if (!match) {
+                output.setContent(JSON.stringify({ ok: true, found: false }));
+                return output;
+            }
+            const rowRole = String((_k = match["Access"]) !== null && _k !== void 0 ? _k : "").trim();
+            const rawEmp = match["Employee ID"];
+            const employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
+            const permission = mapRoleToPermission(rowRole);
+            if (rowRole === "Admin") {
+                const session = {
+                    role: rowRole,
+                    permission,
+                    email: String((_l = match["Email"]) !== null && _l !== void 0 ? _l : email).trim(),
+                    employeeId,
+                };
+                const token = createSessionToken(session);
+                output.setContent(JSON.stringify({ ok: true, found: true, autoAuthorized: true, token, ...session }));
+                return output;
+            }
+            output.setContent(JSON.stringify({
+                ok: true,
+                found: true,
+                autoAuthorized: false,
+                role: rowRole,
+                email: String((_m = match["Email"]) !== null && _m !== void 0 ? _m : email).trim(),
+            }));
+            return output;
+        }
+        // 3. Session logout
+        if (payload.action === "logout") {
+            const rawToken = String((_o = payload.token) !== null && _o !== void 0 ? _o : "").trim();
+            if (rawToken) {
+                CacheService.getScriptCache().remove(`session_${rawToken}`);
+            }
+            output.setContent(JSON.stringify({ ok: true }));
+            return output;
+        }
+        // 4. RBAC-guarded table mutations
         if (payload.action === "appendRow" || payload.action === "updateRow" || payload.action === "replaceTable") {
-            const table = String((_g = payload.table) !== null && _g !== void 0 ? _g : "");
+            const session = getSessionFromToken(payload.token);
+            if (!session) {
+                output.setContent(JSON.stringify({ ok: false, error: "UNAUTHORIZED: Session expired. Please log in again." }));
+                return output;
+            }
+            const table = String((_p = payload.table) !== null && _p !== void 0 ? _p : "");
+            if (table !== "Logs" && session.permission !== "FINANCE") {
+                output.setContent(JSON.stringify({ ok: false, error: `FORBIDDEN: ${session.role} role has read-only access.` }));
+                return output;
+            }
             const guarded = ["Time_Entries", "TimeEntry_Dispute", "Overtime"];
             if (guarded.indexOf(table) !== -1) {
                 const freezeCheck = isCutoffLocked(payload);
@@ -361,10 +470,10 @@ function doPost(e) {
             }
             const applied = applySheetMutation(payload);
             if (!applied.ok) {
-                output.setContent(JSON.stringify({ ok: false, error: (_h = applied.error) !== null && _h !== void 0 ? _h : "Mutation failed" }));
+                output.setContent(JSON.stringify({ ok: false, error: (_q = applied.error) !== null && _q !== void 0 ? _q : "Mutation failed" }));
                 return output;
             }
-            stampUpdatesTable(table, String((_j = payload.updatedBy) !== null && _j !== void 0 ? _j : "System"));
+            stampUpdatesTable(table, `${session.email} (${session.role})`);
             output.setContent(JSON.stringify({ ok: true, timestamp: formatManilaTimestamp(new Date()) }));
             return output;
         }

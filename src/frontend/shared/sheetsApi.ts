@@ -40,6 +40,7 @@ export async function postSheetMutation(payload: {
   keyColumn?: string;
   keyValue?: string | number;
   updatedBy?: string;
+  token?: string;
 }): Promise<{ ok: boolean; timestamp: string }> {
   const res = await fetch(APPS_SCRIPT_URL, {
     method: "POST",
