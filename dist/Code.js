@@ -33,6 +33,46 @@ function getSessionFromToken(token) {
     }
 }
 /**
+ * Computes the SHA-256 digest of a string as a lowercase 64-character hex string.
+ */
+function sha256Hex(input) {
+    const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, input, Utilities.Charset.UTF_8);
+    return digest
+        .map((byte) => (byte & 0xff).toString(16).padStart(2, "0"))
+        .join("");
+}
+/**
+ * One-time migration utility: replaces every plaintext password in the Access
+ * sheet with its SHA-256 hex digest. Safe to re-run; cells that already hold a
+ * 64-character hex digest are left unchanged. Run this from the Apps Script
+ * editor before deploying a backend build that expects hashed passwords.
+ */
+function hashExistingAccessPasswords() {
+    var _a;
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const accessSheet = ss.getSheetByName("Access");
+    if (!accessSheet)
+        return;
+    const lastRow = accessSheet.getLastRow();
+    if (lastRow < 2)
+        return;
+    const headers = (accessSheet.getRange(1, 1, 1, accessSheet.getLastColumn()).getValues()[0] || []).map((h) => String(h !== null && h !== void 0 ? h : "").trim());
+    const passCol = headers.indexOf("Password");
+    if (passCol === -1)
+        return;
+    const range = accessSheet.getRange(2, passCol + 1, lastRow - 1, 1);
+    const values = range.getValues();
+    for (let i = 0; i < values.length; i++) {
+        const cell = String((_a = values[i][0]) !== null && _a !== void 0 ? _a : "");
+        if (!cell.trim())
+            continue;
+        if (/^[a-f0-9]{64}$/i.test(cell.trim()))
+            continue;
+        values[i][0] = sha256Hex(cell);
+    }
+    range.setValues(values);
+}
+/**
  * Formats a Date as Asia/Manila wall time (YYYY-MM-DD HH:mm:ss) for spreadsheet timestamp columns.
  */
 function formatManilaTimestamp(date) {
@@ -376,13 +416,14 @@ function doPost(e) {
             const role = String((_a = payload.role) !== null && _a !== void 0 ? _a : "").trim();
             const identifier = String((_b = payload.email) !== null && _b !== void 0 ? _b : "").trim().toLowerCase();
             const password = String((_c = payload.password) !== null && _c !== void 0 ? _c : "");
+            const hashedPassword = password.length > 0 ? sha256Hex(password) : "";
             for (let i = 1; i < values.length; i++) {
                 const rowRole = String((_d = values[i][accessCol]) !== null && _d !== void 0 ? _d : "").trim();
                 const rowEmail = String((_e = values[i][emailCol]) !== null && _e !== void 0 ? _e : "").trim().toLowerCase();
                 const rowEmpId = String((_f = values[i][empIdCol]) !== null && _f !== void 0 ? _f : "").trim().toLowerCase();
                 const rowPass = String((_g = values[i][passCol]) !== null && _g !== void 0 ? _g : "");
                 const idMatches = identifier === rowEmail || (rowEmpId !== "" && identifier === rowEmpId);
-                if (password.length > 0 && rowRole === role && idMatches && rowPass === password) {
+                if (password.length > 0 && rowRole === role && idMatches && hashedPassword === rowPass.toLowerCase()) {
                     const rawEmp = values[i][empIdCol];
                     const employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
                     const permission = mapRoleToPermission(rowRole);
