@@ -116,16 +116,6 @@ interface ScheduleWindow {
 }
 
 /**
- * Client-side demo state overlay persisted under ejdi_demo_state.
- */
-interface DemoStateOverlay {
-  employees?: EmployeeRow[];
-  timeEntries?: TimeEntryRow[];
-  disputes?: DisputeRow[];
-  overtime?: OvertimeRow[];
-}
-
-/**
  * One evaluated employee-day in the audit queue.
  */
 interface AuditRow {
@@ -181,7 +171,6 @@ const DEFAULT_SHIFT_WINDOW: ScheduleWindow = {
 };
 const DEFAULT_BREAK1_MINS = 60;
 const DEFAULT_BREAK2_MINS = 20;
-const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
 const ROLE_STORAGE_KEY = "ejdi_preview_role";
 const LEGACY_ROLE_STORAGE_KEY = "ejdi_role";
@@ -457,37 +446,23 @@ function getActiveRole(): "FINANCE" | "HR" {
 }
 
 /**
+ * Returns the active user identifier for Updates sheet audit stamps.
+ */
+function getUpdatedBy(): string {
+  try {
+    return sessionStorage.getItem("ejdi_user") || getActiveRole();
+  } catch {
+    return "System";
+  }
+}
+
+/**
  * Reads a numeric Settings parameter, falling back when the row or value is absent.
  */
 function getSettingNumber(settings: SettingRow[], key: string, fallback: number): number {
   const row = settings.find((s) => String(s.Parameter).trim() === key);
   const value = row ? Number(row.Value) : NaN;
   return Number.isFinite(value) ? value : fallback;
-}
-
-/**
- * Reads any client-side demo state overlay saved in localStorage.
- */
-function readDemoOverlay(): DemoStateOverlay {
-  try {
-    const raw = localStorage.getItem(DEMO_STATE_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw) as DemoStateOverlay;
-  } catch {
-    return {};
-  }
-}
-
-/**
- * Merges and persists partial state updates into localStorage under ejdi_demo_state.
- */
-function writeDemoOverlay(patch: DemoStateOverlay): void {
-  try {
-    const existing = readDemoOverlay();
-    localStorage.setItem(DEMO_STATE_KEY, JSON.stringify({ ...existing, ...patch }));
-  } catch {
-    return;
-  }
 }
 
 /**
@@ -1311,9 +1286,9 @@ async function initDtrAudit(): Promise<void> {
   };
 
   /**
-   * Saves the dispute modal form into demo state and refreshes all tabs.
+   * Saves the dispute modal form directly to Google Sheets TimeEntry_Dispute and refreshes.
    */
-  const saveDisputeForm = (data: FormData): void => {
+  const saveDisputeForm = async (data: FormData): Promise<void> => {
     const empId = Number(String(data.get("employeeId") ?? ""));
     const date = String(data.get("date") ?? "").trim();
     const type = String(data.get("disputeType") ?? "Correction").trim();
@@ -1326,12 +1301,12 @@ async function initDtrAudit(): Promise<void> {
     const row: DisputeRow = {
       Date: date,
       "Employee ID": empId,
-      "Time Entry 1": null,
-      "Time Entry 2": null,
-      "Time Entry 3": null,
-      "Time Entry 4": null,
-      "Time Entry 5": null,
-      "Time Entry 6": null,
+      "Time Entry 1": "",
+      "Time Entry 2": "",
+      "Time Entry 3": "",
+      "Time Entry 4": "",
+      "Time Entry 5": "",
+      "Time Entry 6": "",
       Remarks: type,
     };
 
@@ -1339,27 +1314,42 @@ async function initDtrAudit(): Promise<void> {
       const record = row as unknown as Record<string, unknown>;
       for (let i = 1; i <= SLOT_COUNT; i++) {
         const value = String(data.get(`slot${i}`) ?? "").trim();
-        record[`Time Entry ${i}`] = value || null;
+        record[`Time Entry ${i}`] = value || "";
       }
     }
 
+    const updatedBy = getUpdatedBy();
     if (editingDisputeIndex !== null && disputes[editingDisputeIndex]) {
-      disputes[editingDisputeIndex] = row;
-      setNotice(`Dispute for employee ${empId} on ${date} updated.`);
+      const nextDisputes = disputes.map((item, idx) => (idx === editingDisputeIndex ? row : item));
+      setNotice(`Updating dispute for Employee #${empId} on ${date} in Google Sheets...`);
+      await PayrollStore.mutateTable({
+        action: "replaceTable",
+        table: "TimeEntry_Dispute",
+        rows: nextDisputes as unknown as Record<string, unknown>[],
+        updatedBy,
+      });
+      disputes = await PayrollStore.getTable<DisputeRow>("TimeEntry_Dispute", { forceRefresh: true });
+      setNotice(`Dispute for employee ${empId} on ${date} updated in Google Sheets.`);
     } else {
-      disputes.push(row);
-      setNotice(`Dispute / leave logged for employee ${empId} on ${date}.`);
+      setNotice(`Logging dispute / leave for Employee #${empId} on ${date} in Google Sheets...`);
+      await PayrollStore.mutateTable({
+        action: "appendRow",
+        table: "TimeEntry_Dispute",
+        row: row as unknown as Record<string, unknown>,
+        updatedBy,
+      });
+      disputes = await PayrollStore.getTable<DisputeRow>("TimeEntry_Dispute", { forceRefresh: true });
+      setNotice(`Dispute / leave logged for employee ${empId} on ${date} in Google Sheets.`);
     }
 
-    writeDemoOverlay({ disputes });
     closeModal();
     renderAll();
   };
 
   /**
-   * Saves the overtime modal form into demo state and refreshes all tabs.
+   * Saves the overtime modal form directly to Google Sheets Overtime and refreshes.
    */
-  const saveOtForm = (data: FormData): void => {
+  const saveOtForm = async (data: FormData): Promise<void> => {
     const empId = Number(String(data.get("employeeId") ?? ""));
     const date = String(data.get("date") ?? "").trim();
     const hours = Number(String(data.get("hours") ?? ""));
@@ -1370,9 +1360,21 @@ async function initDtrAudit(): Promise<void> {
       return;
     }
 
-    overtime.push({ "Employee ID": empId, Date: date, Hours: hours, Remarks: reason });
-    writeDemoOverlay({ overtime });
-    setNotice(`Logged ${formatOvertimeHours(hours)} OT hours for employee ${empId} on ${date}.`);
+    setNotice(`Logging ${formatOvertimeHours(hours)} OT hours for Employee #${empId}...`);
+    await PayrollStore.mutateTable({
+      action: "appendRow",
+      table: "Overtime",
+      row: {
+        "Employee ID": empId,
+        Date: date,
+        Hours: hours,
+        Remarks: reason,
+        Reason: reason,
+      },
+      updatedBy: getUpdatedBy(),
+    });
+    overtime = await PayrollStore.getTable<OvertimeRow>("Overtime", { forceRefresh: true });
+    setNotice(`Logged ${formatOvertimeHours(hours)} OT hours for employee ${empId} on ${date} in Google Sheets.`);
     closeModal();
     renderAll();
   };
@@ -1387,15 +1389,16 @@ async function initDtrAudit(): Promise<void> {
         if (!window.confirm("Finalize DTR for this cut-off period?")) return;
         try {
           setNotice("Finalizing DTR...");
+          const updatedBy = getUpdatedBy();
           await PayrollStore.mutateTable({
             action: "appendRow",
             table: "Updates",
             row: {
               Table: "DTR_Audit",
-              UpdatedBy: "Payroll Officer",
+              UpdatedBy: updatedBy,
               TimeStamp: normalizeTimestamp(new Date()),
             },
-            updatedBy: "Payroll Officer",
+            updatedBy,
           });
           setNotice("DTR finalized for cut-off period.");
         } catch (err) {
@@ -1406,7 +1409,7 @@ async function initDtrAudit(): Promise<void> {
   };
 
   /**
-   * Wires row-level Fix, Edit, Remove, and OT Remove actions via delegation.
+   * Wires row-level Fix, Edit, Remove, and OT Remove actions via delegation to Google Sheets.
    */
   const setupRowActions = (): void => {
     document.getElementById("auditFlagsBody")?.addEventListener("click", (event) => {
@@ -1418,14 +1421,14 @@ async function initDtrAudit(): Promise<void> {
       });
     });
 
-    document.getElementById("disputesBody")?.addEventListener("click", (event) => {
+    document.getElementById("disputesBody")?.addEventListener("click", async (event) => {
       if (getActiveRole() === "HR") return;
       const editBtn = (event.target as HTMLElement).closest(
         "[data-dispute-edit]"
       ) as HTMLElement | null;
       const removeBtn = (event.target as HTMLElement).closest(
         "[data-dispute-remove]"
-      ) as HTMLElement | null;
+      ) as HTMLButtonElement | null;
 
       if (editBtn) {
         const index = Number(editBtn.dataset.disputeEdit);
@@ -1451,18 +1454,31 @@ async function initDtrAudit(): Promise<void> {
         ) {
           return;
         }
-        disputes.splice(index, 1);
-        writeDemoOverlay({ disputes });
-        setNotice("Dispute entry removed.");
-        renderAll();
+        removeBtn.disabled = true;
+        const nextDisputes = disputes.filter((_, idx) => idx !== index);
+        setNotice("Removing dispute entry from Google Sheets...");
+        try {
+          await PayrollStore.mutateTable({
+            action: "replaceTable",
+            table: "TimeEntry_Dispute",
+            rows: nextDisputes as unknown as Record<string, unknown>[],
+            updatedBy: getUpdatedBy(),
+          });
+          disputes = await PayrollStore.getTable<DisputeRow>("TimeEntry_Dispute", { forceRefresh: true });
+          setNotice("Dispute entry removed from Google Sheets.");
+          renderAll();
+        } catch (err) {
+          removeBtn.disabled = false;
+          setNotice(err instanceof Error ? err.message : "Failed to remove dispute entry.");
+        }
       }
     });
 
-    document.getElementById("overtimeBody")?.addEventListener("click", (event) => {
+    document.getElementById("overtimeBody")?.addEventListener("click", async (event) => {
       if (getActiveRole() === "HR") return;
       const removeBtn = (event.target as HTMLElement).closest(
         "[data-ot-remove]"
-      ) as HTMLElement | null;
+      ) as HTMLButtonElement | null;
       if (!removeBtn) return;
       const index = Number(removeBtn.dataset.otRemove);
       const row = overtime[index];
@@ -1474,10 +1490,23 @@ async function initDtrAudit(): Promise<void> {
       ) {
         return;
       }
-      overtime.splice(index, 1);
-      writeDemoOverlay({ overtime });
-      setNotice("Overtime entry removed.");
-      renderAll();
+      removeBtn.disabled = true;
+      const nextOvertime = overtime.filter((_, idx) => idx !== index);
+      setNotice("Removing overtime entry from Google Sheets...");
+      try {
+        await PayrollStore.mutateTable({
+          action: "replaceTable",
+          table: "Overtime",
+          rows: nextOvertime as unknown as Record<string, unknown>[],
+          updatedBy: getUpdatedBy(),
+        });
+        overtime = await PayrollStore.getTable<OvertimeRow>("Overtime", { forceRefresh: true });
+        setNotice("Overtime entry removed from Google Sheets.");
+        renderAll();
+      } catch (err) {
+        removeBtn.disabled = false;
+        setNotice(err instanceof Error ? err.message : "Failed to remove overtime entry.");
+      }
     });
   };
 
@@ -1626,12 +1655,27 @@ async function initDtrAudit(): Promise<void> {
       const slotFields = document.getElementById("disputeSlotFields");
       if (slotFields) slotFields.hidden = (target as HTMLSelectElement).value === "LEAVE";
     });
-    modalForm?.addEventListener("submit", (event) => {
+    modalForm?.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (!modalForm) return;
-      const data = new FormData(modalForm);
-      if (modalKind === "dispute") saveDisputeForm(data);
-      else if (modalKind === "overtime") saveOtForm(data);
+      const submitBtn = modalForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const originalText = submitBtn?.textContent || "Save";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving...";
+      }
+      try {
+        const data = new FormData(modalForm);
+        if (modalKind === "dispute") await saveDisputeForm(data);
+        else if (modalKind === "overtime") await saveOtForm(data);
+      } catch (err) {
+        setNotice(`Write failed: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      }
     });
 
     const handlePeriod = (period?: string, honorExplicit = false): void => {
@@ -1654,7 +1698,7 @@ async function initDtrAudit(): Promise<void> {
   };
 
   /**
-   * Loads live seed tables, applies demo-state overrides, and renders all tabs.
+   * Loads live Google Sheets tables via PayrollStore and renders all tabs.
    */
   const reload = async (): Promise<void> => {
     setNotice("Loading audit data from Google Sheets...");
@@ -1663,16 +1707,14 @@ async function initDtrAudit(): Promise<void> {
         PayrollStore.getTable<EmployeeRow>("Employees", {
           forceRefresh: false,
           onRevalidated: (freshRows) => {
-            const overlay = readDemoOverlay();
-            employees = overlay.employees ?? (freshRows as EmployeeRow[]);
+            employees = freshRows as EmployeeRow[];
             renderAll();
           },
         }),
         PayrollStore.getTable<TimeEntryRow>("Time_Entries", {
           forceRefresh: false,
           onRevalidated: (freshRows) => {
-            const overlay = readDemoOverlay();
-            timeEntries = overlay.timeEntries ?? (freshRows as TimeEntryRow[]);
+            timeEntries = freshRows as TimeEntryRow[];
             syncCutoffPeriod();
             renderAll();
           },
@@ -1680,16 +1722,14 @@ async function initDtrAudit(): Promise<void> {
         PayrollStore.getTable<DisputeRow>("TimeEntry_Dispute", {
           forceRefresh: false,
           onRevalidated: (freshRows) => {
-            const overlay = readDemoOverlay();
-            disputes = overlay.disputes ?? (freshRows as DisputeRow[]);
+            disputes = freshRows as DisputeRow[];
             renderAll();
           },
         }),
         PayrollStore.getTable<OvertimeRow>("Overtime", {
           forceRefresh: false,
           onRevalidated: (freshRows) => {
-            const overlay = readDemoOverlay();
-            overtime = overlay.overtime ?? (freshRows as OvertimeRow[]);
+            overtime = freshRows as OvertimeRow[];
             renderAll();
           },
         }),
@@ -1736,38 +1776,27 @@ async function initDtrAudit(): Promise<void> {
         failedTables.push(table);
         return [];
       };
-      const empData = settledValue<EmployeeRow>(settled[0] as PromiseSettledResult<EmployeeRow[]>, "Employees");
-      const teData = settledValue<TimeEntryRow>(settled[1] as PromiseSettledResult<TimeEntryRow[]>, "Time_Entries");
-      const disputeData = settledValue<DisputeRow>(
+      employees = settledValue<EmployeeRow>(settled[0] as PromiseSettledResult<EmployeeRow[]>, "Employees");
+      timeEntries = settledValue<TimeEntryRow>(settled[1] as PromiseSettledResult<TimeEntryRow[]>, "Time_Entries");
+      disputes = settledValue<DisputeRow>(
         settled[2] as PromiseSettledResult<DisputeRow[]>,
         "TimeEntry_Dispute"
       );
-      const otData = settledValue<OvertimeRow>(settled[3] as PromiseSettledResult<OvertimeRow[]>, "Overtime");
-      const schedData = settledValue<ScheduleTemplateRow>(
+      overtime = settledValue<OvertimeRow>(settled[3] as PromiseSettledResult<OvertimeRow[]>, "Overtime");
+      templates = settledValue<ScheduleTemplateRow>(
         settled[4] as PromiseSettledResult<ScheduleTemplateRow[]>,
         "Schedules"
       );
-      const histData = settledValue<ScheduleHistoryRow>(
+      history = settledValue<ScheduleHistoryRow>(
         settled[5] as PromiseSettledResult<ScheduleHistoryRow[]>,
         "Schedule_History"
       );
-      const breakData = settledValue<CustomBreakRow>(
+      breaks = settledValue<CustomBreakRow>(
         settled[6] as PromiseSettledResult<CustomBreakRow[]>,
         "Custom_Breaks"
       );
-      const holData = settledValue<HolidayRow>(settled[7] as PromiseSettledResult<HolidayRow[]>, "Holidays");
-      const setData = settledValue<SettingRow>(settled[8] as PromiseSettledResult<SettingRow[]>, "Settings");
-
-      const overlay = readDemoOverlay();
-      employees = overlay.employees ?? empData;
-      timeEntries = overlay.timeEntries ?? teData;
-      disputes = overlay.disputes ?? disputeData;
-      overtime = overlay.overtime ?? otData;
-      templates = schedData;
-      history = histData;
-      breaks = breakData;
-      holidays = holData;
-      settings = setData;
+      holidays = settledValue<HolidayRow>(settled[7] as PromiseSettledResult<HolidayRow[]>, "Holidays");
+      settings = settledValue<SettingRow>(settled[8] as PromiseSettledResult<SettingRow[]>, "Settings");
 
       syncCutoffPeriod();
       renderAll();

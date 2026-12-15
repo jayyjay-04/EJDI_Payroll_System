@@ -43,12 +43,6 @@ interface PivotedDtrRow {
   state: "Complete" | "Incomplete";
 }
 
-interface DemoStateOverlay {
-  employees?: EmployeeRow[];
-  timeEntries?: RawTimeEntryRow[];
-  lastSyncSource?: string;
-}
-
 const SLOT_COUNT = 6;
 
 /**
@@ -57,7 +51,6 @@ const SLOT_COUNT = 6;
  */
 const SLOT_EXPECTED_TIMES = ["8:00 AM", "12:00 PM", "1:00 PM", "3:00 PM", "3:20 PM", "5:00 PM"];
 const ANTI_SPAM_MINUTES = 10;
-const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
 const ROLE_STORAGE_KEY = "ejdi_preview_role";
 
@@ -85,27 +78,13 @@ function getActiveRole(): "FINANCE" | "HR" {
 }
 
 /**
- * Reads the persisted client-side demo state overlay from localStorage.
+ * Returns the active user identifier for Updates sheet audit stamps.
  */
-function readDemoOverlay(): DemoStateOverlay {
+function getUpdatedBy(): string {
   try {
-    const raw = localStorage.getItem(DEMO_STATE_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw) as DemoStateOverlay;
+    return sessionStorage.getItem("ejdi_user") || getActiveRole();
   } catch {
-    return {};
-  }
-}
-
-/**
- * Merges and persists partial state updates into localStorage under ejdi_demo_state.
- */
-function writeDemoOverlay(patch: DemoStateOverlay): void {
-  try {
-    const existing = readDemoOverlay();
-    localStorage.setItem(DEMO_STATE_KEY, JSON.stringify({ ...existing, ...patch }));
-  } catch {
-    return;
+    return "System";
   }
 }
 
@@ -324,8 +303,7 @@ function parseCsvTimeEntries(
 }
 
 /**
- * Initializes the Stage 2 Attendance & DTR module with date-sorted pagination,
- * cutoff synchronization, color-coded 6-slot punches, and CSV upload preview.
+ * Initializes the Stage 2 Attendance & DTR module backed by live Google Sheets Time_Entries.
  */
 async function initAttendanceDtr(): Promise<void> {
   const notice = document.getElementById("attendanceNotice");
@@ -356,12 +334,11 @@ async function initAttendanceDtr(): Promise<void> {
   const modalForm = document.getElementById("attendanceModalForm") as HTMLFormElement | null;
   const modalClose = document.getElementById("attendanceModalClose");
 
-  let baseEntries: RawTimeEntryRow[] = [];
-  let baseEmployees: EmployeeRow[] = [];
   let entries: RawTimeEntryRow[] = [];
   let employees: EmployeeRow[] = [];
   let allPivotedRows: PivotedDtrRow[] = [];
   let activeCutoff = "";
+  let lastSyncSource = "Google_Sheets";
 
   let pivotSortKey: keyof PivotedDtrRow = "date";
   let pivotSortDir: SortDirection = "asc";
@@ -380,12 +357,12 @@ async function initAttendanceDtr(): Promise<void> {
   };
 
   /**
-   * Opens the reusable monochrome modal dialog.
+   * Opens the reusable monochrome modal dialog with async submit support.
    */
   const openModal = (
     title: string,
     bodyHtml: string,
-    onSubmit: (formData: FormData) => void
+    onSubmit: (formData: FormData) => Promise<void> | void
   ): void => {
     if (!modalBackdrop || !modalTitle || !modalForm) return;
     if (getActiveRole() === "HR") {
@@ -396,11 +373,26 @@ async function initAttendanceDtr(): Promise<void> {
     modalForm.innerHTML = bodyHtml;
     modalBackdrop.hidden = false;
 
-    modalForm.onsubmit = (event: SubmitEvent) => {
+    modalForm.onsubmit = async (event: SubmitEvent) => {
       event.preventDefault();
-      const formData = new FormData(modalForm);
-      onSubmit(formData);
-      modalBackdrop.hidden = true;
+      const submitBtn = modalForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const originalText = submitBtn?.textContent || "Save";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving...";
+      }
+      try {
+        const formData = new FormData(modalForm);
+        await onSubmit(formData);
+        modalBackdrop.hidden = true;
+      } catch (err) {
+        setNotice(`Write failed: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      }
     };
   };
 
@@ -437,17 +429,13 @@ async function initAttendanceDtr(): Promise<void> {
   };
 
   /**
-   * Resolves effective entries and employees by applying any ejdi_demo_state overlay.
+   * Rebuilds pivoted DTR rows and updates the sync source badge from live sheet data.
    */
-  const syncMergedData = (): void => {
-    const overlay = readDemoOverlay();
-    employees = overlay.employees && overlay.employees.length > 0 ? overlay.employees : baseEmployees;
-    entries = overlay.timeEntries && overlay.timeEntries.length > 0 ? overlay.timeEntries : baseEntries;
+  const rebuildPivotState = (): void => {
     allPivotedRows = pivotTimeEntries(entries, employees);
-
     const sourceEl = document.getElementById("lastSyncSourceValue");
-    if (sourceEl && overlay.lastSyncSource) {
-      sourceEl.textContent = overlay.lastSyncSource;
+    if (sourceEl) {
+      sourceEl.textContent = lastSyncSource;
     }
   };
 
@@ -464,8 +452,6 @@ async function initAttendanceDtr(): Promise<void> {
     const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const cutoffs = Array.from(new Set([...cutoffSet, `${curMonth}-01`, `${curMonth}-16`])).sort().reverse();
     const periodSelect = document.getElementById("periodSelect") as HTMLSelectElement | null;
-
-    activeCutoff = "";
 
     if (periodSelect && cutoffs.length > 0) {
       periodSelect.innerHTML = [
@@ -615,7 +601,8 @@ async function initAttendanceDtr(): Promise<void> {
         return matchesQuery && matchesState && matchesDate;
       });
 
-      const pivotSortType = pivotSortKey === "employeeId" ? "number" : pivotSortKey === "date" ? "date" : "string";
+      const pivotSortType =
+        pivotSortKey === "employeeId" ? "number" : pivotSortKey === "date" ? "date" : "string";
       const sorted = sortRows(filtered, pivotSortKey, pivotSortDir, pivotSortType);
       const pageMeta = updatePaginationFooter(
         sorted.length,
@@ -683,7 +670,8 @@ async function initAttendanceDtr(): Promise<void> {
           String(r["Time Entry"] ?? "").toLowerCase().includes(rawQuery)
       );
 
-      const rawSortType = rawSortKey === "Employee ID" ? "number" : rawSortKey === "Time Entry" ? "date" : "string";
+      const rawSortType =
+        rawSortKey === "Employee ID" ? "number" : rawSortKey === "Time Entry" ? "date" : "string";
       const sortedRaw = sortRows(filteredRaw, rawSortKey, rawSortDir, rawSortType);
       const rawMeta = updatePaginationFooter(
         sortedRaw.length,
@@ -825,7 +813,7 @@ async function initAttendanceDtr(): Promise<void> {
   };
 
   /**
-   * Wires manual punch logging, CSV file upload preview, biometrics sync, and clean pivot.
+   * Wires manual punch logging, CSV file upload, biometrics sync, and clean pivot to Google Sheets.
    */
   const bindActions = (): void => {
     document
@@ -860,7 +848,7 @@ async function initAttendanceDtr(): Promise<void> {
               <button type="submit" class="btn-primary">Append Punch</button>
             </div>
           `,
-          (formData) => {
+          async (formData) => {
             const employeeId = Number(formData.get("employeeId"));
             const workDate = String(formData.get("workDate") || "").trim();
             const punchTime = normalizeTime24(String(formData.get("punchTime") || ""));
@@ -878,16 +866,17 @@ async function initAttendanceDtr(): Promise<void> {
               "Time Entry": `${workDate} ${punchTime}`,
             };
 
-            const nextEntries = [...entries, newEntry];
-            writeDemoOverlay({
-              timeEntries: nextEntries,
-              lastSyncSource: "Manual_Punch_Log",
+            setNotice(`Saving punch ${workDate} ${punchTime} for Employee #${employeeId}...`);
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Time_Entries",
+              row: newEntry as unknown as Record<string, unknown>,
+              updatedBy: getUpdatedBy(),
             });
-            syncMergedData();
-            syncCutoffSelector();
-            populateDateFilter();
-            renderAll();
-            setNotice(`Logged punch ${workDate} ${punchTime} for Employee #${employeeId}.`);
+
+            lastSyncSource = "Manual_Punch_Log";
+            await reload(true);
+            setNotice(`Logged punch ${workDate} ${punchTime} for Employee #${employeeId} in Google Sheets.`);
           }
         );
       });
@@ -927,7 +916,7 @@ async function initAttendanceDtr(): Promise<void> {
           openModal(
             `CSV Upload Preview · ${file.name}`,
             `
-              <p class="modal-hint">Parsed <strong>${parsedRows.length}</strong> valid biometric punch records ready to append to demo state.</p>
+              <p class="modal-hint">Parsed <strong>${parsedRows.length}</strong> valid biometric punch records ready to append to Google Sheets.</p>
               <div class="preview-table-wrap">
                 <table class="db-table">
                   <thead>
@@ -944,19 +933,23 @@ async function initAttendanceDtr(): Promise<void> {
                 <button type="submit" class="btn-primary">Import ${parsedRows.length} Punches</button>
               </div>
             `,
-            () => {
-              const nextEntries = [...entries, ...parsedRows];
-              writeDemoOverlay({
-                timeEntries: nextEntries,
-                lastSyncSource: `CSV:${file.name}`,
-              });
-              syncMergedData();
-              syncCutoffSelector();
-              populateDateFilter();
+            async () => {
+              const updatedBy = getUpdatedBy();
+              for (let i = 0; i < parsedRows.length; i++) {
+                setNotice(`Importing punch ${i + 1} of ${parsedRows.length} from "${file.name}"...`);
+                await PayrollStore.mutateTable({
+                  action: "appendRow",
+                  table: "Time_Entries",
+                  row: parsedRows[i] as unknown as Record<string, unknown>,
+                  updatedBy,
+                });
+              }
+
+              lastSyncSource = `CSV:${file.name}`;
               pivotedPage = 1;
               rawPage = 1;
-              renderAll();
-              setNotice(`Imported ${parsedRows.length} punches from "${file.name}" into demo state.`);
+              await reload(true);
+              setNotice(`Imported ${parsedRows.length} punches from "${file.name}" into Google Sheets.`);
             }
           );
         });
@@ -966,7 +959,7 @@ async function initAttendanceDtr(): Promise<void> {
     document
       .querySelector<HTMLButtonElement>('[data-action="clean-pivot"]')
       ?.addEventListener("click", () => {
-        syncMergedData();
+        rebuildPivotState();
         populateDateFilter();
         pivotedPage = 1;
         renderAll();
@@ -982,10 +975,8 @@ async function initAttendanceDtr(): Promise<void> {
         setNotice("Syncing punches from biometrics device...");
         try {
           await runBiometricsSync();
+          lastSyncSource = "Biometrics_Sync";
           await reload(true);
-          writeDemoOverlay({ lastSyncSource: "Biometrics_Sync" });
-          const sourceEl = document.getElementById("lastSyncSourceValue");
-          if (sourceEl) sourceEl.textContent = "Biometrics_Sync";
           setNotice("Biometrics sync complete.");
         } catch (err) {
           setNotice(err instanceof Error ? err.message : "Biometrics sync failed.");
@@ -994,7 +985,7 @@ async function initAttendanceDtr(): Promise<void> {
   };
 
   /**
-   * Loads Time_Entries and Employees via PayrollStore and applies local demo overlays.
+   * Loads live Time_Entries and Employees via PayrollStore.
    */
   const reload = async (forceRefresh = false): Promise<void> => {
     setNotice("Loading Time_Entries and Employees...");
@@ -1003,8 +994,8 @@ async function initAttendanceDtr(): Promise<void> {
         PayrollStore.getTable<RawTimeEntryRow>("Time_Entries", {
           forceRefresh,
           onRevalidated: (freshRows) => {
-            baseEntries = freshRows as RawTimeEntryRow[];
-            syncMergedData();
+            entries = freshRows as RawTimeEntryRow[];
+            rebuildPivotState();
             syncCutoffSelector();
             populateDateFilter();
             renderAll();
@@ -1013,8 +1004,8 @@ async function initAttendanceDtr(): Promise<void> {
         PayrollStore.getTable<EmployeeRow>("Employees", {
           forceRefresh,
           onRevalidated: (freshRows) => {
-            baseEmployees = freshRows as EmployeeRow[];
-            syncMergedData();
+            employees = freshRows as EmployeeRow[];
+            rebuildPivotState();
             syncCutoffSelector();
             populateDateFilter();
             renderAll();
@@ -1022,9 +1013,9 @@ async function initAttendanceDtr(): Promise<void> {
         }),
       ]);
 
-      baseEntries = entryData;
-      baseEmployees = empData;
-      syncMergedData();
+      entries = entryData;
+      employees = empData;
+      rebuildPivotState();
       syncCutoffSelector();
       populateDateFilter();
       renderAll();

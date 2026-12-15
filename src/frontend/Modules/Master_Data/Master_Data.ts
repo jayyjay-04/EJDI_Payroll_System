@@ -76,25 +76,12 @@ interface HolidayRow {
 
 interface AccessRow {
   TimeStamp: string;
-  Access: "Admin" | "Manager" | "Dev" | string;
+  Access: "Admin" | "HR" | "Finance" | "Manager" | "Dev" | string;
   Email: string;
   "Employee ID"?: string;
   Password?: string;
 }
 
-interface DemoStateOverlay {
-  employees?: EmployeeRow[];
-  payComponents?: PayComponentRow[];
-  compensation?: CompensationRow[];
-  schedules?: ScheduleRow[];
-  scheduleHistory?: ScheduleHistoryRow[];
-  customBreaks?: CustomBreakRow[];
-  settings?: SettingRow[];
-  holidays?: HolidayRow[];
-  accessRows?: AccessRow[];
-}
-
-const DEMO_STATE_KEY = "ejdi_demo_state";
 const ROLE_STORAGE_KEY = "ejdi_preview_role";
 
 /**
@@ -133,44 +120,32 @@ function getActiveRole(): "FINANCE" | "HR" {
 }
 
 /**
- * Reads the persisted client-side demo state overlay from localStorage.
+ * Returns the active user identifier for Updates sheet audit stamps.
  */
-function readDemoOverlay(): DemoStateOverlay {
+function getUpdatedBy(): string {
   try {
-    const raw = localStorage.getItem(DEMO_STATE_KEY);
-    if (!raw) return {};
-    return JSON.parse(raw) as DemoStateOverlay;
+    return sessionStorage.getItem("ejdi_user") || getActiveRole();
   } catch {
-    return {};
+    return "System";
   }
 }
 
 /**
- * Merges and persists partial state updates into localStorage under ejdi_demo_state.
+ * Hashes a plaintext password using SHA-256 into a 64-character lowercase hex string.
  */
-function writeDemoOverlay(patch: DemoStateOverlay): void {
-  try {
-    const existing = readDemoOverlay();
-    const merged: DemoStateOverlay = { ...existing, ...patch };
-    localStorage.setItem(DEMO_STATE_KEY, JSON.stringify(merged));
-  } catch {
-    return;
+async function hashPasswordSha256(raw: string): Promise<string> {
+  if (!raw || /^[a-f0-9]{64}$/i.test(raw)) {
+    return raw.toLowerCase();
   }
+  const encoder = new TextEncoder();
+  const data = encoder.encode(raw);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /**
- * Clears all local demo overrides when resetting to the live Google Sheet seed.
- */
-function clearDemoOverlay(): void {
-  try {
-    localStorage.removeItem(DEMO_STATE_KEY);
-  } catch {
-    return;
-  }
-}
-
-/**
- * Initializes the Stage 1 Master Data & Policy Setup module with client-side demo persistence.
+ * Initializes the Stage 1 Master Data & Policy Setup module backed by live Google Sheets mutations.
  */
 async function initMasterData(): Promise<void> {
   const notice = document.getElementById("masterNotice");
@@ -211,12 +186,12 @@ async function initMasterData(): Promise<void> {
   };
 
   /**
-   * Opens the reusable monochrome dialog modal with custom form HTML and submit callback.
+   * Opens the reusable monochrome dialog modal with custom form HTML and async submit callback.
    */
   const openModal = (
     title: string,
     bodyHtml: string,
-    onSubmit: (formData: FormData) => void
+    onSubmit: (formData: FormData) => Promise<void> | void
   ): void => {
     if (!modalBackdrop || !modalTitle || !modalForm) return;
     if (getActiveRole() === "HR") {
@@ -228,11 +203,26 @@ async function initMasterData(): Promise<void> {
     modalBackdrop.hidden = false;
     modalForm.querySelector<HTMLElement>("input, select, textarea")?.focus();
 
-    modalForm.onsubmit = (event: SubmitEvent) => {
+    modalForm.onsubmit = async (event: SubmitEvent) => {
       event.preventDefault();
-      const formData = new FormData(modalForm);
-      onSubmit(formData);
-      modalBackdrop.hidden = true;
+      const submitBtn = modalForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const originalText = submitBtn?.textContent || "Save";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving...";
+      }
+      try {
+        const formData = new FormData(modalForm);
+        await onSubmit(formData);
+        modalBackdrop.hidden = true;
+      } catch (err) {
+        setNotice(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      }
     };
   };
 
@@ -366,17 +356,31 @@ async function initMasterData(): Promise<void> {
     }
 
     document.querySelectorAll<HTMLButtonElement>("[data-emp-toggle]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         if (getActiveRole() === "HR") return;
         const empId = Number(btn.dataset.empToggle);
-        employees = employees.map((emp) => {
-          if (Number(emp["Employee ID"]) !== empId) return emp;
-          const nextStatus = String(emp.Status ?? "").trim() === "Active" ? "Inactive" : "Active";
-          return { ...emp, Status: nextStatus };
-        });
-        writeDemoOverlay({ employees });
-        renderEmployees();
-        setNotice(`Updated status for Employee #${empId} in demo state.`);
+        const target = employees.find((emp) => Number(emp["Employee ID"]) === empId);
+        if (!target) return;
+
+        const nextStatus = String(target.Status ?? "").trim() === "Active" ? "Inactive" : "Active";
+        btn.disabled = true;
+        setNotice(`Updating status for Employee #${empId}...`);
+        try {
+          await PayrollStore.mutateTable({
+            action: "updateRow",
+            table: "Employees",
+            keyColumn: "Employee ID",
+            keyValue: empId,
+            row: { Status: nextStatus },
+            updatedBy: getUpdatedBy(),
+          });
+          employees = await PayrollStore.getTable<EmployeeRow>("Employees", { forceRefresh: true });
+          renderEmployees();
+          setNotice(`Updated status for Employee #${empId} to ${nextStatus} in Google Sheets.`);
+        } catch (err) {
+          btn.disabled = false;
+          setNotice(`Failed to update Employee #${empId}: ${err instanceof Error ? err.message : String(err)}`);
+        }
       });
     });
 
@@ -463,7 +467,12 @@ async function initMasterData(): Promise<void> {
     }
 
     if (assignBody) {
-      const compSortType = compSortKey === "Amount" || compSortKey === "Employee ID" ? "number" : compSortKey === "Effective_Date" ? "date" : "string";
+      const compSortType =
+        compSortKey === "Amount" || compSortKey === "Employee ID"
+          ? "number"
+          : compSortKey === "Effective_Date"
+            ? "date"
+            : "string";
       const sortedComps = sortRows(visibleComps, compSortKey, compSortDir, compSortType);
       assignBody.innerHTML = sortedComps
         .map((item) => {
@@ -616,7 +625,11 @@ async function initMasterData(): Promise<void> {
         .map((row) => {
           const role = String(row.Access ?? "").trim();
           const pillClass =
-            role === "Admin" ? "pill-dark" : role === "Manager" ? "pill-outline" : "pill-muted";
+            role === "Admin"
+              ? "pill-dark"
+              : role === "HR" || role === "Manager"
+                ? "pill-outline"
+                : "pill-muted";
           return `
             <tr>
               <td title="${escapeHtml(row.Email)}">${escapeHtml(row.Email)}</td>
@@ -637,7 +650,7 @@ async function initMasterData(): Promise<void> {
   };
 
   /**
-   * Binds modal-driven Edit and Remove actions on Access rows in client-side demo state.
+   * Binds modal-driven Edit and Remove actions on Access rows backed by Google Sheets mutations.
    */
   const bindAccessRowActions = (): void => {
     document.querySelectorAll<HTMLButtonElement>("[data-access-edit]").forEach((btn) => {
@@ -648,48 +661,57 @@ async function initMasterData(): Promise<void> {
         );
         if (!target) return;
 
+        const currentRole = String(target.Access ?? "").trim();
+
         openModal(
           `Edit Access · ${target.Email}`,
           `
             <label class="modal-field">
               <span>Access Role</span>
               <select name="accessRole" required>
-                <option value="Admin" ${target.Access === "Admin" ? "selected" : ""}>Admin</option>
-                <option value="Manager" ${target.Access === "Manager" ? "selected" : ""}>Manager</option>
-                <option value="Dev" ${target.Access === "Dev" ? "selected" : ""}>Dev</option>
+                <option value="Admin" ${currentRole === "Admin" ? "selected" : ""}>Admin</option>
+                <option value="HR" ${currentRole === "HR" ? "selected" : ""}>HR</option>
+                <option value="Finance" ${currentRole === "Finance" ? "selected" : ""}>Finance</option>
               </select>
             </label>
             <label class="modal-field">
               <span>Password (Optional)</span>
-              <input type="text" name="password" value="${escapeHtml(target.Password || "")}" />
+              <input type="password" name="password" placeholder="Leave blank to keep existing password" />
             </label>
             <div class="modal-actions">
               <button type="submit" class="btn-primary">Save Changes</button>
             </div>
           `,
-          (formData) => {
+          async (formData) => {
             const nextRole = String(formData.get("accessRole") || target.Access).trim();
-            const nextPassword = String(formData.get("password") ?? "");
-            accessRows = accessRows.map((row) =>
-              String(row.Email ?? "").trim().toLowerCase() === email.toLowerCase()
-                ? {
-                    ...row,
-                    Access: nextRole,
-                    Password: nextPassword,
-                    TimeStamp: normalizeTimestamp(new Date()),
-                  }
-                : row
-            );
-            writeDemoOverlay({ accessRows });
+            const nextPasswordRaw = String(formData.get("password") ?? "").trim();
+            const updatePatch: Record<string, unknown> = {
+              Access: nextRole,
+              TimeStamp: normalizeTimestamp(new Date()),
+            };
+            if (nextPasswordRaw) {
+              updatePatch.Password = await hashPasswordSha256(nextPasswordRaw);
+            }
+
+            setNotice(`Saving access updates for ${target.Email}...`);
+            await PayrollStore.mutateTable({
+              action: "updateRow",
+              table: "Access",
+              keyColumn: "Email",
+              keyValue: target.Email,
+              row: updatePatch,
+              updatedBy: getUpdatedBy(),
+            });
+            accessRows = await PayrollStore.getTable<AccessRow>("Access", { forceRefresh: true });
             renderSettingsAndAccess();
-            setNotice(`Updated access role for ${target.Email} to ${nextRole}.`);
+            setNotice(`Updated access role for ${target.Email} to ${nextRole} in Google Sheets.`);
           }
         );
       });
     });
 
     document.querySelectorAll<HTMLButtonElement>("[data-access-remove]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", async () => {
         if (getActiveRole() === "HR") return;
         const email = btn.dataset.accessRemove || "";
         const normalizedTarget = email.trim().toLowerCase();
@@ -706,18 +728,31 @@ async function initMasterData(): Promise<void> {
           return;
         }
 
-        accessRows = accessRows.filter(
+        const nextAccessRows = accessRows.filter(
           (r) => String(r.Email ?? "").trim().toLowerCase() !== normalizedTarget
         );
-        writeDemoOverlay({ accessRows });
-        renderSettingsAndAccess();
-        setNotice(`Revoked access for ${target.Email}.`);
+        btn.disabled = true;
+        setNotice(`Revoking access for ${target.Email}...`);
+        try {
+          await PayrollStore.mutateTable({
+            action: "replaceTable",
+            table: "Access",
+            rows: nextAccessRows as unknown as Record<string, unknown>[],
+            updatedBy: getUpdatedBy(),
+          });
+          accessRows = await PayrollStore.getTable<AccessRow>("Access", { forceRefresh: true });
+          renderSettingsAndAccess();
+          setNotice(`Revoked access for ${target.Email} in Google Sheets.`);
+        } catch (err) {
+          btn.disabled = false;
+          setNotice(`Failed to revoke access: ${err instanceof Error ? err.message : String(err)}`);
+        }
       });
     });
   };
 
   /**
-   * Binds all Stage 1 creation, bulk-assignment, and rate-saving modals.
+   * Binds all Stage 1 creation, bulk-assignment, and rate-saving modals to real Google Sheets mutations.
    */
   const bindStage1Actions = (): void => {
     document.querySelector<HTMLButtonElement>('[data-action="add-employee"]')?.addEventListener("click", () => {
@@ -756,7 +791,7 @@ async function initMasterData(): Promise<void> {
             <button type="submit" class="btn-primary">Save Employee</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const employeeId = Number(formData.get("employeeId"));
           const name = String(formData.get("name") || "").trim();
           const role = Number(formData.get("role") || 1);
@@ -770,21 +805,27 @@ async function initMasterData(): Promise<void> {
             return;
           }
 
-          employees = [
-            ...employees,
-            {
+          const updatedBy = getUpdatedBy();
+          setNotice(`Saving Employee #${employeeId} to Google Sheets...`);
+
+          await PayrollStore.mutateTable({
+            action: "appendRow",
+            table: "Employees",
+            row: {
               "Employee ID": employeeId,
               Name: name,
               Role: role,
               Base_Schedule: baseSchedule,
               Status: "Active",
             },
-          ];
+            updatedBy,
+          });
 
           if (basicRate > 0) {
-            compensation = [
-              ...compensation,
-              {
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Compensation",
+              row: {
                 "Employee ID": employeeId,
                 Type: "ADD",
                 Description: "Basic Daily Rate",
@@ -792,13 +833,19 @@ async function initMasterData(): Promise<void> {
                 Frequency: "Daily",
                 Effective_Date: normalizeDate(new Date()),
               },
-            ];
+              updatedBy,
+            });
           }
 
-          writeDemoOverlay({ employees, compensation });
+          const [freshEmployees, freshCompensation] = await Promise.all([
+            PayrollStore.getTable<EmployeeRow>("Employees", { forceRefresh: true }),
+            PayrollStore.getTable<CompensationRow>("Compensation", { forceRefresh: true }),
+          ]);
+          employees = freshEmployees;
+          compensation = freshCompensation;
           renderEmployees();
           renderCompensation();
-          setNotice(`Added Employee #${employeeId} (${formatEmployeeName(name)}) to demo state.`);
+          setNotice(`Saved Employee #${employeeId} (${formatEmployeeName(name)}) to Google Sheets.`);
         }
       );
     });
@@ -836,25 +883,28 @@ async function initMasterData(): Promise<void> {
             <button type="submit" class="btn-primary">Add Component</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const componentName = String(formData.get("componentName") || "").trim();
           const type = normalizeComponentType(formData.get("type"));
           const frequency = String(formData.get("frequency") || "Per Pay Period").trim();
           const description = String(formData.get("description") || "").trim();
           if (!componentName) return;
 
-          components = [
-            ...components,
-            {
+          setNotice(`Saving pay component "${componentName}"...`);
+          await PayrollStore.mutateTable({
+            action: "appendRow",
+            table: "Pay_Components",
+            row: {
               Component_Name: componentName,
               Type: type,
               Default_Frequency: frequency,
-              Description: description || null,
+              Description: description,
             },
-          ];
-          writeDemoOverlay({ payComponents: components });
+            updatedBy: getUpdatedBy(),
+          });
+          components = await PayrollStore.getTable<PayComponentRow>("Pay_Components", { forceRefresh: true });
           renderCompensation();
-          setNotice(`Created pay component "${componentName}" (${type}).`);
+          setNotice(`Created pay component "${componentName}" (${type}) in Google Sheets.`);
         }
       );
     });
@@ -906,7 +956,7 @@ async function initMasterData(): Promise<void> {
             <button type="submit" class="btn-primary">Assign Item</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const employeeId = Number(formData.get("employeeId"));
           const description = String(formData.get("description") || "").trim();
           const amount = Number(formData.get("amount") || 0);
@@ -915,9 +965,11 @@ async function initMasterData(): Promise<void> {
           const matched = components.find((c) => c.Component_Name === description);
           const type = normalizeComponentType(matched?.Type || "ADD");
 
-          compensation = [
-            ...compensation,
-            {
+          setNotice(`Assigning ${description} to Employee #${employeeId}...`);
+          await PayrollStore.mutateTable({
+            action: "appendRow",
+            table: "Compensation",
+            row: {
               "Employee ID": employeeId,
               Type: type,
               Description: description,
@@ -925,10 +977,11 @@ async function initMasterData(): Promise<void> {
               Frequency: frequency,
               Effective_Date: effectiveDate,
             },
-          ];
-          writeDemoOverlay({ compensation });
+            updatedBy: getUpdatedBy(),
+          });
+          compensation = await PayrollStore.getTable<CompensationRow>("Compensation", { forceRefresh: true });
           renderCompensation();
-          setNotice(`Assigned ${description} (${formatPeso(amount)}) to Employee #${employeeId}.`);
+          setNotice(`Assigned ${description} (${formatPeso(amount)}) to Employee #${employeeId} in Google Sheets.`);
         }
       );
     });
@@ -981,28 +1034,40 @@ async function initMasterData(): Promise<void> {
             <button type="submit" class="btn-primary">Assign to Selected</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const description = String(formData.get("description") || "").trim();
           const amount = Number(formData.get("amount") || 0);
           const frequency = String(formData.get("frequency") || "Per Pay Period").trim();
           const selectedIds = formData.getAll("empIds").map((v) => Number(v));
+          if (selectedIds.length === 0) return;
+
           const matched = components.find((c) => c.Component_Name === description);
           const type = normalizeComponentType(matched?.Type || "ADD");
           const today = normalizeDate(new Date());
+          const updatedBy = getUpdatedBy();
 
-          const newRows: CompensationRow[] = selectedIds.map((id) => ({
-            "Employee ID": id,
-            Type: type,
-            Description: description,
-            Amount: amount,
-            Frequency: frequency,
-            Effective_Date: today,
-          }));
+          for (let i = 0; i < selectedIds.length; i++) {
+            setNotice(`Bulk-assigning ${description} (${i + 1}/${selectedIds.length})...`);
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Compensation",
+              row: {
+                "Employee ID": selectedIds[i],
+                Type: type,
+                Description: description,
+                Amount: amount,
+                Frequency: frequency,
+                Effective_Date: today,
+              },
+              updatedBy,
+            });
+          }
 
-          compensation = [...compensation, ...newRows];
-          writeDemoOverlay({ compensation });
+          compensation = await PayrollStore.getTable<CompensationRow>("Compensation", { forceRefresh: true });
           renderCompensation();
-          setNotice(`Bulk-assigned ${description} (${formatPeso(amount)}) to ${newRows.length} employees.`);
+          setNotice(
+            `Bulk-assigned ${description} (${formatPeso(amount)}) to ${selectedIds.length} employees in Google Sheets.`
+          );
         }
       );
     });
@@ -1035,7 +1100,7 @@ async function initMasterData(): Promise<void> {
             <button type="submit" class="btn-primary">Save Template</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const scheduleId = String(formData.get("scheduleId") || "").trim();
           const weekday = String(formData.get("weekdayWindow") || "08:00 - 17:00").trim();
           const saturday = String(formData.get("saturdayWindow") || "Rest Day").trim();
@@ -1052,9 +1117,11 @@ async function initMasterData(): Promise<void> {
             return;
           }
 
-          schedules = [
-            ...schedules,
-            {
+          setNotice(`Saving shift template ${scheduleId}...`);
+          await PayrollStore.mutateTable({
+            action: "appendRow",
+            table: "Schedules",
+            row: {
               "Schedule ID": scheduleId,
               Monday: weekday,
               Tuesday: weekday,
@@ -1065,10 +1132,11 @@ async function initMasterData(): Promise<void> {
               Sunday: sunday,
               "Grace Period": grace,
             },
-          ];
-          writeDemoOverlay({ schedules });
+            updatedBy: getUpdatedBy(),
+          });
+          schedules = await PayrollStore.getTable<ScheduleRow>("Schedules", { forceRefresh: true });
           renderSchedules();
-          setNotice(`Added shift template ${scheduleId} (${weekday}, ${grace}m grace).`);
+          setNotice(`Added shift template ${scheduleId} (${weekday}, ${grace}m grace) to Google Sheets.`);
         }
       );
     });
@@ -1121,42 +1189,53 @@ async function initMasterData(): Promise<void> {
             <button type="submit" class="btn-primary">Save Rule</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const ruleType = String(formData.get("ruleType") || "SCHEDULE");
           const employeeId = Number(formData.get("employeeId"));
           const effectiveFrom = String(formData.get("effectiveFrom") || today);
           const effectiveTo = String(formData.get("effectiveTo") || today);
+          const updatedBy = getUpdatedBy();
 
           if (ruleType === "BREAK") {
             const break1 = Number(formData.get("break1") || 60);
             const break2 = Number(formData.get("break2") || 15);
-            customBreaks = [
-              ...customBreaks,
-              {
+            setNotice(`Saving custom break rule for Employee #${employeeId}...`);
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Custom_Breaks",
+              row: {
                 "Employee ID": employeeId,
                 "Break 1 Mins": break1,
                 "Break 2 Mins": break2,
                 Effective_From: effectiveFrom,
                 Effective_To: effectiveTo,
               },
-            ];
-            writeDemoOverlay({ customBreaks });
+              updatedBy,
+            });
+            customBreaks = await PayrollStore.getTable<CustomBreakRow>("Custom_Breaks", { forceRefresh: true });
           } else {
             const scheduleId = String(formData.get("scheduleId") || "").trim();
-            scheduleHistory = [
-              ...scheduleHistory,
-              {
+            setNotice(`Saving schedule override for Employee #${employeeId}...`);
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Schedule_History",
+              row: {
                 "Employee ID": employeeId,
                 "Schedule ID": scheduleId,
                 Effective_From: effectiveFrom,
                 Effective_To: effectiveTo,
               },
-            ];
-            writeDemoOverlay({ scheduleHistory });
+              updatedBy,
+            });
+            scheduleHistory = await PayrollStore.getTable<ScheduleHistoryRow>("Schedule_History", {
+              forceRefresh: true,
+            });
           }
 
           renderSchedules();
-          setNotice(`Added ${ruleType === "BREAK" ? "custom break" : "schedule override"} for Employee #${employeeId}.`);
+          setNotice(
+            `Saved ${ruleType === "BREAK" ? "custom break" : "schedule override"} for Employee #${employeeId} to Google Sheets.`
+          );
         }
       );
     });
@@ -1184,37 +1263,74 @@ async function initMasterData(): Promise<void> {
             <button type="submit" class="btn-primary">Save Holiday</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const date = String(formData.get("date") || "").trim();
           const holidayName = String(formData.get("holidayName") || "").trim();
           const type = String(formData.get("type") || "Regular").trim();
           if (!date || !holidayName) return;
 
-          holidays = [...holidays, { Date: date, "Holiday Name": holidayName, Type: type }];
-          writeDemoOverlay({ holidays });
+          setNotice(`Saving holiday "${holidayName}"...`);
+          await PayrollStore.mutateTable({
+            action: "appendRow",
+            table: "Holidays",
+            row: {
+              Date: date,
+              "Holiday Name": holidayName,
+              Type: type,
+            },
+            updatedBy: getUpdatedBy(),
+          });
+          holidays = await PayrollStore.getTable<HolidayRow>("Holidays", { forceRefresh: true });
           renderSettingsAndAccess();
-          setNotice(`Added ${type} holiday "${holidayName}" on ${date}.`);
+          setNotice(`Saved ${type} holiday "${holidayName}" (${date}) to Google Sheets.`);
         }
       );
     });
 
-    document.querySelector<HTMLButtonElement>('[data-action="save-settings"]')?.addEventListener("click", () => {
+    document.querySelector<HTMLButtonElement>('[data-action="save-settings"]')?.addEventListener("click", async () => {
       if (getActiveRole() === "HR") return;
+      const saveBtn = document.querySelector<HTMLButtonElement>('[data-action="save-settings"]');
       const inputs = document.querySelectorAll<HTMLInputElement>("[data-setting-param]");
-      const updatedMap = new Map<string, number>();
+      const updates: { param: string; value: number }[] = [];
+
       inputs.forEach((input) => {
         const param = input.dataset.settingParam || "";
         const num = Number(input.value);
         if (param && input.value.trim() !== "" && Number.isFinite(num)) {
-          updatedMap.set(param, num);
+          const existing = settings.find((s) => s.Parameter === param);
+          if (!existing || Number(existing.Value) !== num) {
+            updates.push({ param, value: num });
+          }
         }
       });
-      settings = settings.map((s) =>
-        updatedMap.has(s.Parameter) ? { ...s, Value: updatedMap.get(s.Parameter)! } : s
-      );
-      writeDemoOverlay({ settings });
-      renderSettingsAndAccess();
-      setNotice("Saved updated statutory and overtime rates to demo state.");
+
+      if (updates.length === 0) {
+        setNotice("No settings changes detected.");
+        return;
+      }
+
+      if (saveBtn) saveBtn.disabled = true;
+      const updatedBy = getUpdatedBy();
+      try {
+        for (let i = 0; i < updates.length; i++) {
+          setNotice(`Saving setting ${updates[i].param} (${i + 1}/${updates.length})...`);
+          await PayrollStore.mutateTable({
+            action: "updateRow",
+            table: "Settings",
+            keyColumn: "Parameter",
+            keyValue: updates[i].param,
+            row: { Value: updates[i].value },
+            updatedBy,
+          });
+        }
+        settings = await PayrollStore.getTable<SettingRow>("Settings", { forceRefresh: true });
+        renderSettingsAndAccess();
+        setNotice(`Saved ${updates.length} updated setting(s) to Google Sheets.`);
+      } catch (err) {
+        setNotice(`Failed to save settings: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        if (saveBtn) saveBtn.disabled = getActiveRole() === "HR";
+      }
     });
 
     document.getElementById("btnGrantAccess")?.addEventListener("click", () => {
@@ -1229,22 +1345,22 @@ async function initMasterData(): Promise<void> {
             <span>Access Role</span>
             <select name="role" required>
               <option value="Admin">Admin</option>
-              <option value="Manager" selected>Manager</option>
-              <option value="Dev">Dev</option>
+              <option value="HR" selected>HR</option>
+              <option value="Finance">Finance</option>
             </select>
           </label>
           <label class="modal-field">
-            <span>Initial Password</span>
-            <input type="password" name="password" placeholder="Optional" />
+            <span>Initial Password (Optional)</span>
+            <input type="password" name="password" placeholder="Leave blank to let user set on first login" />
           </label>
           <div class="modal-actions">
             <button type="submit" class="btn-primary">Grant Access</button>
           </div>
         `,
-        (formData) => {
+        async (formData) => {
           const email = String(formData.get("email") || "").trim();
-          const role = String(formData.get("role") || "Manager").trim();
-          const password = String(formData.get("password") || "");
+          const role = String(formData.get("role") || "HR").trim();
+          const passwordRaw = String(formData.get("password") || "").trim();
           if (!email) return;
 
           if (
@@ -1256,39 +1372,43 @@ async function initMasterData(): Promise<void> {
             return;
           }
 
-          accessRows = [
-            ...accessRows,
-            {
+          const password = passwordRaw ? await hashPasswordSha256(passwordRaw) : "";
+          setNotice(`Granting ${role} access to ${email}...`);
+          await PayrollStore.mutateTable({
+            action: "appendRow",
+            table: "Access",
+            row: {
               TimeStamp: normalizeTimestamp(new Date()),
               Access: role,
               Email: email,
               "Employee ID": "",
               Password: password,
             },
-          ];
-          writeDemoOverlay({ accessRows });
+            updatedBy: getUpdatedBy(),
+          });
+          accessRows = await PayrollStore.getTable<AccessRow>("Access", { forceRefresh: true });
           renderSettingsAndAccess();
-          setNotice(`Granted ${role} access to ${email}.`);
+          setNotice(`Granted ${role} access to ${email} in Google Sheets.`);
         }
       );
     });
   };
 
   /**
-   * Loads all Stage 1 Master Data sheets via PayrollStore and overlays any localStorage edits.
+   * Loads all Stage 1 Master Data sheets directly via PayrollStore.
    */
   const loadAllStage1Tables = async (forceRefresh = false): Promise<void> => {
     setNotice("Loading Stage 1 Master Data...");
     const settled = await Promise.allSettled([
-        PayrollStore.getTable<EmployeeRow>("Employees", { forceRefresh }),
-        PayrollStore.getTable<PayComponentRow>("Pay_Components", { forceRefresh }),
-        PayrollStore.getTable<CompensationRow>("Compensation", { forceRefresh }),
-        PayrollStore.getTable<ScheduleRow>("Schedules", { forceRefresh }),
-        PayrollStore.getTable<ScheduleHistoryRow>("Schedule_History", { forceRefresh }),
-        PayrollStore.getTable<CustomBreakRow>("Custom_Breaks", { forceRefresh }),
-        PayrollStore.getTable<SettingRow>("Settings", { forceRefresh }),
-        PayrollStore.getTable<HolidayRow>("Holidays", { forceRefresh }),
-        PayrollStore.getTable<AccessRow>("Access", { forceRefresh }),
+      PayrollStore.getTable<EmployeeRow>("Employees", { forceRefresh }),
+      PayrollStore.getTable<PayComponentRow>("Pay_Components", { forceRefresh }),
+      PayrollStore.getTable<CompensationRow>("Compensation", { forceRefresh }),
+      PayrollStore.getTable<ScheduleRow>("Schedules", { forceRefresh }),
+      PayrollStore.getTable<ScheduleHistoryRow>("Schedule_History", { forceRefresh }),
+      PayrollStore.getTable<CustomBreakRow>("Custom_Breaks", { forceRefresh }),
+      PayrollStore.getTable<SettingRow>("Settings", { forceRefresh }),
+      PayrollStore.getTable<HolidayRow>("Holidays", { forceRefresh }),
+      PayrollStore.getTable<AccessRow>("Access", { forceRefresh }),
     ]);
     const tableLabels = [
       "Employees",
@@ -1305,31 +1425,20 @@ async function initMasterData(): Promise<void> {
     const settledValue = <T>(result: PromiseSettledResult<T[]>, fallback: T[]): T[] =>
       result.status === "fulfilled" ? result.value : fallback;
 
-    const empData = settledValue(settled[0], []);
-    const compDefData = settledValue(settled[1], []);
-    const compData = settledValue(settled[2], []);
-    const schedData = settledValue(settled[3], []);
-    const schedHistData = settledValue(settled[4], []);
-    const breakData = settledValue(settled[5], []);
-    const settingsData = settledValue(settled[6], []);
-    const holidayData = settledValue(settled[7], []);
-    const accessData = settledValue(settled[8], []);
+    employees = settledValue(settled[0], []);
+    components = settledValue(settled[1], []);
+    compensation = settledValue(settled[2], []);
+    schedules = settledValue(settled[3], []);
+    scheduleHistory = settledValue(settled[4], []);
+    customBreaks = settledValue(settled[5], []);
+    settings = settledValue(settled[6], []);
+    holidays = settledValue(settled[7], []);
+    accessRows = settledValue(settled[8], []);
 
-    const overlay = forceRefresh ? {} : readDemoOverlay();
-      employees = overlay.employees ?? empData;
-      components = overlay.payComponents ?? compDefData;
-      compensation = overlay.compensation ?? compData;
-      schedules = overlay.schedules ?? schedData;
-      scheduleHistory = overlay.scheduleHistory ?? schedHistData;
-      customBreaks = overlay.customBreaks ?? breakData;
-      settings = overlay.settings ?? settingsData;
-      holidays = overlay.holidays ?? holidayData;
-      accessRows = overlay.accessRows ?? accessData;
-
-      renderEmployees();
-      renderCompensation();
-      renderSchedules();
-      renderSettingsAndAccess();
+    renderEmployees();
+    renderCompensation();
+    renderSchedules();
+    renderSettingsAndAccess();
     setNotice(
       `Loaded ${employees.length} employees, ${compensation.length} compensation items, and ${accessRows.length} access records.${
         failedTables.length > 0 ? ` Some tables failed to load: ${failedTables.join(", ")}.` : ""
@@ -1360,7 +1469,6 @@ async function initMasterData(): Promise<void> {
   };
 
   document.getElementById("btnSyncMaster")?.addEventListener("click", () => {
-    clearDemoOverlay();
     void loadAllStage1Tables(true);
   });
 

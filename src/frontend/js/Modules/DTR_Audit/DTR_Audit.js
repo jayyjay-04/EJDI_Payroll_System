@@ -16,7 +16,6 @@ const DEFAULT_SHIFT_WINDOW = {
 };
 const DEFAULT_BREAK1_MINS = 60;
 const DEFAULT_BREAK2_MINS = 20;
-const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
 const ROLE_STORAGE_KEY = "ejdi_preview_role";
 const LEGACY_ROLE_STORAGE_KEY = "ejdi_role";
@@ -277,38 +276,23 @@ function getActiveRole() {
     }
 }
 /**
+ * Returns the active user identifier for Updates sheet audit stamps.
+ */
+function getUpdatedBy() {
+    try {
+        return sessionStorage.getItem("ejdi_user") || getActiveRole();
+    }
+    catch {
+        return "System";
+    }
+}
+/**
  * Reads a numeric Settings parameter, falling back when the row or value is absent.
  */
 function getSettingNumber(settings, key, fallback) {
     const row = settings.find((s) => String(s.Parameter).trim() === key);
     const value = row ? Number(row.Value) : NaN;
     return Number.isFinite(value) ? value : fallback;
-}
-/**
- * Reads any client-side demo state overlay saved in localStorage.
- */
-function readDemoOverlay() {
-    try {
-        const raw = localStorage.getItem(DEMO_STATE_KEY);
-        if (!raw)
-            return {};
-        return JSON.parse(raw);
-    }
-    catch {
-        return {};
-    }
-}
-/**
- * Merges and persists partial state updates into localStorage under ejdi_demo_state.
- */
-function writeDemoOverlay(patch) {
-    try {
-        const existing = readDemoOverlay();
-        localStorage.setItem(DEMO_STATE_KEY, JSON.stringify({ ...existing, ...patch }));
-    }
-    catch {
-        return;
-    }
 }
 /**
  * Formats an overtime hour value for display.
@@ -1021,9 +1005,9 @@ async function initDtrAudit() {
         </div>`);
     };
     /**
-     * Saves the dispute modal form into demo state and refreshes all tabs.
+     * Saves the dispute modal form directly to Google Sheets TimeEntry_Dispute and refreshes.
      */
-    const saveDisputeForm = (data) => {
+    const saveDisputeForm = async (data) => {
         const empId = Number(String(data.get("employeeId") ?? ""));
         const date = String(data.get("date") ?? "").trim();
         const type = String(data.get("disputeType") ?? "Correction").trim();
@@ -1034,37 +1018,52 @@ async function initDtrAudit() {
         const row = {
             Date: date,
             "Employee ID": empId,
-            "Time Entry 1": null,
-            "Time Entry 2": null,
-            "Time Entry 3": null,
-            "Time Entry 4": null,
-            "Time Entry 5": null,
-            "Time Entry 6": null,
+            "Time Entry 1": "",
+            "Time Entry 2": "",
+            "Time Entry 3": "",
+            "Time Entry 4": "",
+            "Time Entry 5": "",
+            "Time Entry 6": "",
             Remarks: type,
         };
         if (type !== "LEAVE") {
             const record = row;
             for (let i = 1; i <= SLOT_COUNT; i++) {
                 const value = String(data.get(`slot${i}`) ?? "").trim();
-                record[`Time Entry ${i}`] = value || null;
+                record[`Time Entry ${i}`] = value || "";
             }
         }
+        const updatedBy = getUpdatedBy();
         if (editingDisputeIndex !== null && disputes[editingDisputeIndex]) {
-            disputes[editingDisputeIndex] = row;
-            setNotice(`Dispute for employee ${empId} on ${date} updated.`);
+            const nextDisputes = disputes.map((item, idx) => (idx === editingDisputeIndex ? row : item));
+            setNotice(`Updating dispute for Employee #${empId} on ${date} in Google Sheets...`);
+            await PayrollStore.mutateTable({
+                action: "replaceTable",
+                table: "TimeEntry_Dispute",
+                rows: nextDisputes,
+                updatedBy,
+            });
+            disputes = await PayrollStore.getTable("TimeEntry_Dispute", { forceRefresh: true });
+            setNotice(`Dispute for employee ${empId} on ${date} updated in Google Sheets.`);
         }
         else {
-            disputes.push(row);
-            setNotice(`Dispute / leave logged for employee ${empId} on ${date}.`);
+            setNotice(`Logging dispute / leave for Employee #${empId} on ${date} in Google Sheets...`);
+            await PayrollStore.mutateTable({
+                action: "appendRow",
+                table: "TimeEntry_Dispute",
+                row: row,
+                updatedBy,
+            });
+            disputes = await PayrollStore.getTable("TimeEntry_Dispute", { forceRefresh: true });
+            setNotice(`Dispute / leave logged for employee ${empId} on ${date} in Google Sheets.`);
         }
-        writeDemoOverlay({ disputes });
         closeModal();
         renderAll();
     };
     /**
-     * Saves the overtime modal form into demo state and refreshes all tabs.
+     * Saves the overtime modal form directly to Google Sheets Overtime and refreshes.
      */
-    const saveOtForm = (data) => {
+    const saveOtForm = async (data) => {
         const empId = Number(String(data.get("employeeId") ?? ""));
         const date = String(data.get("date") ?? "").trim();
         const hours = Number(String(data.get("hours") ?? ""));
@@ -1073,9 +1072,21 @@ async function initDtrAudit() {
             setNotice("Overtime requires a valid employee, date, and hours above zero.");
             return;
         }
-        overtime.push({ "Employee ID": empId, Date: date, Hours: hours, Remarks: reason });
-        writeDemoOverlay({ overtime });
-        setNotice(`Logged ${formatOvertimeHours(hours)} OT hours for employee ${empId} on ${date}.`);
+        setNotice(`Logging ${formatOvertimeHours(hours)} OT hours for Employee #${empId}...`);
+        await PayrollStore.mutateTable({
+            action: "appendRow",
+            table: "Overtime",
+            row: {
+                "Employee ID": empId,
+                Date: date,
+                Hours: hours,
+                Remarks: reason,
+                Reason: reason,
+            },
+            updatedBy: getUpdatedBy(),
+        });
+        overtime = await PayrollStore.getTable("Overtime", { forceRefresh: true });
+        setNotice(`Logged ${formatOvertimeHours(hours)} OT hours for employee ${empId} on ${date} in Google Sheets.`);
         closeModal();
         renderAll();
     };
@@ -1091,15 +1102,16 @@ async function initDtrAudit() {
                     return;
                 try {
                     setNotice("Finalizing DTR...");
+                    const updatedBy = getUpdatedBy();
                     await PayrollStore.mutateTable({
                         action: "appendRow",
                         table: "Updates",
                         row: {
                             Table: "DTR_Audit",
-                            UpdatedBy: "Payroll Officer",
+                            UpdatedBy: updatedBy,
                             TimeStamp: normalizeTimestamp(new Date()),
                         },
-                        updatedBy: "Payroll Officer",
+                        updatedBy,
                     });
                     setNotice("DTR finalized for cut-off period.");
                 }
@@ -1110,7 +1122,7 @@ async function initDtrAudit() {
         });
     };
     /**
-     * Wires row-level Fix, Edit, Remove, and OT Remove actions via delegation.
+     * Wires row-level Fix, Edit, Remove, and OT Remove actions via delegation to Google Sheets.
      */
     const setupRowActions = () => {
         document.getElementById("auditFlagsBody")?.addEventListener("click", (event) => {
@@ -1122,7 +1134,7 @@ async function initDtrAudit() {
                 date: btn.dataset.date,
             });
         });
-        document.getElementById("disputesBody")?.addEventListener("click", (event) => {
+        document.getElementById("disputesBody")?.addEventListener("click", async (event) => {
             if (getActiveRole() === "HR")
                 return;
             const editBtn = event.target.closest("[data-dispute-edit]");
@@ -1146,13 +1158,27 @@ async function initDtrAudit() {
                     !window.confirm(`Remove dispute for employee ${row["Employee ID"]} on ${normalizeDate(row.Date)}?`)) {
                     return;
                 }
-                disputes.splice(index, 1);
-                writeDemoOverlay({ disputes });
-                setNotice("Dispute entry removed.");
-                renderAll();
+                removeBtn.disabled = true;
+                const nextDisputes = disputes.filter((_, idx) => idx !== index);
+                setNotice("Removing dispute entry from Google Sheets...");
+                try {
+                    await PayrollStore.mutateTable({
+                        action: "replaceTable",
+                        table: "TimeEntry_Dispute",
+                        rows: nextDisputes,
+                        updatedBy: getUpdatedBy(),
+                    });
+                    disputes = await PayrollStore.getTable("TimeEntry_Dispute", { forceRefresh: true });
+                    setNotice("Dispute entry removed from Google Sheets.");
+                    renderAll();
+                }
+                catch (err) {
+                    removeBtn.disabled = false;
+                    setNotice(err instanceof Error ? err.message : "Failed to remove dispute entry.");
+                }
             }
         });
-        document.getElementById("overtimeBody")?.addEventListener("click", (event) => {
+        document.getElementById("overtimeBody")?.addEventListener("click", async (event) => {
             if (getActiveRole() === "HR")
                 return;
             const removeBtn = event.target.closest("[data-ot-remove]");
@@ -1164,10 +1190,24 @@ async function initDtrAudit() {
                 !window.confirm(`Remove overtime for employee ${row["Employee ID"]} on ${normalizeDate(row.Date)}?`)) {
                 return;
             }
-            overtime.splice(index, 1);
-            writeDemoOverlay({ overtime });
-            setNotice("Overtime entry removed.");
-            renderAll();
+            removeBtn.disabled = true;
+            const nextOvertime = overtime.filter((_, idx) => idx !== index);
+            setNotice("Removing overtime entry from Google Sheets...");
+            try {
+                await PayrollStore.mutateTable({
+                    action: "replaceTable",
+                    table: "Overtime",
+                    rows: nextOvertime,
+                    updatedBy: getUpdatedBy(),
+                });
+                overtime = await PayrollStore.getTable("Overtime", { forceRefresh: true });
+                setNotice("Overtime entry removed from Google Sheets.");
+                renderAll();
+            }
+            catch (err) {
+                removeBtn.disabled = false;
+                setNotice(err instanceof Error ? err.message : "Failed to remove overtime entry.");
+            }
         });
     };
     /**
@@ -1299,15 +1339,32 @@ async function initDtrAudit() {
             if (slotFields)
                 slotFields.hidden = target.value === "LEAVE";
         });
-        modalForm?.addEventListener("submit", (event) => {
+        modalForm?.addEventListener("submit", async (event) => {
             event.preventDefault();
             if (!modalForm)
                 return;
-            const data = new FormData(modalForm);
-            if (modalKind === "dispute")
-                saveDisputeForm(data);
-            else if (modalKind === "overtime")
-                saveOtForm(data);
+            const submitBtn = modalForm.querySelector('button[type="submit"]');
+            const originalText = submitBtn?.textContent || "Save";
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = "Saving...";
+            }
+            try {
+                const data = new FormData(modalForm);
+                if (modalKind === "dispute")
+                    await saveDisputeForm(data);
+                else if (modalKind === "overtime")
+                    await saveOtForm(data);
+            }
+            catch (err) {
+                setNotice(`Write failed: ${err instanceof Error ? err.message : String(err)}`);
+            }
+            finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText;
+                }
+            }
         });
         const handlePeriod = (period, honorExplicit = false) => {
             syncCutoffPeriod(period, honorExplicit);
@@ -1327,7 +1384,7 @@ async function initDtrAudit() {
         });
     };
     /**
-     * Loads live seed tables, applies demo-state overrides, and renders all tabs.
+     * Loads live Google Sheets tables via PayrollStore and renders all tabs.
      */
     const reload = async () => {
         setNotice("Loading audit data from Google Sheets...");
@@ -1336,16 +1393,14 @@ async function initDtrAudit() {
                 PayrollStore.getTable("Employees", {
                     forceRefresh: false,
                     onRevalidated: (freshRows) => {
-                        const overlay = readDemoOverlay();
-                        employees = overlay.employees ?? freshRows;
+                        employees = freshRows;
                         renderAll();
                     },
                 }),
                 PayrollStore.getTable("Time_Entries", {
                     forceRefresh: false,
                     onRevalidated: (freshRows) => {
-                        const overlay = readDemoOverlay();
-                        timeEntries = overlay.timeEntries ?? freshRows;
+                        timeEntries = freshRows;
                         syncCutoffPeriod();
                         renderAll();
                     },
@@ -1353,16 +1408,14 @@ async function initDtrAudit() {
                 PayrollStore.getTable("TimeEntry_Dispute", {
                     forceRefresh: false,
                     onRevalidated: (freshRows) => {
-                        const overlay = readDemoOverlay();
-                        disputes = overlay.disputes ?? freshRows;
+                        disputes = freshRows;
                         renderAll();
                     },
                 }),
                 PayrollStore.getTable("Overtime", {
                     forceRefresh: false,
                     onRevalidated: (freshRows) => {
-                        const overlay = readDemoOverlay();
-                        overtime = overlay.overtime ?? freshRows;
+                        overtime = freshRows;
                         renderAll();
                     },
                 }),
@@ -1409,25 +1462,15 @@ async function initDtrAudit() {
                 failedTables.push(table);
                 return [];
             };
-            const empData = settledValue(settled[0], "Employees");
-            const teData = settledValue(settled[1], "Time_Entries");
-            const disputeData = settledValue(settled[2], "TimeEntry_Dispute");
-            const otData = settledValue(settled[3], "Overtime");
-            const schedData = settledValue(settled[4], "Schedules");
-            const histData = settledValue(settled[5], "Schedule_History");
-            const breakData = settledValue(settled[6], "Custom_Breaks");
-            const holData = settledValue(settled[7], "Holidays");
-            const setData = settledValue(settled[8], "Settings");
-            const overlay = readDemoOverlay();
-            employees = overlay.employees ?? empData;
-            timeEntries = overlay.timeEntries ?? teData;
-            disputes = overlay.disputes ?? disputeData;
-            overtime = overlay.overtime ?? otData;
-            templates = schedData;
-            history = histData;
-            breaks = breakData;
-            holidays = holData;
-            settings = setData;
+            employees = settledValue(settled[0], "Employees");
+            timeEntries = settledValue(settled[1], "Time_Entries");
+            disputes = settledValue(settled[2], "TimeEntry_Dispute");
+            overtime = settledValue(settled[3], "Overtime");
+            templates = settledValue(settled[4], "Schedules");
+            history = settledValue(settled[5], "Schedule_History");
+            breaks = settledValue(settled[6], "Custom_Breaks");
+            holidays = settledValue(settled[7], "Holidays");
+            settings = settledValue(settled[8], "Settings");
             syncCutoffPeriod();
             renderAll();
             if (failedTables.length > 0) {

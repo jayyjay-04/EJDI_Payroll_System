@@ -1,21 +1,8 @@
 import { PayrollStore } from "../../shared/store.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
-import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCurrentCutoffKey, round2, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
-import { formatEmployeeName } from "../../shared/dateUtils.js";
+import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCurrentCutoffKey, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
-const ANTI_SPAM_MINUTES = 10;
-const SLOT_COUNT = 6;
-const DEFAULT_BREAK1_MINS = 60;
-const DEFAULT_BREAK2_MINS = 20;
-const STANDARD_WORK_DAYS_PER_MONTH = 22;
-const DEMO_STATE_KEY = "ejdi_demo_state";
 const PERIOD_STORAGE_KEY = "ejdi_period";
-const DEFAULT_SHIFT_WINDOW = {
-    startMinutes: 480,
-    endMinutes: 1020,
-    overnight: false,
-    graceMinutes: 0,
-};
 const php = (n) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 function escapeHtml(value) {
     return String(value ?? "")
@@ -24,16 +11,44 @@ function escapeHtml(value) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 }
-function readDemoOverlay() {
+function getUpdatedBy() {
     try {
-        const raw = localStorage.getItem(DEMO_STATE_KEY);
-        if (!raw)
-            return {};
-        return JSON.parse(raw);
+        return sessionStorage.getItem("ejdi_user") || "Payroll Officer";
     }
     catch {
-        return {};
+        return "Payroll Officer";
     }
+}
+/**
+ * Checks whether Generated_Payroll in Google Sheets has a locked run matching the cutoff key.
+ */
+function hasLockedRunForCutoff(generated, key) {
+    const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    for (const g of generated) {
+        const texts = [String(g.SSID ?? ""), String(g.Period ?? "")];
+        for (const text of texts) {
+            let parsedKey = "";
+            const iso = text.match(/(\d{4}-\d{2}-(01|16))/);
+            const compact = text.match(/(\d{4})(\d{2})(01|16)/);
+            const label = text.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}).*?(\d{4})/);
+            if (iso) {
+                parsedKey = iso[1];
+            }
+            else if (compact) {
+                parsedKey = `${compact[1]}-${compact[2]}-${compact[3]}`;
+            }
+            else if (label) {
+                const monthIndex = monthNames.indexOf(label[1].toLowerCase());
+                if (monthIndex >= 0) {
+                    parsedKey = `${label[3]}-${String(monthIndex + 1).padStart(2, "0")}-${Number(label[2]) <= 15 ? "01" : "16"}`;
+                }
+            }
+            if (parsedKey === key)
+                return true;
+        }
+    }
+    const month = key.slice(0, 7);
+    return generated.some((g) => normalizeDate(g.TimeStamp).slice(0, 7) === month);
 }
 function computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd) {
     const input = {
@@ -299,44 +314,8 @@ async function initReportsPayslips() {
         bindSortableHeaders(table, onSort);
     };
     const rebuildPayslipDataset = () => {
-        const overlay = readDemoOverlay();
-        const lockedRun = (overlay.lockedRuns ?? []).find((r) => r.cutoffKey === cutoffKey);
-        const liveRows = computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd);
-        if (lockedRun && lockedRun.rows.length > 0) {
-            const liveById = new Map(liveRows.map((r) => [r.employeeId, r]));
-            payslipRows = lockedRun.rows.map((lr) => {
-                const base = liveById.get(Number(lr.employeeId));
-                return {
-                    employeeId: Number(lr.employeeId),
-                    name: formatEmployeeName(lr.name),
-                    days: Number(lr.days ?? base?.days ?? 0),
-                    scheduledDays: Number(lr.scheduledDays ?? base?.scheduledDays ?? 0),
-                    basic: Number(lr.basic ?? base?.basic ?? 0),
-                    holidayPay: Number(lr.holidayPay ?? base?.holidayPay ?? 0),
-                    otPay: Number(lr.otPay ?? base?.otPay ?? 0),
-                    holidayOt: Number(lr.holidayOt ?? base?.holidayOt ?? 0),
-                    allowances: Number(lr.allowances ?? base?.allowances ?? 0),
-                    gross: round2(Number(lr.basic ?? base?.basic ?? 0) +
-                        Number(lr.holidayOt ?? base?.holidayOt ?? 0) +
-                        Number(lr.allowances ?? base?.allowances ?? 0)),
-                    sss: Number(lr.sss ?? base?.sss ?? 0),
-                    philhealth: Number(lr.philhealth ?? base?.philhealth ?? 0),
-                    pagibig: Number(lr.pagibig ?? base?.pagibig ?? 0),
-                    statutory: Number(lr.statutory ?? base?.statutory ?? 0),
-                    dtrMinuteDeduction: Number(lr.dtrMinuteDeduction ?? base?.dtrMinuteDeduction ?? 0),
-                    otherDeductions: Number(lr.otherDeductions ?? base?.otherDeductions ?? 0),
-                    dtrDeduction: Number(lr.dtrDeduction ?? base?.dtrDeduction ?? 0),
-                    totalDeductions: round2(Number(lr.statutory ?? base?.statutory ?? 0) +
-                        Number(lr.dtrDeduction ?? base?.dtrDeduction ?? 0)),
-                    net: Number(lr.net ?? base?.net ?? 0),
-                };
-            });
-            isLockedSource = true;
-        }
-        else {
-            payslipRows = liveRows;
-            isLockedSource = false;
-        }
+        payslipRows = computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd);
+        isLockedSource = hasLockedRunForCutoff(generated, cutoffKey);
         const badge = document.getElementById("reportsCutoffBadge");
         if (badge)
             badge.textContent = getCutoffLabel(cutoffKey);
@@ -349,18 +328,8 @@ async function initReportsPayslips() {
         const tbody = document.getElementById("generatedPayrollBody");
         if (!tbody)
             return;
-        const overlayRuns = (readDemoOverlay().lockedRuns ?? []).map((r) => {
-            const digits = normalizeTimestamp(r.timeStamp).replace(/\D/g, "").slice(0, 12);
-            const ssid = digits.length === 12 ? `RUN-${digits.slice(0, 8)}-${digits.slice(8, 12)}` : r.cutoffLabel;
-            return {
-                TimeStamp: r.timeStamp,
-                SSID: ssid,
-                actionBy: r.actionBy,
-            };
-        });
-        const combined = [...overlayRuns, ...generated];
         const sortType = runsSortKey === "TimeStamp" ? "date" : "string";
-        const sorted = sortRows(combined, (r) => r[runsSortKey], runsSortDir, sortType);
+        const sorted = sortRows(generated, (r) => r[runsSortKey], runsSortDir, sortType);
         const { pageRows, page, pages, total } = paginate(sorted, runsPage, pageSize);
         runsPage = page;
         tbody.innerHTML =
@@ -499,9 +468,10 @@ async function initReportsPayslips() {
         }
     };
     const logPdfExport = async (summary) => {
+        const actor = getUpdatedBy();
         const entry = {
             TimeStamp: normalizeTimestamp(new Date()),
-            actionBy: "Payroll Officer",
+            actionBy: actor,
             Type: "PAYSLIP_PDF",
             Data: summary,
         };
@@ -516,7 +486,7 @@ async function initReportsPayslips() {
                 Type: entry.Type,
                 Data: entry.Data,
             },
-            updatedBy: "Payroll Officer",
+            updatedBy: actor,
         }).catch(() => undefined);
     };
     const setupTabs = () => {
@@ -626,6 +596,7 @@ async function initReportsPayslips() {
                     forceRefresh,
                     onRevalidated: (fresh) => {
                         generated = fresh;
+                        rebuildPayslipDataset();
                         renderGeneratedPayroll();
                     },
                 }),
@@ -646,16 +617,14 @@ async function initReportsPayslips() {
                 PayrollStore.getTable("Employees", {
                     forceRefresh,
                     onRevalidated: (fresh) => {
-                        const overlay = readDemoOverlay();
-                        employees = overlay.employees ?? fresh;
+                        employees = fresh;
                         renderAll();
                     },
                 }),
                 PayrollStore.getTable("Compensation", {
                     forceRefresh,
                     onRevalidated: (fresh) => {
-                        const overlay = readDemoOverlay();
-                        compensation = overlay.compensation ?? fresh;
+                        compensation = fresh;
                         renderAll();
                     },
                 }),
@@ -669,16 +638,14 @@ async function initReportsPayslips() {
                 PayrollStore.getTable("Overtime", {
                     forceRefresh,
                     onRevalidated: (fresh) => {
-                        const overlay = readDemoOverlay();
-                        overtime = overlay.overtime ?? fresh;
+                        overtime = fresh;
                         renderAll();
                     },
                 }),
                 PayrollStore.getTable("Time_Entries", {
                     forceRefresh,
                     onRevalidated: (fresh) => {
-                        const overlay = readDemoOverlay();
-                        timeEntries = overlay.timeEntries ?? fresh;
+                        timeEntries = fresh;
                         syncCutoffPeriod();
                         renderAll();
                     },
@@ -686,8 +653,7 @@ async function initReportsPayslips() {
                 PayrollStore.getTable("TimeEntry_Dispute", {
                     forceRefresh,
                     onRevalidated: (fresh) => {
-                        const overlay = readDemoOverlay();
-                        disputes = overlay.disputes ?? fresh;
+                        disputes = fresh;
                         renderAll();
                     },
                 }),
@@ -727,33 +693,19 @@ async function initReportsPayslips() {
                 failedTables.push(table);
                 return [];
             };
-            const gpData = settledValue(settled[0], "Generated_Payroll");
-            const updData = settledValue(settled[1], "Updates");
-            const logData = settledValue(settled[2], "Logs");
-            const empData = settledValue(settled[3], "Employees");
-            const compData = settledValue(settled[4], "Compensation");
-            const setData = settledValue(settled[5], "Settings");
-            const otData = settledValue(settled[6], "Overtime");
-            const teData = settledValue(settled[7], "Time_Entries");
-            const dispData = settledValue(settled[8], "TimeEntry_Dispute");
-            const schedData = settledValue(settled[9], "Schedules");
-            const histData = settledValue(settled[10], "Schedule_History");
-            const breakData = settledValue(settled[11], "Custom_Breaks");
-            const holData = settledValue(settled[12], "Holidays");
-            const overlay = readDemoOverlay();
-            generated = gpData;
-            updates = updData;
-            logs = logData;
-            employees = overlay.employees ?? empData;
-            compensation = overlay.compensation ?? compData;
-            settings = setData;
-            overtime = overlay.overtime ?? otData;
-            timeEntries = overlay.timeEntries ?? teData;
-            disputes = overlay.disputes ?? dispData;
-            templates = schedData;
-            history = histData;
-            breaks = breakData;
-            holidays = holData;
+            generated = settledValue(settled[0], "Generated_Payroll");
+            updates = settledValue(settled[1], "Updates");
+            logs = settledValue(settled[2], "Logs");
+            employees = settledValue(settled[3], "Employees");
+            compensation = settledValue(settled[4], "Compensation");
+            settings = settledValue(settled[5], "Settings");
+            overtime = settledValue(settled[6], "Overtime");
+            timeEntries = settledValue(settled[7], "Time_Entries");
+            disputes = settledValue(settled[8], "TimeEntry_Dispute");
+            templates = settledValue(settled[9], "Schedules");
+            history = settledValue(settled[10], "Schedule_History");
+            breaks = settledValue(settled[11], "Custom_Breaks");
+            holidays = settledValue(settled[12], "Holidays");
             syncCutoffPeriod();
             renderAll();
             if (failedTables.length > 0) {
