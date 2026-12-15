@@ -36,7 +36,7 @@ declare global {
 
 const LANDING_URL = "../Dashboard/Landing_Page/Landing_Page.html";
 const GAS_URL =
-  "https://script.google.com/macros/s/AKfycbxE9_fxaI-tnj6PWQa1Rbfhq0zc2QOhMF9JnjONtHPcoIHxH4XOyXauXrEZwVdXqvWNtQ/exec";
+  "https://script.google.com/macros/s/AKfycbwZTCFk5YqaSoou0OZpcGhYXByzZWBM-UpLswkOqSV8r9l2nkphza0sgMtCjnkERDZ09Q/exec";
 
 /**
  * Decodes the email claim from a Google Identity Services JWT credential payload.

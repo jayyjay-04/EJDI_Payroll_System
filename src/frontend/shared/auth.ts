@@ -12,7 +12,7 @@ const PREVIEW_ROLE_KEY = "ejdi_preview_role";
 const USER_KEY = "ejdi_user";
 const EMP_ID_KEY = "ejdi_employee_id";
 const GAS_URL =
-  "https://script.google.com/macros/s/AKfycbxE9_fxaI-tnj6PWQa1Rbfhq0zc2QOhMF9JnjONtHPcoIHxH4XOyXauXrEZwVdXqvWNtQ/exec";
+  "https://script.google.com/macros/s/AKfycbwZTCFk5YqaSoou0OZpcGhYXByzZWBM-UpLswkOqSV8r9l2nkphza0sgMtCjnkERDZ09Q/exec";
 
 /**
  * Returns the active authenticated session or null if not logged in.
