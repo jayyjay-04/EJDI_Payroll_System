@@ -1,4 +1,3 @@
-import { initTheme } from "../shared/theme.js";
 const LANDING_URL = "../Dashboard/Landing_Page/Landing_Page.html";
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwZTCFk5YqaSoou0OZpcGhYXByzZWBM-UpLswkOqSV8r9l2nkphza0sgMtCjnkERDZ09Q/exec";
 /**
@@ -199,4 +198,4 @@ async function initLoginBridge() {
     });
 }
 void initLoginBridge();
-initTheme();
+export {};

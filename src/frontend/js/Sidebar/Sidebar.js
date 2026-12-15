@@ -21,7 +21,7 @@ import { logoutAndRedirect } from "../shared/auth.js";
         <button type="button" id="ejdi-global-theme-toggle" data-theme-toggle class="theme-toggle-btn">DARK MODE</button>
         <div class="db-status">
           <span class="status-dot" aria-hidden="true"></span>
-          <span>Live Seed + Demo State</span>
+          <span>Google Sheets · Live</span>
         </div>
         <a href="../../Auth/Login.html" class="logout-link" id="sidebarLogout">Sign Out</a>
       </div>

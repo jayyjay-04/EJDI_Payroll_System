@@ -1,5 +1,3 @@
-import { initTheme } from "../shared/theme.js";
-
 interface GoogleCredentialResponse {
   credential?: string;
 }
@@ -270,4 +268,5 @@ async function initLoginBridge(): Promise<void> {
 }
 
 void initLoginBridge();
-initTheme();
+
+export {};

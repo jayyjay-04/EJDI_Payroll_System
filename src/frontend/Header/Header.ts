@@ -1,7 +1,6 @@
-(() => {
-  type PreviewRole = "FINANCE" | "HR";
+import { getSession } from "../shared/auth.js";
 
-  const ROLE_STORAGE_KEY = "ejdi_preview_role";
+(() => {
   const PERIOD_STORAGE_KEY = "ejdi_period";
 
   const FALLBACK_HEADER_HTML = `
@@ -28,41 +27,13 @@
             <option value="2026-12-01">Dec 1 – 15, 2026</option>
           </select>
         </div>
-        <div class="role-switcher" id="roleSwitcher" role="group" aria-label="Role Preview">
-          <button
-            type="button"
-            class="role-btn is-active"
-            data-role="FINANCE"
-            aria-pressed="true"
-          >
-            FINANCE
-          </button>
-          <button
-            type="button"
-            class="role-btn"
-            data-role="HR"
-            aria-pressed="false"
-          >
-            HR
-          </button>
+        <div class="session-info" id="sessionInfo">
+          <span class="session-user" id="sessionUser"></span>
+          <span class="role-badge" id="roleBadge"></span>
         </div>
       </div>
     </header>
   `;
-
-  /**
-   * Normalizes any stored session role into the two supported supervisor roles.
-   */
-  function resolveActiveRole(fallbackAttr?: string): PreviewRole {
-    let raw = "";
-    try {
-      raw = sessionStorage.getItem(ROLE_STORAGE_KEY) || "";
-    } catch {
-      raw = "";
-    }
-    const candidate = (raw || fallbackAttr || "FINANCE").trim().toUpperCase();
-    return candidate === "HR" ? "HR" : "FINANCE";
-  }
 
   /**
    * Reads the persisted pay cutoff value from sessionStorage.
@@ -73,18 +44,6 @@
     } catch {
       return "";
     }
-  }
-
-  /**
-   * Updates the active state of the FINANCE and HR role buttons in the header.
-   */
-  function syncRoleButtons(container: HTMLElement, activeRole: PreviewRole): void {
-    const buttons = container.querySelectorAll<HTMLButtonElement>(".role-btn");
-    buttons.forEach((btn) => {
-      const isMatch = btn.dataset.role === activeRole;
-      btn.classList.toggle("is-active", isMatch);
-      btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
-    });
   }
 
   /**
@@ -143,13 +102,8 @@
     const eyebrow = container.dataset.eyebrow || "EJDalanon Incorporated";
     const title = container.dataset.title || "Payroll Dashboard";
     const showPeriod = container.dataset.showPeriod !== "false";
-    let activeRole = resolveActiveRole(container.dataset.user);
-
-    try {
-      sessionStorage.setItem(ROLE_STORAGE_KEY, activeRole);
-    } catch {
-      activeRole = resolveActiveRole(container.dataset.user);
-    }
+    const session = getSession();
+    const activeRole = session?.permission ?? "HR";
 
     const eyebrowEl = container.querySelector<HTMLElement>("#headerEyebrow");
     const titleEl = container.querySelector<HTMLElement>("#headerTitle");
@@ -160,26 +114,15 @@
     if (titleEl) titleEl.textContent = title;
     if (periodControl) periodControl.hidden = !showPeriod;
 
-    syncRoleButtons(container, activeRole);
-
-    container.querySelectorAll<HTMLButtonElement>(".role-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const nextRole: PreviewRole = btn.dataset.role === "HR" ? "HR" : "FINANCE";
-        if (nextRole === activeRole) return;
-        activeRole = nextRole;
-        try {
-          sessionStorage.setItem(ROLE_STORAGE_KEY, activeRole);
-        } catch {
-          syncRoleButtons(container, activeRole);
-        }
-        syncRoleButtons(container, activeRole);
-        document.dispatchEvent(
-          new CustomEvent("rolechange", {
-            detail: { role: activeRole },
-          })
-        );
-      });
-    });
+    const sessionUserEl = container.querySelector<HTMLElement>("#sessionUser");
+    const roleBadgeEl = container.querySelector<HTMLElement>("#roleBadge");
+    if (sessionUserEl) {
+      sessionUserEl.textContent = session ? `${session.user} · ${session.role}` : "Not signed in";
+    }
+    if (roleBadgeEl) {
+      roleBadgeEl.textContent = activeRole;
+      roleBadgeEl.hidden = !session;
+    }
 
     if (periodSelect) {
       populatePeriodOptions(periodSelect);
