@@ -413,6 +413,10 @@ function doPost(e) {
             const emailCol = header.indexOf("Email");
             const empIdCol = header.indexOf("Employee ID");
             const passCol = header.indexOf("Password");
+            if (accessCol === -1 || emailCol === -1 || passCol === -1) {
+                output.setContent(JSON.stringify({ ok: false, error: "Access sheet missing required columns" }));
+                return output;
+            }
             const role = String((_a = payload.role) !== null && _a !== void 0 ? _a : "").trim();
             const identifier = String((_b = payload.email) !== null && _b !== void 0 ? _b : "").trim().toLowerCase();
             const password = String((_c = payload.password) !== null && _c !== void 0 ? _c : "");
@@ -420,11 +424,11 @@ function doPost(e) {
             for (let i = 1; i < values.length; i++) {
                 const rowRole = String((_d = values[i][accessCol]) !== null && _d !== void 0 ? _d : "").trim();
                 const rowEmail = String((_e = values[i][emailCol]) !== null && _e !== void 0 ? _e : "").trim().toLowerCase();
-                const rowEmpId = String((_f = values[i][empIdCol]) !== null && _f !== void 0 ? _f : "").trim().toLowerCase();
+                const rowEmpId = empIdCol >= 0 ? String((_f = values[i][empIdCol]) !== null && _f !== void 0 ? _f : "").trim().toLowerCase() : "";
                 const rowPass = String((_g = values[i][passCol]) !== null && _g !== void 0 ? _g : "");
                 const idMatches = identifier === rowEmail || (rowEmpId !== "" && identifier === rowEmpId);
                 if (password.length > 0 && rowRole === role && idMatches && hashedPassword === rowPass.toLowerCase()) {
-                    const rawEmp = values[i][empIdCol];
+                    const rawEmp = empIdCol >= 0 ? values[i][empIdCol] : null;
                     const employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
                     const permission = mapRoleToPermission(rowRole);
                     const session = {

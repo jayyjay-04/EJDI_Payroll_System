@@ -1232,13 +1232,6 @@ async function initMasterData() {
     document.getElementById("btnSyncMaster")?.addEventListener("click", () => {
         void loadAllStage1Tables(true);
     });
-    document.addEventListener("rolechange", () => {
-        applyRolePermissions();
-        const role = getActiveRole();
-        setNotice(role === "HR"
-            ? "HR Read-Only Preview enabled — Master Data edits are locked."
-            : "FINANCE Full Control enabled — Master Data edits are active.");
-    });
     empSearch?.addEventListener("input", renderEmployees);
     empStatusFilter?.addEventListener("change", renderEmployees);
     compEmpFilter?.addEventListener("change", renderCompensation);

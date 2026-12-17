@@ -1065,15 +1065,6 @@ async function initAttendanceDtr(): Promise<void> {
     renderAll();
   });
 
-  document.addEventListener("rolechange", () => {
-    applyRolePermissions();
-    setNotice(
-      getActiveRole() === "HR"
-        ? "HR Read-Only Preview enabled — DTR uploads and punch logging are locked."
-        : "FINANCE Full Control enabled — DTR uploads and punch logging are active."
-    );
-  });
-
   setupTabs();
   bindPaginationControls();
   bindActions();

@@ -302,11 +302,6 @@ export function getCutoffKey(dateStr: string): string {
   return `${y}-${m}-16`;
 }
 
-function isBasicDescription(description: unknown): boolean {
-  const text = String(description ?? "").toLowerCase();
-  return text.includes("basic") || text.includes("salary");
-}
-
 function buildPunchesByEmpDate(
   timeEntries: TimeEntryRow[],
   cutoffStart: string,

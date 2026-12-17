@@ -179,10 +179,6 @@ export function getCutoffKey(dateStr) {
         return `${y}-${m}-01`;
     return `${y}-${m}-16`;
 }
-function isBasicDescription(description) {
-    const text = String(description ?? "").toLowerCase();
-    return text.includes("basic") || text.includes("salary");
-}
 function buildPunchesByEmpDate(timeEntries, cutoffStart, cutoffEnd) {
     const punchesByEmpDate = new Map();
     for (const entry of timeEntries) {

@@ -638,10 +638,6 @@ async function initPayrollGeneration(): Promise<void> {
     handlePeriod();
   });
 
-  document.addEventListener("rolechange", () => {
-    applyRolePermissions();
-  });
-
   const recomputeBtn = document.querySelector<HTMLButtonElement>('[data-action="recompute-draft"]');
   recomputeBtn?.addEventListener("click", async () => {
     await reload(true);

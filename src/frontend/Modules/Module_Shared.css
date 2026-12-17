@@ -216,6 +216,7 @@ body,
   color: var(--text-primary);
   padding: 0.38rem 0.65rem;
   font-size: 0.8rem;
+  min-height: 34px;
   outline: none;
 }
 
@@ -232,6 +233,7 @@ body,
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  min-height: 34px;
 }
 
 .btn-primary {
@@ -245,9 +247,16 @@ body,
 }
 
 .btn-primary:disabled,
-.btn-outline:disabled {
-  opacity: 0.45;
+.btn-outline:disabled,
+button:disabled,
+.tab-btn:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
+}
+
+.btn-primary:disabled:hover,
+.btn-outline:disabled:hover {
+  opacity: 0.5;
 }
 
 .btn-outline {
@@ -295,6 +304,7 @@ body,
   padding: 0.6rem 0.85rem;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .db-table tbody tr:hover {

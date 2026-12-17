@@ -1693,9 +1693,6 @@ async function initDtrAudit(): Promise<void> {
     document.addEventListener("headerready", () => {
       handlePeriod();
     });
-    document.addEventListener("rolechange", () => {
-      renderAll();
-    });
   };
 
   /**

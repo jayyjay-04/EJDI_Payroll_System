@@ -6,7 +6,6 @@ import {
   getCutoffRange,
   getCutoffLabel,
   getCurrentCutoffKey,
-  round2,
   normalizeDate,
   normalizeTimestamp,
   EngineInput,

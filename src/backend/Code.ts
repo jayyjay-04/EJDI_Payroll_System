@@ -443,6 +443,11 @@ function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.Tex
       const empIdCol = header.indexOf("Employee ID");
       const passCol = header.indexOf("Password");
 
+      if (accessCol === -1 || emailCol === -1 || passCol === -1) {
+        output.setContent(JSON.stringify({ ok: false, error: "Access sheet missing required columns" }));
+        return output;
+      }
+
       const role = String(payload.role ?? "").trim();
       const identifier = String(payload.email ?? "").trim().toLowerCase();
       const password = String(payload.password ?? "");
@@ -451,12 +456,12 @@ function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.Tex
       for (let i = 1; i < values.length; i++) {
         const rowRole = String(values[i][accessCol] ?? "").trim();
         const rowEmail = String(values[i][emailCol] ?? "").trim().toLowerCase();
-        const rowEmpId = String(values[i][empIdCol] ?? "").trim().toLowerCase();
+        const rowEmpId = empIdCol >= 0 ? String(values[i][empIdCol] ?? "").trim().toLowerCase() : "";
         const rowPass = String(values[i][passCol] ?? "");
 
         const idMatches = identifier === rowEmail || (rowEmpId !== "" && identifier === rowEmpId);
         if (password.length > 0 && rowRole === role && idMatches && hashedPassword === rowPass.toLowerCase()) {
-          const rawEmp = values[i][empIdCol];
+          const rawEmp = empIdCol >= 0 ? values[i][empIdCol] : null;
           const employeeId = rawEmp === "" || rawEmp == null ? null : Number(rawEmp);
           const permission = mapRoleToPermission(rowRole);
           const session: SessionPayload = {

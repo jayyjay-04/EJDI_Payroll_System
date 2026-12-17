@@ -423,9 +423,6 @@ async function initPayrollGeneration() {
     document.addEventListener("headerready", () => {
         handlePeriod();
     });
-    document.addEventListener("rolechange", () => {
-        applyRolePermissions();
-    });
     const recomputeBtn = document.querySelector('[data-action="recompute-draft"]');
     recomputeBtn?.addEventListener("click", async () => {
         await reload(true);

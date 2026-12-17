@@ -473,10 +473,6 @@ async function initLandingPage() {
             updateAll(cutoffSelect.value);
         }
     });
-    document.addEventListener("rolechange", () => {
-        syncRoleBanner();
-        refreshDashboard();
-    });
     document.addEventListener("headerready", () => {
         syncCutoffSelect(false);
         const cutoffSelect = document.getElementById("periodSelect");

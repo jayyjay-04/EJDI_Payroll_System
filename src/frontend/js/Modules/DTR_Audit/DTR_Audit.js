@@ -1380,9 +1380,6 @@ async function initDtrAudit() {
         document.addEventListener("headerready", () => {
             handlePeriod();
         });
-        document.addEventListener("rolechange", () => {
-            renderAll();
-        });
     };
     /**
      * Loads live Google Sheets tables via PayrollStore and renders all tabs.
