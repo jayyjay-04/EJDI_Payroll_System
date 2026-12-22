@@ -186,6 +186,9 @@ class PayrollStoreManager {
     keyColumn?: string;
     keyValue?: string | number;
     updatedBy?: string;
+    includeSSS?: boolean;
+    includePhilHealth?: boolean;
+    includePagIBIG?: boolean;
   }): Promise<{ ok: boolean; timestamp: string }> {
     const token = sessionStorage.getItem("ejdi_token") || "";
     try {

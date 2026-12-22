@@ -41,6 +41,9 @@ export async function postSheetMutation(payload: {
   keyValue?: string | number;
   updatedBy?: string;
   token?: string;
+  includeSSS?: boolean;
+  includePhilHealth?: boolean;
+  includePagIBIG?: boolean;
 }): Promise<{ ok: boolean; timestamp: string }> {
   const res = await fetch(APPS_SCRIPT_URL, {
     method: "POST",

@@ -10,6 +10,7 @@ import {
   normalizeTimestamp,
   EngineInput,
   EmployeeRow,
+  StatutoryFlags,
 } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 
@@ -19,6 +20,9 @@ interface GeneratedPayrollRow {
   Period?: string;
   NetPay?: number | string;
   actionBy: string;
+  IncludeSSS?: boolean | string;
+  IncludePhilHealth?: boolean | string;
+  IncludePagIBIG?: boolean | string;
 }
 
 interface UpdateRow {
@@ -177,6 +181,68 @@ function hasLockedRunForCutoff(generated: GeneratedPayrollRow[], key: string): b
   return generated.some((g) => normalizeDate(g.TimeStamp).slice(0, 7) === month);
 }
 
+function resolveStatutoryFlagsForCutoff(
+  generated: GeneratedPayrollRow[],
+  key: string
+): StatutoryFlags {
+  const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const findMatch = (): GeneratedPayrollRow | null => {
+    for (const g of generated) {
+      const texts = [String(g.SSID ?? ""), String(g.Period ?? "")];
+      for (const text of texts) {
+        const iso = text.match(/(\d{4}-\d{2}-(01|16))/);
+        if (iso && iso[1] === key) return g;
+
+        const compact = text.match(/(\d{4})(\d{2})(01|16)/);
+        if (compact && `${compact[1]}-${compact[2]}-${compact[3]}` === key) return g;
+
+        const label = text.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}).*?(\d{4})/);
+        if (label) {
+          const monthIdx = monthNames.indexOf(label[1].toLowerCase());
+          if (monthIdx >= 0) {
+            const matchedKey = `${label[3]}-${String(monthIdx + 1).padStart(2, "0")}-${
+              Number(label[2]) <= 15 ? "01" : "16"
+            }`;
+            if (matchedKey === key) return g;
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  const matched = findMatch();
+  if (matched) {
+    if (
+      matched.IncludeSSS !== undefined &&
+      matched.IncludePhilHealth !== undefined &&
+      matched.IncludePagIBIG !== undefined
+    ) {
+      const toBool = (v: unknown): boolean => v === true || String(v).toLowerCase() === "true";
+      return {
+        includeSSS: toBool(matched.IncludeSSS),
+        includePhilHealth: toBool(matched.IncludePhilHealth),
+        includePagIBIG: toBool(matched.IncludePagIBIG),
+      };
+    }
+    const ssidMatch = String(matched.SSID ?? "").match(/-S([01])P([01])I([01])/i);
+    if (ssidMatch) {
+      return {
+        includeSSS: ssidMatch[1] === "1",
+        includePhilHealth: ssidMatch[2] === "1",
+        includePagIBIG: ssidMatch[3] === "1",
+      };
+    }
+  }
+
+  const isFirstCutoff = key.endsWith("-01");
+  return {
+    includeSSS: isFirstCutoff,
+    includePhilHealth: isFirstCutoff,
+    includePagIBIG: !isFirstCutoff,
+  };
+}
+
 function computePayslipRows(
   employees: EmployeeRow[],
   compensation: CompensationRow[],
@@ -190,7 +256,8 @@ function computePayslipRows(
   holidays: HolidayRow[],
   cutoffKey: string,
   cutoffStart: string,
-  cutoffEnd: string
+  cutoffEnd: string,
+  statutoryFlags?: StatutoryFlags
 ): PayslipComputedRow[] {
   const input: EngineInput = {
     employees,
@@ -206,6 +273,7 @@ function computePayslipRows(
     cutoffKey,
     cutoffStart,
     cutoffEnd,
+    statutoryFlags,
   };
 
   const rows = computePayrollEngine(input);
@@ -481,6 +549,7 @@ async function initReportsPayslips(): Promise<void> {
   };
 
   const rebuildPayslipDataset = (): void => {
+    const statutoryFlags = resolveStatutoryFlagsForCutoff(generated, cutoffKey);
     payslipRows = computePayslipRows(
       employees,
       compensation,
@@ -494,7 +563,8 @@ async function initReportsPayslips(): Promise<void> {
       holidays,
       cutoffKey,
       cutoffStart,
-      cutoffEnd
+      cutoffEnd,
+      statutoryFlags
     );
     isLockedSource = hasLockedRunForCutoff(generated, cutoffKey);
 

@@ -491,9 +491,13 @@ export function computePayrollEngine(input) {
         const holidayOt = round2(holidayPay + otPay);
         const allowances = round2(periodAllowances + dailyAllowanceRate * workedDays);
         const gross = round2(basic + holidayOt + allowances);
-        const sss = round2(basic * sssRate);
-        const philhealth = round2(basic * phRate);
-        const pagibig = round2(basic * piRate);
+        const statutoryFlags = input.statutoryFlags;
+        const includeSSS = statutoryFlags ? statutoryFlags.includeSSS : true;
+        const includePhilHealth = statutoryFlags ? statutoryFlags.includePhilHealth : true;
+        const includePagIBIG = statutoryFlags ? statutoryFlags.includePagIBIG : true;
+        const sss = includeSSS ? round2(basic * sssRate) : 0;
+        const philhealth = includePhilHealth ? round2(basic * phRate) : 0;
+        const pagibig = includePagIBIG ? round2(basic * piRate) : 0;
         const statutory = round2(sss + philhealth + pagibig);
         const dtrMinuteDeduction = round2(totalPenaltyMins * (hourlyRate / 60));
         const roundedOtherDed = round2(otherDeductions + dailyDeductionRate * workedDays);

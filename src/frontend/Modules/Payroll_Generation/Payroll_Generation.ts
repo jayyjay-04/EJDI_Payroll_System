@@ -102,6 +102,9 @@ interface GeneratedPayrollRow {
   Gross?: number | string;
   Deductions?: number | string;
   NetPay?: number | string;
+  IncludeSSS?: boolean | string;
+  IncludePhilHealth?: boolean | string;
+  IncludePagIBIG?: boolean | string;
 }
 
 interface DraftRow {
@@ -418,9 +421,51 @@ async function initPayrollGeneration(): Promise<void> {
     if (nextBtn) nextBtn.disabled = currentPage >= pages;
   };
 
+  const parseLockedStatutoryFlags = (
+    run: GeneratedPayrollRow | null
+  ): { includeSSS: boolean; includePhilHealth: boolean; includePagIBIG: boolean } | null => {
+    if (!run) return null;
+    if (
+      run.IncludeSSS !== undefined &&
+      run.IncludePhilHealth !== undefined &&
+      run.IncludePagIBIG !== undefined
+    ) {
+      const toBool = (v: unknown): boolean => v === true || String(v).toLowerCase() === "true";
+      return {
+        includeSSS: toBool(run.IncludeSSS),
+        includePhilHealth: toBool(run.IncludePhilHealth),
+        includePagIBIG: toBool(run.IncludePagIBIG),
+      };
+    }
+    const match = String(run.SSID ?? "").match(/-S([01])P([01])I([01])/i);
+    if (match) {
+      return {
+        includeSSS: match[1] === "1",
+        includePhilHealth: match[2] === "1",
+        includePagIBIG: match[3] === "1",
+      };
+    }
+    return null;
+  };
+
   const applyRolePermissions = (): void => {
     const isHr = getActiveRole() === "HR";
-    const isLocked = Boolean(findLockedRun(cutoffKey));
+    const lockedRun = findLockedRun(cutoffKey);
+    const isLocked = Boolean(lockedRun);
+    const lockedFlags = parseLockedStatutoryFlags(lockedRun);
+
+    const sssBox = document.getElementById("toggleSSS") as HTMLInputElement | null;
+    const phBox = document.getElementById("togglePhilHealth") as HTMLInputElement | null;
+    const piBox = document.getElementById("togglePagIBIG") as HTMLInputElement | null;
+    if (lockedFlags) {
+      if (sssBox) sssBox.checked = lockedFlags.includeSSS;
+      if (phBox) phBox.checked = lockedFlags.includePhilHealth;
+      if (piBox) piBox.checked = lockedFlags.includePagIBIG;
+    }
+    [sssBox, phBox, piBox].forEach((box) => {
+      if (box) box.disabled = isLocked || isHr;
+    });
+
     document
       .querySelectorAll<HTMLButtonElement>('[data-action="lock-save-run"]')
       .forEach((btn) => {
@@ -738,6 +783,9 @@ async function initPayrollGeneration(): Promise<void> {
     const label = getCutoffLabel(cutoffKey);
     if (!window.confirm(`Lock and save payroll run for ${label} to Generated_Payroll?`)) return;
 
+    const includeSSS = isStatEnabled("toggleSSS");
+    const includePhilHealth = isStatEnabled("togglePhilHealth");
+    const includePagIBIG = isStatEnabled("togglePagIBIG");
     const displayRows = toDisplayRows(draft);
     const grossEarnings = round2(
       displayRows.reduce((s, r) => s + r.basic + r.holidayOt + r.allowances, 0)
@@ -748,7 +796,8 @@ async function initPayrollGeneration(): Promise<void> {
     const netPay = round2(displayRows.reduce((s, r) => s + r.net, 0));
     const timeStamp = normalizeTimestamp(new Date());
     const runStamp = timeStamp.replace(/\D/g, "").slice(0, 12);
-    const runId = `RUN-${cutoffKey}-${runStamp.slice(8, 12)}`;
+    const flagTag = `S${includeSSS ? 1 : 0}P${includePhilHealth ? 1 : 0}I${includePagIBIG ? 1 : 0}`;
+    const runId = `RUN-${cutoffKey}-${runStamp.slice(8, 12)}-${flagTag}`;
     const actor = getUpdatedBy();
 
     const newLockRow: GeneratedPayrollRow = {
@@ -760,6 +809,9 @@ async function initPayrollGeneration(): Promise<void> {
       Gross: grossEarnings,
       Deductions: totalDeductions,
       NetPay: netPay,
+      IncludeSSS: includeSSS,
+      IncludePhilHealth: includePhilHealth,
+      IncludePagIBIG: includePagIBIG,
     };
 
     setNotice(`Locking payroll run for ${label} in Google Sheets...`);
@@ -770,6 +822,9 @@ async function initPayrollGeneration(): Promise<void> {
         table: "Generated_Payroll",
         row: newLockRow as unknown as Record<string, unknown>,
         updatedBy: actor,
+        includeSSS,
+        includePhilHealth,
+        includePagIBIG,
       });
       generatedPayroll = [...generatedPayroll, newLockRow];
       try {

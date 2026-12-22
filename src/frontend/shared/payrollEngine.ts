@@ -420,6 +420,12 @@ function buildOtByEmp(overtime: OvertimeRow[], cutoffStart: string, cutoffEnd: s
   return otByEmp;
 }
 
+export interface StatutoryFlags {
+  includeSSS: boolean;
+  includePhilHealth: boolean;
+  includePagIBIG: boolean;
+}
+
 export interface EngineInput {
   employees: EmployeeRow[];
   compensation: CompensationRow[];
@@ -434,6 +440,7 @@ export interface EngineInput {
   cutoffKey: string;
   cutoffStart: string;
   cutoffEnd: string;
+  statutoryFlags?: StatutoryFlags;
 }
 
 export function computePayrollEngine(input: EngineInput): ComputedPayrollRow[] {
@@ -675,9 +682,14 @@ export function computePayrollEngine(input: EngineInput): ComputedPayrollRow[] {
     const allowances = round2(periodAllowances + dailyAllowanceRate * workedDays);
     const gross = round2(basic + holidayOt + allowances);
 
-    const sss = round2(basic * sssRate);
-    const philhealth = round2(basic * phRate);
-    const pagibig = round2(basic * piRate);
+    const statutoryFlags = input.statutoryFlags;
+    const includeSSS = statutoryFlags ? statutoryFlags.includeSSS : true;
+    const includePhilHealth = statutoryFlags ? statutoryFlags.includePhilHealth : true;
+    const includePagIBIG = statutoryFlags ? statutoryFlags.includePagIBIG : true;
+
+    const sss = includeSSS ? round2(basic * sssRate) : 0;
+    const philhealth = includePhilHealth ? round2(basic * phRate) : 0;
+    const pagibig = includePagIBIG ? round2(basic * piRate) : 0;
     const statutory = round2(sss + philhealth + pagibig);
 
     const dtrMinuteDeduction = round2(totalPenaltyMins * (hourlyRate / 60));

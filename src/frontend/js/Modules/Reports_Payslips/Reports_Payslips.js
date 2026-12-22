@@ -51,7 +51,60 @@ function hasLockedRunForCutoff(generated, key) {
     const month = key.slice(0, 7);
     return generated.some((g) => normalizeDate(g.TimeStamp).slice(0, 7) === month);
 }
-function computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd) {
+function resolveStatutoryFlagsForCutoff(generated, key) {
+    const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const findMatch = () => {
+        for (const g of generated) {
+            const texts = [String(g.SSID ?? ""), String(g.Period ?? "")];
+            for (const text of texts) {
+                const iso = text.match(/(\d{4}-\d{2}-(01|16))/);
+                if (iso && iso[1] === key)
+                    return g;
+                const compact = text.match(/(\d{4})(\d{2})(01|16)/);
+                if (compact && `${compact[1]}-${compact[2]}-${compact[3]}` === key)
+                    return g;
+                const label = text.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}).*?(\d{4})/);
+                if (label) {
+                    const monthIdx = monthNames.indexOf(label[1].toLowerCase());
+                    if (monthIdx >= 0) {
+                        const matchedKey = `${label[3]}-${String(monthIdx + 1).padStart(2, "0")}-${Number(label[2]) <= 15 ? "01" : "16"}`;
+                        if (matchedKey === key)
+                            return g;
+                    }
+                }
+            }
+        }
+        return null;
+    };
+    const matched = findMatch();
+    if (matched) {
+        if (matched.IncludeSSS !== undefined &&
+            matched.IncludePhilHealth !== undefined &&
+            matched.IncludePagIBIG !== undefined) {
+            const toBool = (v) => v === true || String(v).toLowerCase() === "true";
+            return {
+                includeSSS: toBool(matched.IncludeSSS),
+                includePhilHealth: toBool(matched.IncludePhilHealth),
+                includePagIBIG: toBool(matched.IncludePagIBIG),
+            };
+        }
+        const ssidMatch = String(matched.SSID ?? "").match(/-S([01])P([01])I([01])/i);
+        if (ssidMatch) {
+            return {
+                includeSSS: ssidMatch[1] === "1",
+                includePhilHealth: ssidMatch[2] === "1",
+                includePagIBIG: ssidMatch[3] === "1",
+            };
+        }
+    }
+    const isFirstCutoff = key.endsWith("-01");
+    return {
+        includeSSS: isFirstCutoff,
+        includePhilHealth: isFirstCutoff,
+        includePagIBIG: !isFirstCutoff,
+    };
+}
+function computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd, statutoryFlags) {
     const input = {
         employees,
         compensation,
@@ -66,6 +119,7 @@ function computePayslipRows(employees, compensation, settings, overtime, timeEnt
         cutoffKey,
         cutoffStart,
         cutoffEnd,
+        statutoryFlags,
     };
     const rows = computePayrollEngine(input);
     return rows.map((r) => ({
@@ -315,7 +369,8 @@ async function initReportsPayslips() {
         bindSortableHeaders(table, onSort);
     };
     const rebuildPayslipDataset = () => {
-        payslipRows = computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd);
+        const statutoryFlags = resolveStatutoryFlagsForCutoff(generated, cutoffKey);
+        payslipRows = computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd, statutoryFlags);
         isLockedSource = hasLockedRunForCutoff(generated, cutoffKey);
         const sourceTag = document.getElementById("payslipSourceTag");
         if (sourceTag) {

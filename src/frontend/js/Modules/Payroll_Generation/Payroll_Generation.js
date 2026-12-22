@@ -250,9 +250,49 @@ async function initPayrollGeneration() {
         if (nextBtn)
             nextBtn.disabled = currentPage >= pages;
     };
+    const parseLockedStatutoryFlags = (run) => {
+        if (!run)
+            return null;
+        if (run.IncludeSSS !== undefined &&
+            run.IncludePhilHealth !== undefined &&
+            run.IncludePagIBIG !== undefined) {
+            const toBool = (v) => v === true || String(v).toLowerCase() === "true";
+            return {
+                includeSSS: toBool(run.IncludeSSS),
+                includePhilHealth: toBool(run.IncludePhilHealth),
+                includePagIBIG: toBool(run.IncludePagIBIG),
+            };
+        }
+        const match = String(run.SSID ?? "").match(/-S([01])P([01])I([01])/i);
+        if (match) {
+            return {
+                includeSSS: match[1] === "1",
+                includePhilHealth: match[2] === "1",
+                includePagIBIG: match[3] === "1",
+            };
+        }
+        return null;
+    };
     const applyRolePermissions = () => {
         const isHr = getActiveRole() === "HR";
-        const isLocked = Boolean(findLockedRun(cutoffKey));
+        const lockedRun = findLockedRun(cutoffKey);
+        const isLocked = Boolean(lockedRun);
+        const lockedFlags = parseLockedStatutoryFlags(lockedRun);
+        const sssBox = document.getElementById("toggleSSS");
+        const phBox = document.getElementById("togglePhilHealth");
+        const piBox = document.getElementById("togglePagIBIG");
+        if (lockedFlags) {
+            if (sssBox)
+                sssBox.checked = lockedFlags.includeSSS;
+            if (phBox)
+                phBox.checked = lockedFlags.includePhilHealth;
+            if (piBox)
+                piBox.checked = lockedFlags.includePagIBIG;
+        }
+        [sssBox, phBox, piBox].forEach((box) => {
+            if (box)
+                box.disabled = isLocked || isHr;
+        });
         document
             .querySelectorAll('[data-action="lock-save-run"]')
             .forEach((btn) => {
@@ -504,13 +544,17 @@ async function initPayrollGeneration() {
         const label = getCutoffLabel(cutoffKey);
         if (!window.confirm(`Lock and save payroll run for ${label} to Generated_Payroll?`))
             return;
+        const includeSSS = isStatEnabled("toggleSSS");
+        const includePhilHealth = isStatEnabled("togglePhilHealth");
+        const includePagIBIG = isStatEnabled("togglePagIBIG");
         const displayRows = toDisplayRows(draft);
         const grossEarnings = round2(displayRows.reduce((s, r) => s + r.basic + r.holidayOt + r.allowances, 0));
         const totalDeductions = round2(displayRows.reduce((s, r) => s + r.statutory + r.dtrDeduction, 0));
         const netPay = round2(displayRows.reduce((s, r) => s + r.net, 0));
         const timeStamp = normalizeTimestamp(new Date());
         const runStamp = timeStamp.replace(/\D/g, "").slice(0, 12);
-        const runId = `RUN-${cutoffKey}-${runStamp.slice(8, 12)}`;
+        const flagTag = `S${includeSSS ? 1 : 0}P${includePhilHealth ? 1 : 0}I${includePagIBIG ? 1 : 0}`;
+        const runId = `RUN-${cutoffKey}-${runStamp.slice(8, 12)}-${flagTag}`;
         const actor = getUpdatedBy();
         const newLockRow = {
             TimeStamp: timeStamp,
@@ -521,6 +565,9 @@ async function initPayrollGeneration() {
             Gross: grossEarnings,
             Deductions: totalDeductions,
             NetPay: netPay,
+            IncludeSSS: includeSSS,
+            IncludePhilHealth: includePhilHealth,
+            IncludePagIBIG: includePagIBIG,
         };
         setNotice(`Locking payroll run for ${label} in Google Sheets...`);
         if (lockBtn)
@@ -531,6 +578,9 @@ async function initPayrollGeneration() {
                 table: "Generated_Payroll",
                 row: newLockRow,
                 updatedBy: actor,
+                includeSSS,
+                includePhilHealth,
+                includePagIBIG,
             });
             generatedPayroll = [...generatedPayroll, newLockRow];
             try {
