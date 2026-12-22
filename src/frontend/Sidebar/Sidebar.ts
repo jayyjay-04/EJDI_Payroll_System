@@ -52,8 +52,16 @@ import { logoutAndRedirect } from "../shared/auth.js";
     const navItems = container.querySelectorAll<HTMLAnchorElement>(".nav-item");
     const logoutLink = container.querySelector<HTMLAnchorElement>("#sidebarLogout");
 
-    if (logoutLink && basePath) {
-      logoutLink.setAttribute("href", `${basePath}/Auth/Login.html`);
+    const gasUrl = (window as { __GAS_APP_URL__?: string }).__GAS_APP_URL__ || "";
+    const sessionToken =
+      (window as { __GAS_SESSION_TOKEN__?: string }).__GAS_SESSION_TOKEN__ ||
+      new URLSearchParams(window.location.search).get("token") ||
+      "";
+    const loginTarget = gasUrl ? `${gasUrl}?page=Login` : `${basePath}/Auth/Login.html`;
+
+    if (logoutLink && (basePath || gasUrl)) {
+      logoutLink.setAttribute("href", loginTarget);
+      logoutLink.setAttribute("target", "_top");
       logoutLink.addEventListener("click", (event) => {
         event.preventDefault();
         try {
@@ -61,7 +69,7 @@ import { logoutAndRedirect } from "../shared/auth.js";
         } catch {
           /* Ignore storage errors */
         }
-        void logoutAndRedirect(`${basePath}/Auth/Login.html`);
+        void logoutAndRedirect(loginTarget);
       });
     }
 
@@ -69,7 +77,25 @@ import { logoutAndRedirect } from "../shared/auth.js";
       const section = item.dataset.section || "";
       const route = item.dataset.route || "";
 
-      if (basePath && route) {
+      if (gasUrl && route) {
+        const pageMatch = route.match(/\/([^/]+)\.html$/i);
+        if (pageMatch) {
+          const pageUrl = `${gasUrl}?page=${pageMatch[1]}${sessionToken ? `&token=${encodeURIComponent(sessionToken)}` : ""}`;
+          item.setAttribute("href", pageUrl);
+          item.setAttribute("target", "_top");
+          if (sessionToken) {
+            item.addEventListener("click", (event) => {
+              event.preventDefault();
+              const top = window.top as Window | null;
+              if (top && top !== window) {
+                top.location.href = pageUrl;
+              } else {
+                window.location.href = pageUrl;
+              }
+            });
+          }
+        }
+      } else if (basePath && route) {
         item.setAttribute("href", `${basePath}${route}`);
       }
 
@@ -126,7 +152,10 @@ import { logoutAndRedirect } from "../shared/auth.js";
     const activeSection = container.dataset.active || "Dashboard";
     const sidebarUrl = `${basePath}/Sidebar/Sidebar.html`;
 
-    if (window.location.protocol === "file:") {
+    if (
+      window.location.protocol === "file:" ||
+      Boolean((window as { __GAS_APP_URL__?: string }).__GAS_APP_URL__)
+    ) {
       container.innerHTML = FALLBACK_SIDEBAR_HTML;
       initSidebar(container, basePath, activeSection);
       return;

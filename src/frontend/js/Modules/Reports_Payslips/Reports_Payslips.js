@@ -1,8 +1,32 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCutoffKey, getCurrentCutoffKey, previousCutoffKey, setCachedCutoffConfig, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
+/**
+ * Reads the Action By identity from a Logs row across all header aliases,
+ * never returning raw "undefined"/blank for an empty cell.
+ */
+function pickActor(row) {
+    const rec = row;
+    const keys = [
+        "ActionBy",
+        "actionBy",
+        "Action By",
+        "Performed By",
+        "PerformedBy",
+        "UpdatedBy",
+        "User",
+        "Email",
+    ];
+    for (const key of keys) {
+        const v = rec[key];
+        if (v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim().toLowerCase() !== "undefined") {
+            return String(v);
+        }
+    }
+    return "";
+}
 const PERIOD_STORAGE_KEY = "ejdi_period";
 const php = (n) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 function escapeHtml(value) {
@@ -13,12 +37,7 @@ function escapeHtml(value) {
         .replace(/"/g, "&quot;");
 }
 function getUpdatedBy() {
-    try {
-        return sessionStorage.getItem("ejdi_user") || "Payroll Officer";
-    }
-    catch {
-        return "Payroll Officer";
-    }
+    return getActorLabel();
 }
 /**
  * Checks whether Generated_Payroll in Google Sheets has a locked run matching the cutoff key.
@@ -424,7 +443,7 @@ async function initReportsPayslips() {
             return;
         const normalized = logs.map((r) => ({
             TimeStamp: r.TimeStamp,
-            actionBy: r.actionBy ?? r.ActionBy ?? "System",
+            actionBy: pickActor(r) || "—",
             Type: r.Type,
             Data: r.Data,
         }));

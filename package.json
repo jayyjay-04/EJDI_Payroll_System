@@ -4,6 +4,7 @@
   "description": "",
   "main": "Code.js",
   "scripts": {
+    "build:gas": "node scripts/build-gas.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

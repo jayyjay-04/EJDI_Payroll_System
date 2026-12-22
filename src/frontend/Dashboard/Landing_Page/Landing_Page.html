@@ -6,7 +6,15 @@
     <title>Dashboard | EJDI Payroll System</title>
     <script>
       (function () {
-        if (!sessionStorage.getItem("ejdi_token") || !sessionStorage.getItem("ejdi_role")) {
+        var injected = window.__GAS_SESSION__ || null;
+        var urlToken = new URLSearchParams(window.location.search).get("token") || "";
+        var hasSession = (injected && injected.token) || urlToken;
+        if (window.__GAS_APP_URL__) {
+          if (!hasSession) {
+            document.documentElement.style.visibility = "hidden";
+            window.top.location.href = window.__GAS_APP_URL__ + "?page=Login";
+          }
+        } else if (!sessionStorage.getItem("ejdi_token") || !sessionStorage.getItem("ejdi_role")) {
           document.documentElement.style.visibility = "hidden";
           window.location.replace("../../Auth/Login.html");
         }

@@ -6,7 +6,15 @@
     <title>DTR Audit &amp; Disputes | EJDI Payroll System</title>
     <script>
       (function () {
-        if (!sessionStorage.getItem("ejdi_token") || !sessionStorage.getItem("ejdi_role")) {
+        var injected = window.__GAS_SESSION__ || null;
+        var urlToken = new URLSearchParams(window.location.search).get("token") || "";
+        var hasSession = (injected && injected.token) || urlToken;
+        if (window.__GAS_APP_URL__) {
+          if (!hasSession) {
+            document.documentElement.style.visibility = "hidden";
+            window.top.location.href = window.__GAS_APP_URL__ + "?page=Login";
+          }
+        } else if (!sessionStorage.getItem("ejdi_token") || !sessionStorage.getItem("ejdi_role")) {
           document.documentElement.style.visibility = "hidden";
           window.location.replace("../../Auth/Login.html");
         }
@@ -123,16 +131,16 @@
               <table class="db-table" id="flagsTable">
                 <thead>
                   <tr>
-                    <th data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
-                    <th data-sort-key="name" data-sort-type="string">Name</th>
-                    <th data-sort-key="date" data-sort-type="date">Date</th>
-                    <th data-sort-key="scheduleLabel" data-sort-type="string">Scheduled Shift</th>
-                    <th>Actual Punches</th>
-                    <th class="num" data-sort-key="lateMins" data-sort-type="number">Late (mins)</th>
-                    <th class="num" data-sort-key="undertimeMins" data-sort-type="number">Undertime (mins)</th>
-                    <th class="num" data-sort-key="overbreakMins" data-sort-type="number">Overbreak (mins)</th>
+                    <th class="col-nowrap" data-sort-key="employeeId" data-sort-type="number">Employee ID</th>
+                    <th class="col-nowrap" data-sort-key="name" data-sort-type="string">Name</th>
+                    <th class="col-nowrap" data-sort-key="date" data-sort-type="date">Date</th>
+                    <th class="col-nowrap" data-sort-key="scheduleLabel" data-sort-type="string">Scheduled Shift</th>
+                    <th class="col-punches">Actual Punches</th>
+                    <th class="num col-nowrap" data-sort-key="lateMins" data-sort-type="number" title="Late minutes">LATE<span class="th-sub">(m)</span></th>
+                    <th class="num col-nowrap" data-sort-key="undertimeMins" data-sort-type="number" title="Undertime minutes">UT<span class="th-sub">(m)</span></th>
+                    <th class="num col-nowrap" data-sort-key="overbreakMins" data-sort-type="number" title="Overbreak minutes">BREAK<span class="th-sub">(m)</span></th>
                     <th data-sort-key="status" data-sort-type="string">Audit Status</th>
-                    <th>Action</th>
+                    <th class="col-action">Action</th>
                   </tr>
                 </thead>
                 <tbody id="auditFlagsBody"></tbody>

@@ -1,5 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { normalizeDate, normalizeTime24, normalizeTimestamp, formatEmployeeName, } from "../../shared/dateUtils.js";
 import { getCutoffKey, getCutoffLabel } from "../../shared/payrollEngine.js";
@@ -40,12 +40,7 @@ function getActiveRole() {
  * Returns the active user identifier for Updates sheet audit stamps.
  */
 function getUpdatedBy() {
-    try {
-        return sessionStorage.getItem("ejdi_user") || getActiveRole();
-    }
-    catch {
-        return "System";
-    }
+    return getActorLabel();
 }
 /**
  * Builds the composite Time_Entries primary key (EmployeeID + MMDDYYYY).

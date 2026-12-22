@@ -1,5 +1,6 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { fetchAccessTableSafe } from "../../shared/sheetsApi.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { formatEmployeeName, normalizeComponentType, normalizeDate, normalizeTimestamp, } from "../../shared/dateUtils.js";
 import { bindSortableHeaders, sortRows } from "../../shared/tableSort.js";
 import { DEFAULT_CUTOFF_CONFIG, getCutoffConfig, getCutoffLabel, getCutoffRange, setCachedCutoffConfig, } from "../../shared/payrollEngine.js";
@@ -61,12 +62,7 @@ function getActiveRole() {
  * Returns the active user identifier for Updates sheet audit stamps.
  */
 function getUpdatedBy() {
-    try {
-        return sessionStorage.getItem("ejdi_user") || getActiveRole();
-    }
-    catch {
-        return "System";
-    }
+    return getActorLabel();
 }
 /**
  * Hashes a plaintext password using SHA-256 into a 64-character lowercase hex string.
@@ -1525,6 +1521,12 @@ async function initMasterData() {
      */
     const loadAllStage1Tables = async (forceRefresh = false) => {
         setNotice("Loading Stage 1 Master Data...");
+        // Access is loaded via the session-guarded, password-stripped safe endpoint.
+        // When unauthorized/unavailable it resolves to [] silently (no failure banner).
+        const accessPromise = (async () => {
+            const rows = await fetchAccessTableSafe();
+            return (rows ?? []);
+        })();
         const settled = await Promise.allSettled([
             PayrollStore.getTable("Employees", { forceRefresh }),
             PayrollStore.getTable("Pay_Components", { forceRefresh }),
@@ -1534,7 +1536,7 @@ async function initMasterData() {
             PayrollStore.getTable("Custom_Breaks", { forceRefresh }),
             PayrollStore.getTable("Settings", { forceRefresh }),
             PayrollStore.getTable("Holidays", { forceRefresh }),
-            PayrollStore.getTable("Access", { forceRefresh }),
+            accessPromise,
         ]);
         const tableLabels = [
             "Employees",

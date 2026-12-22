@@ -1,4 +1,7 @@
-const LANDING_URL = "../Dashboard/Landing_Page/Landing_Page.html";
+const GAS_APP_URL = window.__GAS_APP_URL__ || "";
+const LANDING_URL = GAS_APP_URL
+    ? `${GAS_APP_URL}?page=Landing_Page`
+    : "../Dashboard/Landing_Page/Landing_Page.html";
 const GAS_URL = "https://script.google.com/macros/s/AKfycbwZTCFk5YqaSoou0OZpcGhYXByzZWBM-UpLswkOqSV8r9l2nkphza0sgMtCjnkERDZ09Q/exec";
 /**
  * Decodes the email claim from a Google Identity Services JWT credential payload.
@@ -22,6 +25,7 @@ function parseJwtEmail(token) {
 }
 /**
  * Persists the verified session token and RBAC permissions, then redirects to the Dashboard.
+ * In GAS mode the token is appended as ?token= so the next HtmlService load can restore the session.
  */
 function createSessionAndRedirect(session, remember) {
     try {
@@ -42,7 +46,20 @@ function createSessionAndRedirect(session, remember) {
     catch {
         /* Ignore storage errors in restricted contexts */
     }
-    window.location.href = LANDING_URL;
+    const gasUrl = GAS_APP_URL
+        ? `${GAS_APP_URL}?page=Landing_Page&token=${encodeURIComponent(session.token)}`
+        : LANDING_URL;
+    try {
+        const top = window.top;
+        if (top && top !== window) {
+            top.location.href = gasUrl;
+            return;
+        }
+    }
+    catch {
+        /* Fall through to same-window navigation */
+    }
+    window.location.href = gasUrl;
 }
 /**
  * Initializes the Login page with server-side credential verification and Google account detection.

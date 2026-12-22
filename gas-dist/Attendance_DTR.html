@@ -1,0 +1,4502 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Attendance &amp; DTR | EJDI Payroll System</title>
+    <script>window.__GAS_APP_URL__ = "<?= gasAppUrl ?>";</script>
+    <script>window.__GAS_SESSION_TOKEN__ = "<?= sessionToken ?>";</script>
+    <script>window.__GAS_SESSION__ = <?!= sessionJson ?>;</script>
+    <script>(function(){var base=window.__GAS_APP_URL__||"";var t=window.__GAS_SESSION_TOKEN__||"";if(!base||!t)return;var pageMap={"Login.html":"Login","Landing_Page.html":"Landing_Page","Master_Data.html":"Master_Data","Attendance_DTR.html":"Attendance_DTR","DTR_Audit.html":"DTR_Audit","Payroll_Generation.html":"Payroll_Generation","Reports_Payslips.html":"Reports_Payslips"};function navTo(p){return base+"?page="+p+"&token="+encodeURIComponent(t);}function rewrite(){document.querySelectorAll('a[href]').forEach(function(a){var href=a.getAttribute("href")||"";if(/^(https?:\/\/|javascript:|mailto:|#)/.test(href))return;var m=href.match(/([^\/]+\.html)/i);if(!m)return;var p=pageMap[m[1]];if(!p)return;a.setAttribute("target","_top");a.setAttribute("href",navTo(p));});}rewrite();document.addEventListener("DOMContentLoaded",rewrite);window.addEventListener("load",rewrite);})();</script>
+    <script>
+      (function () {
+        var injected = window.__GAS_SESSION__ || null;
+        var urlToken = new URLSearchParams(window.location.search).get("token") || "";
+        var hasSession = (injected && injected.token) || urlToken;
+        if (window.__GAS_APP_URL__) {
+          if (!hasSession) {
+            document.documentElement.style.visibility = "hidden";
+            window.top.location.href = window.__GAS_APP_URL__ + "?page=Login";
+          }
+        } else if (!sessionStorage.getItem("ejdi_token") || !sessionStorage.getItem("ejdi_role")) {
+          document.documentElement.style.visibility = "hidden";
+          window.location.replace("<?= gasAppUrl ?>?page=Login");
+        }
+      })();
+    </script>
+    <style>
+#sidebar-container {
+  display: contents;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 100vh;
+  height: 100dvh;
+  background-color: #0a0a0a;
+  color: #fafafa;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: clamp(0.85rem, 2vh, 1.5rem) clamp(0.85rem, 1.5vw, 1.25rem);
+  border-right: 1px solid var(--border-subtle, #27272a);
+}
+
+:root[data-theme="dark"] .sidebar {
+  background-color: var(--bg-surface, #121215);
+  color: var(--text-primary, #fafafa);
+  border-right-color: var(--border-subtle, #27272a);
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding-bottom: clamp(0.75rem, 1.8vh, 1.35rem);
+  border-bottom: 1px solid #27272a;
+  margin-bottom: clamp(0.65rem, 1.5vh, 1.25rem);
+  flex-shrink: 0;
+}
+
+.ejdi-badge {
+  width: clamp(32px, 4vh, 38px);
+  height: clamp(32px, 4vh, 38px);
+  background-color: #fafafa;
+  color: #0a0a0a;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: clamp(0.7rem, 1.1vw, 0.8rem);
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+  clip-path: polygon(10% 18%, 72% 0%, 100% 38%, 78% 100%, 20% 88%, 0% 62%);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: clamp(0.95rem, 1.2vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+}
+
+.brand-sub {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a1a1aa;
+  margin-top: 0.15rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.2rem, 0.6vh, 0.35rem);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.nav-item {
+  color: #a1a1aa;
+  text-decoration: none;
+  padding: clamp(0.45rem, 1vh, 0.65rem) 0.8rem;
+  border-radius: 4px;
+  font-size: clamp(0.82rem, 1.05vw, 0.9rem);
+  font-weight: 500;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-item:hover {
+  color: #fafafa;
+  background-color: #1c1c21;
+}
+
+.nav-item.active {
+  background-color: #fafafa;
+  color: #0a0a0a;
+  font-weight: 700;
+}
+
+.sidebar-footer {
+  border-top: 1px solid #27272a;
+  padding-top: clamp(0.65rem, 1.4vh, 1.1rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 1vh, 0.8rem);
+  flex-shrink: 0;
+}
+
+.theme-toggle-btn {
+  width: 100%;
+  text-align: center;
+  padding: clamp(0.42rem, 0.9vh, 0.55rem) 0.8rem;
+  background-color: #1c1c21;
+  border: 1px solid #27272a;
+  border-radius: 4px;
+  color: #fafafa;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-toggle-btn:hover {
+  background-color: #fafafa;
+  color: #0a0a0a;
+}
+
+.db-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: #a1a1aa;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #fafafa;
+  flex-shrink: 0;
+}
+
+.logout-link {
+  display: inline-block;
+  text-align: center;
+  padding: clamp(0.42rem, 0.9vh, 0.55rem) 0.8rem;
+  border: 1px solid #27272a;
+  border-radius: 4px;
+  color: #fafafa;
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.logout-link:hover {
+  background-color: #fafafa;
+  color: #0a0a0a;
+}
+
+.nav-item:focus-visible,
+.logout-link:focus-visible,
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid #fafafa;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(250px, 78vw);
+    height: 100vh;
+    height: 100dvh;
+    z-index: 100;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+  }
+
+  .sidebar.open {
+    display: flex;
+  }
+}
+
+@media (max-width: 480px) {
+  .nav-item,
+  .theme-toggle-btn,
+  .logout-link {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+  }
+
+  .theme-toggle-btn,
+  .logout-link {
+    justify-content: center;
+  }
+}
+</style>
+    <style>
+#header-container {
+  display: contents;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background-color: var(--bg-surface);
+  color: var(--text-primary, var(--black, #0a0a0a));
+  border-bottom: 1px solid var(--border-subtle, var(--border, #e5e5e5));
+  padding: clamp(0.6rem, 1.4vh, 1rem) clamp(0.9rem, 2vw, 1.75rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.topbar-heading {
+  min-width: 0;
+}
+
+.menu-toggle {
+  display: none;
+  background-color: var(--accent-fill, var(--black, #0a0a0a));
+  color: var(--accent-text, var(--white, #ffffff));
+  border: 1px solid var(--accent-fill, var(--black, #0a0a0a));
+  border-radius: 4px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.eyebrow {
+  display: block;
+  font-size: clamp(0.62rem, 0.9vw, 0.72rem);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted, var(--muted, #525252));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.page-title {
+  color: var(--text-primary, var(--black, #0a0a0a));
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
+.period-control[hidden] {
+  display: none;
+}
+
+.period-select {
+  width: 13.5rem;
+  padding: clamp(0.35rem, 0.8vh, 0.5rem) clamp(0.5rem, 1vw, 0.75rem);
+  border: 1px solid var(--border-subtle, var(--border, #e5e5e5));
+  border-radius: 4px;
+  background-color: var(--bg-surface, var(--white, #ffffff));
+  color: var(--text-primary, var(--black, #0a0a0a));
+  font-size: clamp(0.75rem, 1vw, 0.85rem);
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 44vw;
+}
+
+.period-select:focus {
+  outline: none;
+  border-color: var(--border-strong, var(--black, #0a0a0a));
+}
+
+.session-info {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--bg-elevated, #f3f4f6);
+  border: 1px solid var(--border-subtle, var(--border, #e5e5e5));
+  border-radius: 4px;
+  padding: 2px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.session-user {
+  color: var(--text-secondary, var(--muted, #525252));
+  padding: clamp(0.28rem, 0.6vh, 0.38rem) clamp(0.55rem, 0.9vw, 0.75rem);
+  font-size: clamp(0.68rem, 0.85vw, 0.76rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 22rem;
+}
+
+.role-badge {
+  background-color: var(--accent-fill, var(--black, #0a0a0a));
+  color: var(--accent-text, var(--white, #ffffff));
+  border-radius: 3px;
+  padding: clamp(0.28rem, 0.6vh, 0.38rem) clamp(0.55rem, 0.9vw, 0.75rem);
+  font-size: clamp(0.68rem, 0.85vw, 0.76rem);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.role-badge[hidden] {
+  display: none;
+}
+
+.menu-toggle:focus-visible {
+  outline: 2px solid var(--accent-fill, var(--black, #0a0a0a));
+  outline-offset: 1px;
+}
+
+@media (max-width: 768px) {
+  .menu-toggle {
+    display: inline-block;
+  }
+
+  .period-select {
+    width: 10.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .period-select {
+    width: 11rem;
+    min-height: 38px;
+  }
+
+  .session-info,
+  .menu-toggle {
+    min-height: 38px;
+  }
+}
+</style>
+    <style>
+:root {
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --text-primary: #0a0a0a;
+  --text-secondary: #262626;
+  --text-muted: #525252;
+  --border-subtle: #e5e5e5;
+  --border-strong: #0a0a0a;
+  --accent-fill: #0a0a0a;
+  --accent-text: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #09090b;
+  --bg-surface: #121215;
+  --bg-elevated: #1c1c21;
+  --text-primary: #fafafa;
+  --text-secondary: #e4e4e7;
+  --text-muted: #a1a1aa;
+  --border-subtle: #27272a;
+  --border-strong: #fafafa;
+  --accent-fill: #fafafa;
+  --accent-text: #09090b;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: visible;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: clamp(200px, 18vw, 240px) 1fr;
+  align-items: start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+}
+
+.main-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background-color: var(--bg-canvas);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.5vh, 1.15rem);
+  padding: clamp(0.7rem, 1.8vh, 1.5rem) clamp(0.9rem, 2.2vw, 1.75rem);
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+}
+
+.module-banner {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: clamp(0.75rem, 1.6vh, 1.25rem) clamp(0.9rem, 1.8vw, 1.4rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+
+.module-banner h2 {
+  font-size: clamp(0.95rem, 1.35vw, 1.15rem);
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+  color: var(--text-primary);
+}
+
+.module-banner p {
+  font-size: clamp(0.75rem, 0.98vw, 0.88rem);
+  color: var(--text-muted);
+  max-width: 68ch;
+}
+
+.stage-badge {
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  padding: 0.24rem 0.6rem;
+  font-size: clamp(0.62rem, 0.8vw, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+[data-tab-panel][hidden] {
+  display: none !important;
+}
+
+.table-scroll {
+  min-height: 460px;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+}
+
+.db-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-surface);
+}
+
+.db-table th[data-sort-key] {
+  cursor: pointer;
+  user-select: none;
+}
+
+.sort-indicator {
+  margin-left: 4px;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.panel-toolbar .filter-input,
+.panel-toolbar .filter-select {
+  flex: 0 0 auto;
+}
+
+#dtrSearch {
+  width: 15rem;
+  max-width: 100%;
+}
+
+#dtrStateFilter {
+  width: 10.5rem;
+}
+
+#dtrDateSelect {
+  width: 11.5rem;
+}
+
+#rawEntriesTable {
+  table-layout: fixed;
+  width: 100%;
+}
+
+#pivotedDtrTable {
+  table-layout: auto;
+  width: 100%;
+  min-width: 920px;
+}
+
+.db-table thead th {
+  padding: 0.45rem 0.5rem;
+  font-size: 0.66rem;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.db-table tbody td {
+  padding: 0.4rem 0.5rem;
+  font-size: 0.76rem;
+}
+
+#pivotedDtrTable th:nth-child(2),
+#pivotedDtrTable tbody td:nth-child(2) {
+  white-space: nowrap;
+}
+
+#rawEntriesTable th:nth-child(1) {
+  width: 32%;
+}
+
+#rawEntriesTable th:nth-child(2) {
+  width: 13%;
+}
+
+#rawEntriesTable th:nth-child(3) {
+  width: 25%;
+}
+
+#rawEntriesTable th:nth-child(4) {
+  width: 30%;
+}
+
+#rawEntriesTable tbody td:nth-child(1),
+#rawEntriesTable tbody td:nth-child(4) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-cell {
+  text-align: center;
+  padding: 1.5rem;
+  color: var(--text-muted);
+}
+
+/* Table Pagination Bar */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.65rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.pagination-info {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.page-size-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-right: 0.25rem;
+}
+
+.page-size-select {
+  width: 4.25rem;
+  flex: 0 0 auto;
+  padding: 0.24rem 0.45rem;
+  font-size: 0.74rem;
+}
+
+.page-indicator {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding: 0 0.35rem;
+}
+
+.btn-xs {
+  padding: 0.24rem 0.52rem;
+  font-size: 0.72rem;
+}
+
+.slot-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.dot-work {
+  background-color: var(--accent-fill);
+}
+
+.dot-break {
+  background-color: var(--text-muted);
+}
+
+.dot-missing {
+  border: 1px dashed var(--text-muted);
+}
+
+.slot-badge {
+  display: inline-block;
+  padding: 0.12rem 0.32rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.slot-work {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.slot-break {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.slot-missing {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.slot-expected {
+  margin-left: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
+/* Monochrome Modal Dialog */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  z-index: 200;
+}
+
+.modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.modal-card {
+  width: min(94vw, 520px);
+  max-height: 90dvh;
+  overflow-y: auto;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-header h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modal-body {
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.modal-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.preview-table-wrap {
+  max-height: 210px;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.modal-field input,
+.modal-field select {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 768px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .module-banner p {
+    display: none;
+  }
+}
+
+@media (max-height: 680px) {
+  .module-banner p {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  #dtrSearch,
+  #rawSearch,
+  #dtrStateFilter,
+  #dtrDateSelect {
+    width: 100%;
+    flex: 1 1 100%;
+    min-height: 38px;
+  }
+
+  .toolbar-left,
+  .toolbar-right {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .btn-primary,
+  .btn-outline,
+  .page-size-select {
+    min-height: 38px;
+  }
+
+  .pagination-controls {
+    flex: 1 1 100%;
+  }
+}
+</style>
+    <style>
+:root {
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --text-primary: #0a0a0a;
+  --text-secondary: #262626;
+  --text-muted: #525252;
+  --border-subtle: #e5e5e5;
+  --border-strong: #0a0a0a;
+  --accent-fill: #0a0a0a;
+  --accent-text: #ffffff;
+  --black: var(--text-primary);
+  --charcoal: var(--text-secondary);
+  --white: var(--bg-surface);
+  --surface: var(--bg-canvas);
+  --border: var(--border-subtle);
+  --border-dark: var(--border-subtle);
+  --muted: var(--text-muted);
+  --muted-light: var(--text-muted);
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #09090b;
+  --bg-surface: #121215;
+  --bg-elevated: #1c1c21;
+  --text-primary: #fafafa;
+  --text-secondary: #e4e4e7;
+  --text-muted: #a1a1aa;
+  --border-subtle: #27272a;
+  --border-strong: #fafafa;
+  --accent-fill: #fafafa;
+  --accent-text: #09090b;
+  --black: var(--text-primary);
+  --charcoal: var(--text-secondary);
+  --white: var(--bg-surface);
+  --surface: var(--bg-canvas);
+  --border: var(--border-subtle);
+  --border-dark: var(--border-subtle);
+  --muted: var(--text-muted);
+  --muted-light: var(--text-muted);
+}
+
+body,
+.main-wrapper,
+.content {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.kpi-box {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.kpi-box.kpi-dark {
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-text);
+}
+
+.kpi-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.kpi-box.kpi-dark .kpi-label {
+  color: var(--accent-text);
+  opacity: 0.75;
+}
+
+.kpi-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.kpi-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.kpi-box.kpi-dark .kpi-sub {
+  color: var(--accent-text);
+  opacity: 0.75;
+}
+
+.tab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.tab-list {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  appearance: none;
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  background-color: var(--accent-fill);
+  color: var(--accent-text);
+  border-color: var(--accent-fill);
+}
+
+.tab-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.data-panel {
+  flex: 1;
+  min-height: 0;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.data-panel[hidden] {
+  display: none;
+}
+
+.panel-toolbar {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  background-color: var(--bg-elevated);
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.panel-title-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-title-group h3 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.schema-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background-color: var(--bg-surface);
+  color: var(--text-muted);
+}
+
+.filter-input,
+.filter-select {
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 0.38rem 0.65rem;
+  font-size: 0.8rem;
+  min-height: 34px;
+  outline: none;
+}
+
+.filter-input:focus,
+.filter-select:focus {
+  border-color: var(--border-strong);
+}
+
+.btn-primary,
+.btn-outline {
+  border-radius: 4px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 34px;
+}
+
+.btn-primary {
+  background-color: var(--accent-fill);
+  color: var(--accent-text);
+  border: 1px solid var(--accent-fill);
+}
+
+.btn-primary:hover {
+  opacity: 0.88;
+}
+
+.btn-primary:disabled,
+.btn-outline:disabled,
+button:disabled,
+.tab-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary:disabled:hover,
+.btn-outline:disabled:hover {
+  opacity: 0.5;
+}
+
+.btn-outline {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+.btn-outline:hover {
+  border-color: var(--border-strong);
+}
+
+.table-scroll {
+  min-height: 460px;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+}
+
+.db-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.db-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.6rem 0.85rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.db-table tbody td {
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.db-table tbody tr:hover {
+  background-color: var(--bg-elevated);
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.pill-dark {
+  background-color: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--accent-text);
+}
+
+.pill-outline {
+  background-color: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.pill-muted {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.split-grid .data-panel {
+  min-width: 0;
+}
+
+.notice-bar {
+  padding: 0.5rem 0.85rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 5px;
+  background-color: var(--bg-surface);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.toggle-group {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.toggle-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.payslip-card {
+  padding: 1rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: auto;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.payslip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border-strong);
+  padding-bottom: 0.6rem;
+}
+
+.payslip-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  font-size: 0.8rem;
+}
+
+.payslip-line {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+  border-bottom: 1px dotted var(--border-subtle);
+}
+
+th[data-sort-key] {
+  cursor: pointer;
+  user-select: none;
+}
+
+th[data-sort-key]:hover {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.sort-indicator {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 1024px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .split-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .payslip-rows {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .panel-toolbar,
+  .toolbar-left,
+  .toolbar-right {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .kpi-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbar-left,
+  .toolbar-right {
+    width: 100%;
+  }
+
+  .panel-toolbar .filter-input,
+  .panel-toolbar .filter-select {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .pagination-bar {
+    flex-wrap: wrap;
+  }
+
+  .btn-primary,
+  .btn-outline,
+  .filter-select,
+  .filter-input,
+  .page-size-select {
+    min-height: 38px;
+  }
+}
+
+@media print {
+  :root {
+    --bg-canvas: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f4f4f5;
+    --text-primary: #000000;
+    --text-secondary: #171717;
+    --text-muted: #525252;
+    --border-subtle: #d4d4d8;
+    --border-strong: #000000;
+  }
+}
+</style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <div
+        id="sidebar-container"
+        data-base-path="../.."
+        data-active="Attendance / DTR Input"
+      ></div>
+
+      <div class="main-wrapper">
+        <div
+          id="header-container"
+          data-base-path="../.."
+          data-eyebrow="Stage 2 · Flow 1"
+          data-title="Attendance & DTR Input"
+          data-show-period="true"
+        ></div>
+
+        <main class="content">
+          <section class="module-banner">
+            <div>
+              <h2>Attendance &amp; DTR Input</h2>
+              <p>
+                Biometric punch ingestion with 10-minute anti-spam filtering,
+                date-sorted pagination, CSV upload preview, and 6-slot daily logs.
+              </p>
+            </div>
+            <span class="stage-badge" id="attendanceRoleBadge">FINANCE</span>
+          </section>
+
+          <section class="kpi-strip" aria-label="Attendance Summary">
+            <article class="kpi-box kpi-dark">
+              <span class="kpi-label">Cutoff Time_Entries</span>
+              <strong class="kpi-value" id="totalEntriesValue">0</strong>
+              <span class="kpi-sub" id="totalEntriesSub">Raw biometric &amp; uploaded punches</span>
+            </article>
+            <article class="kpi-box">
+              <span class="kpi-label">Last Sync Source</span>
+              <strong class="kpi-value" id="lastSyncSourceValue">Biometrics_Sync</strong>
+              <span class="kpi-sub" id="lastSyncSub">Google Sheets · Live</span>
+            </article>
+            <article class="kpi-box">
+              <span class="kpi-label">Punch Slots / Day</span>
+              <strong class="kpi-value" id="slotsPerDayValue">6 Slots</strong>
+              <span class="kpi-sub">In, Brk1 Out/In, Brk2 Out/In, Out</span>
+            </article>
+            <article class="kpi-box">
+              <span class="kpi-label">Incomplete Days</span>
+              <strong class="kpi-value" id="incompleteDaysValue">0</strong>
+              <span class="kpi-sub">Routed to Stage 3 DTR Audit</span>
+            </article>
+          </section>
+
+          <nav class="tab-bar" aria-label="Attendance Views">
+            <div class="tab-list" role="tablist">
+              <button
+                type="button"
+                class="tab-btn active"
+                role="tab"
+                aria-selected="true"
+                data-tab="pivoted"
+                id="tabPivotedBtn"
+              >
+                Pivoted Daily DTR (6 Slots)
+              </button>
+              <button
+                type="button"
+                class="tab-btn"
+                role="tab"
+                aria-selected="false"
+                data-tab="raw"
+                id="tabRawBtn"
+              >
+                Raw Time_Entries
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <button type="button" class="btn-outline" data-action="log-punch">
+                + Log Punch
+              </button>
+              <button type="button" class="btn-outline" data-action="upload-csv">
+                Upload CSV
+              </button>
+              <button type="button" class="btn-outline" data-action="clean-pivot">
+                Clean &amp; Pivot
+              </button>
+              <button type="button" class="btn-primary" data-action="sync-biometrics">
+                Sync from Device
+              </button>
+            </div>
+          </nav>
+
+          <!-- TAB 1: Pivoted Daily DTR -->
+          <section class="data-panel" id="panel-pivoted" data-tab-panel="pivoted">
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>Pivoted Daily Time Entries</h3>
+                  <span class="schema-tag">Time_Entries → 6-Slot Pivot</span>
+                </div>
+                <input
+                  type="search"
+                  id="dtrSearch"
+                  class="filter-input"
+                  placeholder="Filter Employee ID or Name..."
+                  aria-label="Filter DTR records"
+                />
+                <select id="dtrStateFilter" class="filter-select" aria-label="Filter by DTR state">
+                  <option value="ALL">All States</option>
+                  <option value="Complete">Complete Only</option>
+                  <option value="Incomplete">Incomplete Only</option>
+                </select>
+                <select id="dtrDateSelect" class="filter-select" aria-label="Filter by work date">
+                  <option value="ALL">All Dates in Cutoff</option>
+                </select>
+              </div>
+              <div class="slot-legend">
+                <span class="legend-chip"><i class="dot dot-work"></i> Shift In / Out</span>
+                <span class="legend-chip"><i class="dot dot-break"></i> Break 1 &amp; 2</span>
+                <span class="legend-chip"><i class="dot dot-missing"></i> Missing</span>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="db-table" id="pivotedDtrTable">
+                <thead>
+                  <tr>
+                    <th data-sort-key="employeeId" data-sort-type="number">Emp ID</th>
+                    <th data-sort-key="name" data-sort-type="string">Employee</th>
+                    <th data-sort-key="date" data-sort-type="date">Date</th>
+                    <th data-sort-key="t1" data-sort-type="string">1. TIME IN</th>
+                    <th data-sort-key="t2" data-sort-type="string">2. LUNCH OUT</th>
+                    <th data-sort-key="t3" data-sort-type="string">3. LUNCH IN</th>
+                    <th data-sort-key="t4" data-sort-type="string">4. BREAK OUT</th>
+                    <th data-sort-key="t5" data-sort-type="string">5. BREAK IN</th>
+                    <th data-sort-key="t6" data-sort-type="string">6. TIME OUT</th>
+                    <th data-sort-key="state" data-sort-type="string">State</th>
+                  </tr>
+                </thead>
+                <tbody id="pivotedDtrBody"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination-bar" id="pivotedPagination" aria-label="Pivoted DTR Pagination">
+              <span class="pagination-info" id="pivotedPageInfo">Showing 0–0 of 0</span>
+              <div class="pagination-controls">
+                <label class="page-size-label">
+                  <span>Rows</span>
+                  <select id="pivotedPageSize" class="filter-select page-size-select">
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                    <option value="25" selected>25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                </label>
+                <button type="button" class="btn-outline btn-xs" id="pivotedFirstBtn">First</button>
+                <button type="button" class="btn-outline btn-xs" id="pivotedPrevBtn">&larr; Prev</button>
+                <span class="page-indicator" id="pivotedPageNum">Page 1 of 1</span>
+                <button type="button" class="btn-outline btn-xs" id="pivotedNextBtn">Next &rarr;</button>
+                <button type="button" class="btn-outline btn-xs" id="pivotedLastBtn">Last</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: Raw Time_Entries -->
+          <section class="data-panel" id="panel-raw" data-tab-panel="raw" hidden>
+            <div class="panel-toolbar">
+              <div class="toolbar-left">
+                <div class="panel-title-group">
+                  <h3>Raw Time_Entries Log</h3>
+                  <span class="schema-tag">Sheet: Time_Entries</span>
+                </div>
+                <input
+                  type="search"
+                  id="rawSearch"
+                  class="filter-input"
+                  placeholder="Filter ID, Employee, or Date..."
+                  aria-label="Filter raw entries"
+                />
+              </div>
+              <span class="tab-meta">PK: ID (Employee ID + MMDDYYYY)</span>
+            </div>
+
+            <div class="table-scroll">
+              <table class="db-table" id="rawEntriesTable">
+                <thead>
+                  <tr>
+                    <th data-sort-key="ID" data-sort-type="string">ID (Composite PK)</th>
+                    <th data-sort-key="Employee ID" data-sort-type="number">Employee ID</th>
+                    <th data-sort-key="name" data-sort-type="string">Employee Name</th>
+                    <th data-sort-key="Time Entry" data-sort-type="date">Time Entry</th>
+                  </tr>
+                </thead>
+                <tbody id="rawEntriesBody"></tbody>
+              </table>
+            </div>
+
+            <div class="pagination-bar" id="rawPagination" aria-label="Raw Entries Pagination">
+              <span class="pagination-info" id="rawPageInfo">Showing 0–0 of 0</span>
+              <div class="pagination-controls">
+                <label class="page-size-label">
+                  <span>Rows</span>
+                  <select id="rawPageSize" class="filter-select page-size-select">
+                    <option value="10">10</option>
+                    <option value="25" selected>25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                </label>
+                <button type="button" class="btn-outline btn-xs" id="rawFirstBtn">First</button>
+                <button type="button" class="btn-outline btn-xs" id="rawPrevBtn">&larr; Prev</button>
+                <span class="page-indicator" id="rawPageNum">Page 1 of 1</span>
+                <button type="button" class="btn-outline btn-xs" id="rawNextBtn">Next &rarr;</button>
+                <button type="button" class="btn-outline btn-xs" id="rawLastBtn">Last</button>
+              </div>
+            </div>
+          </section>
+
+          <p class="notice-bar" id="attendanceNotice" role="status" aria-live="polite">
+            Loading Attendance &amp; DTR data...
+          </p>
+        </main>
+      </div>
+    </div>
+
+    <!-- Monochrome Modal for Manual Punch & CSV Upload Preview -->
+    <div class="modal-backdrop" id="attendanceModalBackdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="attendanceModalTitle">
+        <div class="modal-header">
+          <h3 id="attendanceModalTitle">Attendance Action</h3>
+          <button type="button" class="modal-close" id="attendanceModalClose" aria-label="Close modal">
+            &times;
+          </button>
+        </div>
+        <form id="attendanceModalForm" class="modal-body"></form>
+      </div>
+    </div>
+
+    
+    
+    
+  <script>
+(function () {
+  var mods = {};
+  var cache = {};
+  function req(id) {
+    if (cache[id]) return cache[id].exports;
+    if (!mods[id]) throw new Error('Missing bundled module: ' + id);
+    var m = { exports: {} };
+    cache[id] = m;
+    mods[id](req, m, m.exports);
+    return m.exports;
+  }
+mods["shared/sheetsApi.js"] = function(require, module, exports) {
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZTCFk5YqaSoou0OZpcGhYXByzZWBM-UpLswkOqSV8r9l2nkphza0sgMtCjnkERDZ09Q/exec";
+/**
+ * Detects whether the page is running inside a Google Apps Script HtmlService iframe.
+ */
+function isGasMode() {
+    try {
+        const win = window;
+        return !!(win.__GAS_APP_URL__ || win.google?.script?.run);
+    }
+    catch {
+        return false;
+    }
+}
+/**
+ * Returns the google.script.run runner object when in GAS mode, else null.
+ */
+function getGasRunner() {
+    if (!isGasMode())
+        return null;
+    try {
+        const run = window.google?.script?.run;
+        return run ?? null;
+    }
+    catch {
+        return null;
+    }
+}
+/**
+ * Invokes a google.script.run server function, chaining withSuccessHandler and
+ * withFailureHandler on google.script.run BEFORE invoking the server function
+ * (the server function must be the final step of the chain).
+ */
+exports.gasCall = gasCall; function gasCall(fnName, ...args) {
+    return new Promise((resolve, reject) => {
+        const run = getGasRunner();
+        if (!run || typeof run[fnName] !== "function") {
+            reject(new Error(`google.script.run.${fnName} is not available`));
+            return;
+        }
+        // Chain handlers on google.script.run first, then invoke the server function last.
+        const chain = run
+            .withSuccessHandler((result) => resolve(result))
+            .withFailureHandler((err) => reject(err ?? new Error(`google.script.run.${fnName} failed`)));
+        chain[fnName](...args);
+    });
+}
+/**
+ * Returns the active GAS session token from the injected object or URL.
+ */
+function getGasToken() {
+    const win = window;
+    return (win.__GAS_SESSION_TOKEN__ ||
+        win.__GAS_SESSION__?.token ||
+        new URLSearchParams(window.location.search).get("token") ||
+        "");
+}
+/**
+ * Fetches the Access sheet with the Password column stripped, via the session-guarded
+ * serverGetAccessSafe function. Returns null when unauthorized or when not running in
+ * GAS (caller should skip silently). Never exposes passwords.
+ */
+exports.fetchAccessTableSafe = fetchAccessTableSafe; async function fetchAccessTableSafe() {
+    const token = getGasToken();
+    if (!isGasMode() || !token)
+        return null;
+    try {
+        const result = await gasCall("serverGetAccessSafe", token);
+        if (!result.ok)
+            return null; // unauthorized / error → caller skips silently
+        return result.rows ?? [];
+    }
+    catch {
+        return null; // skip silently on any failure
+    }
+}
+/**
+ * Fetches all rows from a named Google Sheet tab as typed JSON objects.
+ * Uses google.script.run inside GAS iframes; falls back to fetch() elsewhere.
+ */
+exports.fetchSheetTable = fetchSheetTable; async function fetchSheetTable(tableName) {
+    const token = window.__GAS_SESSION_TOKEN__ ||
+        new URLSearchParams(window.location.search).get("token") ||
+        "";
+    if (isGasMode()) {
+        try {
+            const result = await gasCall("serverGetTable", token, tableName);
+            if (!result.ok) {
+                throw new Error(result.error || `Failed to load ${tableName}`);
+            }
+            return (result.rows ?? []);
+        }
+        catch (err) {
+            throw new Error(`Failed to load ${tableName}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+    const url = `${APPS_SCRIPT_URL}?action=getTable&table=${encodeURIComponent(tableName)}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    if (!json.ok) {
+        throw new Error(json.error || `Failed to load ${tableName}`);
+    }
+    return json.rows;
+}
+/**
+ * Fetches all Google Sheet tabs in a single batch request from Apps Script.
+ * Uses google.script.run inside GAS iframes; falls back to fetch() elsewhere.
+ */
+exports.fetchAllSheetTables = fetchAllSheetTables; async function fetchAllSheetTables() {
+    const token = window.__GAS_SESSION_TOKEN__ ||
+        new URLSearchParams(window.location.search).get("token") ||
+        "";
+    if (isGasMode()) {
+        try {
+            const result = await gasCall("serverGetAll", token);
+            if (!result.ok) {
+                throw new Error(result.error || "Failed to load all tables");
+            }
+            return result.data ?? {};
+        }
+        catch (err) {
+            throw new Error(`Failed to load all tables: ${err instanceof Error ? err.message : String(err)}`);
+        }
+    }
+    const url = `${APPS_SCRIPT_URL}?action=getAll`;
+    const res = await fetch(url);
+    const json = await res.json();
+    if (!json.ok) {
+        throw new Error(json.error || "Failed to load all tables");
+    }
+    return json.data;
+}
+/**
+ * Sends row mutations (append, update, or replace) to Google Apps Script.
+ * Uses google.script.run inside GAS iframes; falls back to fetch() elsewhere.
+ * Throws a descriptive error (visible to the UI) on failure instead of failing silently.
+ */
+exports.postSheetMutation = postSheetMutation; async function postSheetMutation(payload) {
+    const token = payload.token ||
+        window.__GAS_SESSION_TOKEN__ ||
+        new URLSearchParams(window.location.search).get("token") ||
+        "";
+    if (isGasMode()) {
+        const fnMap = {
+            appendRow: "serverAppendRow",
+            replaceTable: "serverReplaceTable",
+            updateRow: "serverUpdateRow",
+        };
+        const fnName = fnMap[payload.action];
+        try {
+            const result = await gasCall(fnName, token, payload);
+            if (!result.ok) {
+                throw new Error(result.error || `Failed to update ${payload.table}`);
+            }
+            return { ok: true, timestamp: result.timestamp ?? "" };
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            throw new Error(`Failed to update ${payload.table}: ${msg}`);
+        }
+    }
+    const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ ...payload, token }),
+    });
+    const json = await res.json();
+    if (!json.ok) {
+        throw new Error(json.error || `Failed to update ${payload.table}`);
+    }
+    return json;
+}
+
+};
+mods["shared/auth.js"] = function(require, module, exports) {
+const { gasCall } = require("shared/sheetsApi.js");
+const TOKEN_KEY = "ejdi_token";
+const ROLE_KEY = "ejdi_role";
+const PREVIEW_ROLE_KEY = "ejdi_preview_role";
+const USER_KEY = "ejdi_user";
+const EMP_ID_KEY = "ejdi_employee_id";
+const GAS_URL = "https://script.google.com/macros/s/AKfycbwZTCFk5YqaSoou0OZpcGhYXByzZWBM-UpLswkOqSV8r9l2nkphza0sgMtCjnkERDZ09Q/exec";
+/**
+ * In-memory session fallback for Google Apps Script iframe contexts where
+ * sessionStorage/localStorage is cleared across rotating script.googleusercontent.com subdomains.
+ */
+let memorySession = null;
+exports.setMemorySession = setMemorySession; function setMemorySession(session) {
+    memorySession = { ...session };
+}
+exports.getMemorySession = getMemorySession; function getMemorySession() {
+    return memorySession;
+}
+exports.clearMemorySession = clearMemorySession; function clearMemorySession() {
+    memorySession = null;
+}
+function resolveLoginUrl() {
+    try {
+        const gasUrl = window.__GAS_APP_URL__;
+        if (gasUrl)
+            return `${gasUrl}?page=Login`;
+        return new URL("../../Auth/Login.html", window.location.href).href;
+    }
+    catch {
+        return "../../Auth/Login.html";
+    }
+}
+exports.readUrlToken = readUrlToken; function readUrlToken() {
+    try {
+        return new URLSearchParams(window.location.search).get("token") || null;
+    }
+    catch {
+        return null;
+    }
+}
+exports.isGasMode = isGasMode; function isGasMode() {
+    try {
+        const win = window;
+        return !!(win.__GAS_APP_URL__ ||
+            win.google?.script?.run);
+    }
+    catch {
+        return false;
+    }
+}
+/**
+ * Navigates to a URL inside the parent/top frame in GAS mode (avoids the
+ * sandboxed iframe white screen), falling back to the current location.
+ */
+exports.gasNavigate = gasNavigate; function gasNavigate(url) {
+    try {
+        if (isGasMode() && window.top && window.top !== window) {
+            window.top.location.href = url;
+            return;
+        }
+    }
+    catch {
+        /* Fall through to normal navigation */
+    }
+    window.location.href = url;
+}
+/**
+ * Returns the active authenticated session or null if logged out.
+ * Checks sessionStorage (local/GitHub Pages), then in-memory fallback (GAS),
+ * then the injected / URL session token (GAS).
+ */
+exports.getSession = getSession; function getSession() {
+    // 1. Server-injected verified session object (GAS, via ?token= validated in doGet)
+    try {
+        const injected = window.__GAS_SESSION__;
+        if (injected && injected.token) {
+            return { ...injected, user: injected.user || injected.email || "" };
+        }
+    }
+    catch {
+        /* Ignore */
+    }
+    // 2. sessionStorage (normal local / GitHub Pages mode)
+    try {
+        const token = sessionStorage.getItem(TOKEN_KEY) || "";
+        const role = sessionStorage.getItem(ROLE_KEY) || "";
+        const user = sessionStorage.getItem(USER_KEY) || "";
+        if (token && role && user) {
+            const permission = role === "Admin" || role === "Dev" || role === "FINANCE" ? "FINANCE" : "HR";
+            sessionStorage.setItem(PREVIEW_ROLE_KEY, permission);
+            return {
+                token,
+                role,
+                permission,
+                user,
+                employeeId: sessionStorage.getItem(EMP_ID_KEY) || "",
+            };
+        }
+    }
+    catch {
+        /* Ignore storage errors */
+    }
+    // 3. In-memory fallback (GAS mode, populated from URL/injected token)
+    try {
+        const mem = getMemorySession();
+        if (mem?.token) {
+            return { ...mem };
+        }
+    }
+    catch {
+        /* Ignore */
+    }
+    // 4. Injected GAS token or URL ?token= (GAS mode, no full session yet)
+    try {
+        const injected = window.__GAS_SESSION_TOKEN__ || "";
+        const urlToken = readUrlToken() || "";
+        const token = injected || urlToken;
+        if (token) {
+            return {
+                token,
+                role: "",
+                permission: "HR",
+                user: "",
+                employeeId: "",
+            };
+        }
+    }
+    catch {
+        /* Ignore */
+    }
+    return null;
+}
+/**
+ * Safe actor label for audit stamps: session email/name/role with a storage
+ * fallback, never "undefined"/blank. Used by log writers for Action By / UpdatedBy.
+ */
+exports.getActorLabel = getActorLabel; function getActorLabel() {
+    const session = getSession();
+    const candidates = [session?.email, session?.name, session?.role];
+    for (const v of candidates) {
+        if (v && String(v).trim())
+            return String(v).trim();
+    }
+    try {
+        const u = sessionStorage.getItem("ejdi_user");
+        if (u && String(u).trim())
+            return String(u).trim();
+    }
+    catch {
+        /* Ignore storage errors */
+    }
+    return "System";
+}
+/**
+ * Enforces an active session. In GAS mode, a token from the URL or template
+ * injection means the user is mid-session — do not auto-redirect to Login.
+ * Let the page load and let server-side data calls validate the token.
+ */
+exports.requireAuth = requireAuth; function requireAuth(loginPath = resolveLoginUrl()) {
+    const verify = () => {
+        const session = getSession();
+        if (!session) {
+            gasNavigate(loginPath);
+            throw new Error("Unauthenticated access — redirecting to login.");
+        }
+        document.documentElement.style.visibility = "visible";
+        return session;
+    };
+    window.addEventListener("pageshow", (event) => {
+        if (event.persisted && !getSession()) {
+            gasNavigate(loginPath);
+        }
+    });
+    return verify();
+}
+/**
+ * Invalidates the server session token, clears all storage + memory, and redirects to Login.
+ */
+exports.logoutAndRedirect = logoutAndRedirect; async function logoutAndRedirect(loginPath = resolveLoginUrl()) {
+    try {
+        const token = sessionStorage.getItem(TOKEN_KEY) || (getMemorySession()?.token ?? "");
+        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(ROLE_KEY);
+        sessionStorage.removeItem(PREVIEW_ROLE_KEY);
+        sessionStorage.removeItem(USER_KEY);
+        sessionStorage.removeItem(EMP_ID_KEY);
+        clearMemorySession();
+        if (token) {
+            if (isGasMode()) {
+                try {
+                    await gasCall("serverLogout", token);
+                }
+                catch {
+                    /* Ignore logout failures; local state is cleared regardless */
+                }
+            }
+            else {
+                await fetch(GAS_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({ action: "logout", token }),
+                }).catch(() => undefined);
+            }
+        }
+    }
+    catch {
+        /* Ignore storage errors */
+    }
+    gasNavigate(loginPath);
+}
+
+};
+mods["Sidebar/Sidebar.js"] = function(require, module, exports) {
+const { logoutAndRedirect } = require("shared/auth.js");
+(() => {
+    const FALLBACK_SIDEBAR_HTML = `
+    <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="ejdi-badge" aria-hidden="true">EJD</div>
+        <div class="brand-text">
+          <span class="brand-title">EJDI</span>
+          <span class="brand-sub">Payroll System</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="../../Dashboard/Landing_Page/Landing_Page.html" class="nav-item" data-section="Dashboard" data-route="/Dashboard/Landing_Page/Landing_Page.html">Dashboard</a>
+        <a href="../../Modules/Master_Data/Master_Data.html" class="nav-item" data-section="Master Data & Setup" data-route="/Modules/Master_Data/Master_Data.html">1. Master Data &amp; Setup</a>
+        <a href="../../Modules/Attendance_DTR/Attendance_DTR.html" class="nav-item" data-section="Attendance / DTR Input" data-route="/Modules/Attendance_DTR/Attendance_DTR.html">2. Attendance &amp; DTR</a>
+        <a href="../../Modules/DTR_Audit/DTR_Audit.html" class="nav-item" data-section="DTR Audit & Adjustments" data-route="/Modules/DTR_Audit/DTR_Audit.html">3. DTR Audit &amp; Disputes</a>
+        <a href="../../Modules/Payroll_Generation/Payroll_Generation.html" class="nav-item" data-section="Payroll Generation & Approval" data-route="/Modules/Payroll_Generation/Payroll_Generation.html">4. Payroll Generation</a>
+        <a href="../../Modules/Reports_Payslips/Reports_Payslips.html" class="nav-item" data-section="Distribution & Reporting" data-route="/Modules/Reports_Payslips/Reports_Payslips.html">5. Reports &amp; Payslips</a>
+      </nav>
+      <div class="sidebar-footer">
+        <button type="button" id="ejdi-global-theme-toggle" data-theme-toggle class="theme-toggle-btn">DARK MODE</button>
+        <div class="db-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Google Sheets · Live</span>
+        </div>
+        <a href="../../Auth/Login.html" class="logout-link" id="sidebarLogout">Sign Out</a>
+      </div>
+    </aside>
+  `;
+    /**
+     * Toggles the mobile navigation drawer visibility and updates aria-expanded state.
+     */
+    function setDrawerOpen(sidebar, isOpen) {
+        sidebar.classList.toggle("open", isOpen);
+        const menuToggle = document.getElementById("menuToggle");
+        if (menuToggle) {
+            menuToggle.setAttribute("aria-expanded", String(isOpen));
+        }
+    }
+    /**
+     * Resolves sidebar links, highlights the active stage, and binds drawer and sign-out handlers.
+     */
+    function initSidebar(container, basePath, activeSection) {
+        const sidebar = container.querySelector("#sidebar");
+        const navItems = container.querySelectorAll(".nav-item");
+        const logoutLink = container.querySelector("#sidebarLogout");
+        const gasUrl = window.__GAS_APP_URL__ || "";
+        const sessionToken = window.__GAS_SESSION_TOKEN__ ||
+            new URLSearchParams(window.location.search).get("token") ||
+            "";
+        const loginTarget = gasUrl ? `${gasUrl}?page=Login` : `${basePath}/Auth/Login.html`;
+        if (logoutLink && (basePath || gasUrl)) {
+            logoutLink.setAttribute("href", loginTarget);
+            logoutLink.setAttribute("target", "_top");
+            logoutLink.addEventListener("click", (event) => {
+                event.preventDefault();
+                try {
+                    sessionStorage.removeItem("ejdi_period");
+                }
+                catch {
+                    /* Ignore storage errors */
+                }
+                void logoutAndRedirect(loginTarget);
+            });
+        }
+        navItems.forEach((item) => {
+            const section = item.dataset.section || "";
+            const route = item.dataset.route || "";
+            if (gasUrl && route) {
+                const pageMatch = route.match(/\/([^/]+)\.html$/i);
+                if (pageMatch) {
+                    const pageUrl = `${gasUrl}?page=${pageMatch[1]}${sessionToken ? `&token=${encodeURIComponent(sessionToken)}` : ""}`;
+                    item.setAttribute("href", pageUrl);
+                    item.setAttribute("target", "_top");
+                    if (sessionToken) {
+                        item.addEventListener("click", (event) => {
+                            event.preventDefault();
+                            const top = window.top;
+                            if (top && top !== window) {
+                                top.location.href = pageUrl;
+                            }
+                            else {
+                                window.location.href = pageUrl;
+                            }
+                        });
+                    }
+                }
+            }
+            else if (basePath && route) {
+                item.setAttribute("href", `${basePath}${route}`);
+            }
+            if (section === activeSection) {
+                item.classList.add("active");
+                item.setAttribute("aria-current", "page");
+            }
+            item.addEventListener("click", () => {
+                if (sidebar && sidebar.classList.contains("open")) {
+                    setDrawerOpen(sidebar, false);
+                }
+            });
+        });
+        if (sidebar) {
+            document.addEventListener("click", (event) => {
+                const target = event.target;
+                if (!target)
+                    return;
+                if (target.closest("#menuToggle")) {
+                    event.stopPropagation();
+                    const willOpen = !sidebar.classList.contains("open");
+                    setDrawerOpen(sidebar, willOpen);
+                    if (willOpen) {
+                        sidebar.querySelector(".nav-item")?.focus();
+                    }
+                    return;
+                }
+                if (sidebar.classList.contains("open") && !sidebar.contains(target)) {
+                    setDrawerOpen(sidebar, false);
+                }
+            });
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape" && sidebar.classList.contains("open")) {
+                    setDrawerOpen(sidebar, false);
+                }
+            });
+        }
+        document.dispatchEvent(new CustomEvent("ejdi:sidebar-mounted"));
+    }
+    /**
+     * Loads Sidebar.html from basePath with an inline fallback for file:// or offline usage.
+     */
+    function mountSidebar() {
+        const container = document.getElementById("sidebar-container");
+        if (!container)
+            return;
+        const basePath = (container.dataset.basePath || "../..").replace(/\/+$/, "");
+        const activeSection = container.dataset.active || "Dashboard";
+        const sidebarUrl = `${basePath}/Sidebar/Sidebar.html`;
+        if (window.location.protocol === "file:" ||
+            Boolean(window.__GAS_APP_URL__)) {
+            container.innerHTML = FALLBACK_SIDEBAR_HTML;
+            initSidebar(container, basePath, activeSection);
+            return;
+        }
+        fetch(sidebarUrl)
+            .then((response) => {
+            if (!response.ok) {
+                throw new Error("Failed to load Sidebar.html");
+            }
+            return response.text();
+        })
+            .then((html) => {
+            container.innerHTML = html;
+            initSidebar(container, basePath, activeSection);
+        })
+            .catch(() => {
+            container.innerHTML = FALLBACK_SIDEBAR_HTML;
+            initSidebar(container, basePath, activeSection);
+        });
+    }
+    mountSidebar();
+})();
+
+};
+mods["shared/dateUtils.js"] = function(require, module, exports) {
+/**
+ * Formats a Date from its UTC components as YYYY-MM-DD HH:mm:ss.
+ */
+function formatUtcComponents(date) {
+    const y = date.getUTCFullYear();
+    const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(date.getUTCDate()).padStart(2, "0");
+    const hh = String(date.getUTCHours()).padStart(2, "0");
+    const mm = String(date.getUTCMinutes()).padStart(2, "0");
+    const ss = String(date.getUTCSeconds()).padStart(2, "0");
+    return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+}
+/**
+ * Checks whether a timestamp string carries an explicit timezone designator (Z or UTC offset).
+ */
+function isTimezoneAwareIso(text) {
+    return /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/i.test(text.trim());
+}
+/**
+ * Converts a Google Sheets serial date number into a YYYY-MM-DD HH:mm:ss wall-time string.
+ * Sheet serials encode wall-clock time against the 1899-12-30 epoch, so UTC components are used directly.
+ */
+function sheetSerialToTimestamp(value) {
+    const epochMs = Date.UTC(1899, 11, 30);
+    return formatUtcComponents(new Date(epochMs + value * 86400000));
+}
+/**
+ * Converts epoch milliseconds into Asia/Manila (UTC+8) wall-time YYYY-MM-DD HH:mm:ss.
+ */
+function epochToManilaTimestamp(epochMs) {
+    return formatUtcComponents(new Date(epochMs + 8 * 3600000));
+}
+/**
+ * Normalizes any spreadsheet timestamp (ISO Zulu string, UTC offset string, plain
+ * YYYY-MM-DD HH:mm:ss wall time, Excel/Sheets serial number, epoch, or Date object)
+ * into an Asia/Manila (UTC+8) YYYY-MM-DD HH:mm:ss wall-time string.
+ * Plain wall-time strings are assumed to already be Asia/Manila and are not shifted.
+ */
+exports.normalizeTimestamp = normalizeTimestamp; function normalizeTimestamp(raw) {
+    if (raw instanceof Date) {
+        return Number.isNaN(raw.getTime()) ? "" : epochToManilaTimestamp(raw.getTime());
+    }
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+        if (raw > 1e11)
+            return epochToManilaTimestamp(raw);
+        if (raw > 1e9)
+            return epochToManilaTimestamp(raw * 1000);
+        if (raw > 0)
+            return sheetSerialToTimestamp(raw);
+        return "";
+    }
+    const text = String(raw ?? "").trim();
+    if (!text)
+        return "";
+    if (/^\d+(\.\d+)?$/.test(text)) {
+        const numeric = Number(text);
+        if (numeric > 1e11)
+            return epochToManilaTimestamp(numeric);
+        if (numeric > 1e9)
+            return epochToManilaTimestamp(numeric * 1000);
+        if (numeric > 0 && numeric < 200000)
+            return sheetSerialToTimestamp(numeric);
+    }
+    if (isTimezoneAwareIso(text)) {
+        const parsed = new Date(text);
+        return Number.isNaN(parsed.getTime()) ? "" : epochToManilaTimestamp(parsed.getTime());
+    }
+    const datePart = normalizeDate(text);
+    const timePart = normalizeTime24(text);
+    if (datePart && timePart.includes(":"))
+        return `${datePart} ${timePart}`;
+    return datePart;
+}
+/**
+ * Normalizes mixed spreadsheet date values (YYYY-MM-DD HH:mm:ss, MM/DD/YYYY, ISO) into YYYY-MM-DD,
+ * converting timezone-aware timestamps into Asia/Manila calendar dates first.
+ */
+exports.normalizeDate = normalizeDate; function normalizeDate(raw) {
+    if (raw instanceof Date || typeof raw === "number") {
+        return normalizeTimestamp(raw).slice(0, 10);
+    }
+    const text = String(raw ?? "").trim();
+    if (!text)
+        return "";
+    if (isTimezoneAwareIso(text)) {
+        return normalizeTimestamp(text).slice(0, 10);
+    }
+    const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+        return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+    }
+    const slashMatch = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (slashMatch) {
+        const month = slashMatch[1].padStart(2, "0");
+        const day = slashMatch[2].padStart(2, "0");
+        return `${slashMatch[3]}-${month}-${day}`;
+    }
+    const parsed = new Date(text);
+    if (!Number.isNaN(parsed.getTime())) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, "0");
+        const d = String(parsed.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+    }
+    return text;
+}
+/**
+ * Normalizes 12-hour or 24-hour time strings into 24-hour HH:mm:ss format,
+ * converting timezone-aware timestamps into Asia/Manila wall time first.
+ */
+exports.normalizeTime24 = normalizeTime24; function normalizeTime24(raw) {
+    if (raw instanceof Date || typeof raw === "number") {
+        return normalizeTimestamp(raw).split(" ")[1] ?? "";
+    }
+    const text = String(raw ?? "").trim();
+    if (!text)
+        return "";
+    if (isTimezoneAwareIso(text)) {
+        return normalizeTimestamp(text).split(" ")[1] ?? "";
+    }
+    const amPmMatch = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+    if (amPmMatch) {
+        let hours = Number(amPmMatch[1]);
+        const minutes = amPmMatch[2];
+        const seconds = amPmMatch[3] || "00";
+        const period = amPmMatch[4].toUpperCase();
+        if (period === "PM" && hours < 12)
+            hours += 12;
+        if (period === "AM" && hours === 12)
+            hours = 0;
+        return `${String(hours).padStart(2, "0")}:${minutes}:${seconds}`;
+    }
+    const plainMatch = text.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (plainMatch) {
+        const hours = plainMatch[1].padStart(2, "0");
+        const minutes = plainMatch[2];
+        const seconds = plainMatch[3] || "00";
+        return `${hours}:${minutes}:${seconds}`;
+    }
+    return text;
+}
+/**
+ * Normalizes component/compensation Type strings to uppercase ADD or DEDUCT.
+ */
+exports.normalizeComponentType = normalizeComponentType; function normalizeComponentType(raw) {
+    const normalized = String(raw ?? "").trim().toUpperCase();
+    return normalized === "DEDUCT" ? "DEDUCT" : "ADD";
+}
+/**
+ * Formats period-separated or lowercase employee names (e.g. "Angelica.Talucod" or "rose ann ignacio")
+ * into clean Title Case display names.
+ */
+exports.formatEmployeeName = formatEmployeeName; function formatEmployeeName(rawName) {
+    return String(rawName ?? "")
+        .trim()
+        .replace(/\./g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/\b([a-zA-Z])([a-zA-Z]*)/g, (_, first, rest) => `${first.toUpperCase()}${rest.toLowerCase()}`);
+}
+
+};
+mods["shared/payrollEngine.js"] = function(require, module, exports) {
+const { normalizeDate, normalizeTime24, normalizeTimestamp, formatEmployeeName, normalizeComponentType } = require("shared/dateUtils.js");
+(function(){ var _re = require("shared/dateUtils.js"); exports["normalizeDate"] = _re["normalizeDate"]; exports["normalizeTimestamp"] = _re["normalizeTimestamp"]; exports["normalizeTime24"] = _re["normalizeTime24"]; exports["formatEmployeeName"] = _re["formatEmployeeName"]; exports["normalizeComponentType"] = _re["normalizeComponentType"]; })();
+const ANTI_SPAM_MINUTES = exports.ANTI_SPAM_MINUTES = 10;
+const SLOT_COUNT = exports.SLOT_COUNT = 6;
+const DEFAULT_BREAK1_MINS = exports.DEFAULT_BREAK1_MINS = 60;
+const DEFAULT_BREAK2_MINS = exports.DEFAULT_BREAK2_MINS = 20;
+const STANDARD_WORK_DAYS_PER_MONTH = exports.STANDARD_WORK_DAYS_PER_MONTH = 22;
+const DEFAULT_SHIFT_WINDOW = exports.DEFAULT_SHIFT_WINDOW = {
+    startMinutes: 480,
+    endMinutes: 1020,
+    overnight: false,
+    graceMinutes: 0,
+};
+exports.round2 = round2; function round2(n) {
+    return Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
+}
+exports.getSetting = getSetting; function getSetting(settings, key, fallback) {
+    const row = settings.find((s) => String(s.Parameter).trim() === key);
+    const v = row ? Number(row.Value) : NaN;
+    return Number.isFinite(v) ? v : fallback;
+}
+exports.getRateSetting = getRateSetting; function getRateSetting(settings, key, fallback) {
+    const raw = getSetting(settings, key, fallback);
+    const value = Number.isFinite(raw) ? raw : fallback;
+    return value > 1 ? value / 100 : value;
+}
+exports.to24h = to24h; function to24h(raw) {
+    const text = String(raw ?? "").trim();
+    if (!text)
+        return "";
+    if (/^\d{1,2}:\d{2}(:\d{2})?\s*(AM|PM)?$/i.test(text))
+        return normalizeTime24(text);
+    return normalizeTime24(normalizeTimestamp(text));
+}
+exports.timeToMinutes = timeToMinutes; function timeToMinutes(time) {
+    const parts = time.split(":");
+    return Number(parts[0]) * 60 + Number(parts[1]);
+}
+exports.tokenToMinutes = tokenToMinutes; function tokenToMinutes(hoursRaw, minutesRaw, periodRaw) {
+    let hours = Number(hoursRaw);
+    const period = String(periodRaw ?? "").toUpperCase();
+    if (period === "PM" && hours < 12)
+        hours += 12;
+    if (period === "AM" && hours === 12)
+        hours = 0;
+    return hours * 60 + Number(minutesRaw);
+}
+exports.parseScheduleCell = parseScheduleCell; function parseScheduleCell(cell) {
+    const text = String(cell ?? "").trim();
+    if (!text)
+        return null;
+    const upper = text.toUpperCase();
+    if (upper.includes("REST") ||
+        upper.includes("DAY OFF") ||
+        /\bOFF\b/.test(upper) ||
+        upper.includes("NO WORK")) {
+        return null;
+    }
+    const matches = Array.from(text.matchAll(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/gi));
+    if (matches.length < 2)
+        return null;
+    const startMinutes = tokenToMinutes(matches[0][1], matches[0][2], matches[0][4]);
+    let endMinutes = tokenToMinutes(matches[1][1], matches[1][2], matches[1][4]);
+    if (!Number.isFinite(startMinutes) || !Number.isFinite(endMinutes))
+        return null;
+    const overnight = endMinutes <= startMinutes;
+    if (overnight)
+        endMinutes += 1440;
+    return { startMinutes, endMinutes, overnight };
+}
+exports.isWithinWindow = isWithinWindow; function isWithinWindow(fromRaw, toRaw, dateStr) {
+    const from = normalizeDate(fromRaw ?? "");
+    const to = normalizeDate(toRaw ?? "");
+    if (from && dateStr < from)
+        return false;
+    if (to && dateStr > to)
+        return false;
+    return true;
+}
+exports.weekdayName = weekdayName; function weekdayName(dateStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    return names[new Date(y, m - 1, d).getDay()];
+}
+exports.windowFromTemplate = windowFromTemplate; function windowFromTemplate(template, dateStr) {
+    const cell = template[weekdayName(dateStr)];
+    const parsed = parseScheduleCell(cell);
+    if (!parsed)
+        return null;
+    const grace = Number(template["Grace Period"] ?? 0);
+    return { ...parsed, graceMinutes: Number.isFinite(grace) && grace > 0 ? grace : 0 };
+}
+exports.resolveScheduleWindow = resolveScheduleWindow; function resolveScheduleWindow(emp, dateStr, templatesById, historyByEmp) {
+    const employeeId = Number(emp["Employee ID"]);
+    const history = (historyByEmp.get(employeeId) ?? [])
+        .filter((h) => isWithinWindow(h.Effective_From, h.Effective_To, dateStr))
+        .sort((a, b) => normalizeDate(b.Effective_From).localeCompare(normalizeDate(a.Effective_From)));
+    for (const row of history) {
+        const template = templatesById.get(String(row["Schedule ID"] ?? "").trim());
+        if (template)
+            return windowFromTemplate(template, dateStr);
+    }
+    const base = String(emp.Base_Schedule ?? "").trim();
+    const baseTemplate = templatesById.get(base);
+    if (baseTemplate)
+        return windowFromTemplate(baseTemplate, dateStr);
+    const direct = parseScheduleCell(base);
+    if (direct)
+        return { ...direct, graceMinutes: 0 };
+    return DEFAULT_SHIFT_WINDOW;
+}
+exports.resolveCustomBreak = resolveCustomBreak; function resolveCustomBreak(employeeId, dateStr, breaksByEmp) {
+    const active = (breaksByEmp.get(employeeId) ?? [])
+        .filter((b) => isWithinWindow(b.Effective_From, b.Effective_To, dateStr))
+        .sort((a, b) => normalizeDate(b.Effective_From).localeCompare(normalizeDate(a.Effective_From)));
+    const row = active[0];
+    if (!row)
+        return null;
+    const break1 = Number(row["Break 1 Mins"] ?? 0);
+    const break2 = Number(row["Break 2 Mins"] ?? 0);
+    return {
+        break1Mins: Number.isFinite(break1) && break1 > 0 ? break1 : 0,
+        break2Mins: Number.isFinite(break2) && break2 > 0 ? break2 : 0,
+    };
+}
+exports.applyAntiSpamFilter = applyAntiSpamFilter; function applyAntiSpamFilter(punches) {
+    const filtered = [];
+    let lastMinutes = null;
+    for (const punch of punches) {
+        const minutes = timeToMinutes(punch);
+        if (!Number.isFinite(minutes))
+            continue;
+        if (lastMinutes !== null && minutes - lastMinutes < ANTI_SPAM_MINUTES)
+            continue;
+        filtered.push(punch);
+        lastMinutes = minutes;
+    }
+    return filtered;
+}
+exports.addDays = addDays; function addDays(dateStr, delta) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const date = new Date(y, m - 1, d + delta);
+    const yy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, "0");
+    const dd = String(date.getDate()).padStart(2, "0");
+    return `${yy}-${mm}-${dd}`;
+}
+const CUTOFF_CONFIG_STORAGE_KEY = "ejdi_cutoff_config";
+const DEFAULT_CUTOFF_CONFIG = exports.DEFAULT_CUTOFF_CONFIG = {
+    c1Start: 11,
+    c1End: 25,
+    c2Start: 26,
+    c2End: 10,
+};
+function clampDay(value, fallback) {
+    const num = Math.floor(Number(value));
+    return Number.isFinite(num) && num >= 1 && num <= 31 ? num : fallback;
+}
+function readCachedCutoffConfig() {
+    try {
+        const raw = localStorage.getItem(CUTOFF_CONFIG_STORAGE_KEY);
+        if (!raw)
+            return { ...DEFAULT_CUTOFF_CONFIG };
+        const parsed = JSON.parse(raw);
+        return {
+            c1Start: clampDay(parsed.c1Start, DEFAULT_CUTOFF_CONFIG.c1Start),
+            c1End: clampDay(parsed.c1End, DEFAULT_CUTOFF_CONFIG.c1End),
+            c2Start: clampDay(parsed.c2Start, DEFAULT_CUTOFF_CONFIG.c2Start),
+            c2End: clampDay(parsed.c2End, DEFAULT_CUTOFF_CONFIG.c2End),
+        };
+    }
+    catch {
+        return { ...DEFAULT_CUTOFF_CONFIG };
+    }
+}
+exports.getCutoffConfig = getCutoffConfig; function getCutoffConfig(settings) {
+    if (!settings || settings.length === 0) {
+        return readCachedCutoffConfig();
+    }
+    const map = new Map();
+    for (const s of settings) {
+        map.set(String(s.Parameter ?? "").trim(), Number(s.Value));
+    }
+    const base = readCachedCutoffConfig();
+    return {
+        c1Start: map.has("Cutoff_1_Start") ? clampDay(map.get("Cutoff_1_Start"), base.c1Start) : base.c1Start,
+        c1End: map.has("Cutoff_1_End") ? clampDay(map.get("Cutoff_1_End"), base.c1End) : base.c1End,
+        c2Start: map.has("Cutoff_2_Start") ? clampDay(map.get("Cutoff_2_Start"), base.c2Start) : base.c2Start,
+        c2End: map.has("Cutoff_2_End") ? clampDay(map.get("Cutoff_2_End"), base.c2End) : base.c2End,
+    };
+}
+exports.setCachedCutoffConfig = setCachedCutoffConfig; function setCachedCutoffConfig(settings) {
+    const next = getCutoffConfig(settings);
+    try {
+        const prevRaw = localStorage.getItem(CUTOFF_CONFIG_STORAGE_KEY);
+        const nextRaw = JSON.stringify(next);
+        if (prevRaw !== nextRaw) {
+            localStorage.setItem(CUTOFF_CONFIG_STORAGE_KEY, nextRaw);
+            if (typeof document !== "undefined") {
+                document.dispatchEvent(new CustomEvent("cutoffconfigchange", { detail: next }));
+            }
+        }
+    }
+    catch {
+        /* Ignore storage errors */
+    }
+    return next;
+}
+function formatYmdClamped(year, month1Based, day) {
+    const d = new Date(year, month1Based - 1, 1);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const safeDay = Math.min(Math.max(1, day), lastDay);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(safeDay).padStart(2, "0")}`;
+}
+exports.getCutoffRange = getCutoffRange; function getCutoffRange(key, settings) {
+    const [yStr, mStr, dStr] = key.split("-");
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const cfg = getCutoffConfig(settings);
+    const isFirst = dStr === "01";
+    const startDay = isFirst ? cfg.c1Start : cfg.c2Start;
+    const endDay = isFirst ? cfg.c1End : cfg.c2End;
+    const start = formatYmdClamped(y, m, startDay);
+    const crossesMonth = endDay < startDay;
+    const end = formatYmdClamped(y, crossesMonth ? m + 1 : m, endDay);
+    return { start, end };
+}
+exports.previousCutoffKey = previousCutoffKey; function previousCutoffKey(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    if (d === 16)
+        return `${y}-${String(m).padStart(2, "0")}-01`;
+    const prev = new Date(y, m - 2, 16);
+    return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
+}
+exports.isFirstCutoffKey = isFirstCutoffKey; function isFirstCutoffKey(key) {
+    return key.endsWith("-01");
+}
+exports.getCurrentCutoffKey = getCurrentCutoffKey; function getCurrentCutoffKey(settings) {
+    return getCutoffKey(normalizeDate(new Date()), settings);
+}
+exports.getCutoffLabel = getCutoffLabel; function getCutoffLabel(key, settings) {
+    const { start, end } = getCutoffRange(key, settings);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const [sy, sm, sd] = start.split("-").map(Number);
+    const [ey, em, ed] = end.split("-").map(Number);
+    if (!sy || !ey)
+        return key;
+    if (sy === ey && sm === em) {
+        return `${months[sm - 1]} ${sd} – ${ed}, ${sy}`;
+    }
+    if (sy === ey) {
+        return `${months[sm - 1]} ${sd} – ${months[em - 1]} ${ed}, ${sy}`;
+    }
+    return `${months[sm - 1]} ${sd}, ${sy} – ${months[em - 1]} ${ed}, ${ey}`;
+}
+exports.getCutoffKey = getCutoffKey; function getCutoffKey(dateStr, settings) {
+    const iso = normalizeDate(dateStr);
+    if (!iso || iso.length < 10)
+        return "";
+    const [y, m, day] = iso.split("-").map(Number);
+    const cfg = getCutoffConfig(settings);
+    // Check Cutoff 1 in current month (and previous month if Cutoff 1 crosses month)
+    if (cfg.c1End >= cfg.c1Start) {
+        if (day >= cfg.c1Start && day <= cfg.c1End) {
+            return `${y}-${String(m).padStart(2, "0")}-01`;
+        }
+    }
+    else if (day >= cfg.c1Start) {
+        return `${y}-${String(m).padStart(2, "0")}-01`;
+    }
+    else if (day <= cfg.c1End) {
+        const prev = new Date(y, m - 2, 1);
+        return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-01`;
+    }
+    // Check Cutoff 2 (may cross month boundary, e.g. 26 -> 10)
+    if (cfg.c2End >= cfg.c2Start) {
+        if (day >= cfg.c2Start && day <= cfg.c2End) {
+            return `${y}-${String(m).padStart(2, "0")}-16`;
+        }
+    }
+    else {
+        if (day >= cfg.c2Start) {
+            return `${y}-${String(m).padStart(2, "0")}-16`;
+        }
+        if (day <= cfg.c2End) {
+            const prev = new Date(y, m - 2, 1);
+            return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
+        }
+    }
+    return day < cfg.c2Start
+        ? `${y}-${String(m).padStart(2, "0")}-01`
+        : `${y}-${String(m).padStart(2, "0")}-16`;
+}
+function buildPunchesByEmpDate(timeEntries, cutoffStart, cutoffEnd) {
+    const punchesByEmpDate = new Map();
+    for (const entry of timeEntries) {
+        const id = Number(entry["Employee ID"]);
+        const date = normalizeDate(entry["Time Entry"]);
+        if (!Number.isFinite(id) || !date || date < cutoffStart || date > cutoffEnd)
+            continue;
+        if (!punchesByEmpDate.has(id))
+            punchesByEmpDate.set(id, new Map());
+        const byDate = punchesByEmpDate.get(id);
+        const list = byDate.get(date) ?? [];
+        list.push(String(entry["Time Entry"] ?? ""));
+        byDate.set(date, list);
+    }
+    return punchesByEmpDate;
+}
+function buildDisputesByEmpDate(disputes, cutoffStart, cutoffEnd) {
+    const disputesByEmpDate = new Map();
+    for (const disp of disputes) {
+        const id = Number(disp["Employee ID"]);
+        const date = normalizeDate(disp.Date);
+        if (!Number.isFinite(id) || !date || date < cutoffStart || date > cutoffEnd)
+            continue;
+        if (!disputesByEmpDate.has(id))
+            disputesByEmpDate.set(id, new Map());
+        const byDate = disputesByEmpDate.get(id);
+        const list = byDate.get(date) ?? [];
+        list.push(disp);
+        byDate.set(date, list);
+    }
+    return disputesByEmpDate;
+}
+function buildHolidayByDate(holidays) {
+    const holidayByDate = new Map();
+    for (const hol of holidays) {
+        const date = normalizeDate(hol.Date);
+        if (!date)
+            continue;
+        const bucket = holidayByDate.get(date) ?? [];
+        bucket.push(hol);
+        holidayByDate.set(date, bucket);
+    }
+    return holidayByDate;
+}
+function buildTemplatesById(templates) {
+    const templatesById = new Map();
+    for (const t of templates) {
+        templatesById.set(String(t["Schedule ID"] ?? "").trim(), t);
+    }
+    return templatesById;
+}
+function buildHistoryByEmp(history) {
+    const historyByEmp = new Map();
+    for (const h of history) {
+        const id = Number(h["Employee ID"]);
+        if (!Number.isFinite(id))
+            continue;
+        const list = historyByEmp.get(id) ?? [];
+        list.push(h);
+        historyByEmp.set(id, list);
+    }
+    return historyByEmp;
+}
+function buildBreaksByEmp(breaks) {
+    const breaksByEmp = new Map();
+    for (const b of breaks) {
+        const id = Number(b["Employee ID"]);
+        if (!Number.isFinite(id))
+            continue;
+        const list = breaksByEmp.get(id) ?? [];
+        list.push(b);
+        breaksByEmp.set(id, list);
+    }
+    return breaksByEmp;
+}
+function buildCompByEmp(compensation) {
+    const compByEmp = new Map();
+    for (const c of compensation) {
+        const id = Number(c["Employee ID"]);
+        if (!Number.isFinite(id))
+            continue;
+        if (!compByEmp.has(id))
+            compByEmp.set(id, []);
+        compByEmp.get(id).push(c);
+    }
+    return compByEmp;
+}
+/**
+ * Enforces a 1.0-hour minimum threshold and rounds eligible overtime (>= 1.0 hr)
+ * up to the nearest 0.5-hour increment (e.g., 0.8 -> 0, 1.0 -> 1.0, 1.2 -> 1.5, 1.6 -> 2.0).
+ */
+exports.normalizePayableOtHours = normalizePayableOtHours; function normalizePayableOtHours(rawHours) {
+    const hrs = Number(rawHours ?? 0);
+    if (!Number.isFinite(hrs) || hrs < 1.0)
+        return 0;
+    return Math.ceil(hrs * 2) / 2;
+}
+function buildOtByEmp(overtime, cutoffStart, cutoffEnd) {
+    const otByEmp = new Map();
+    for (const o of overtime) {
+        const id = Number(o["Employee ID"]);
+        const date = normalizeDate(o.Date);
+        if (!Number.isFinite(id) || !date || date < cutoffStart || date > cutoffEnd)
+            continue;
+        const hrs = normalizePayableOtHours(o.Hours);
+        if (hrs > 0) {
+            otByEmp.set(id, (otByEmp.get(id) ?? 0) + hrs);
+        }
+    }
+    return otByEmp;
+}
+exports.computePayrollEngine = computePayrollEngine; function computePayrollEngine(input) {
+    const { employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd, } = input;
+    setCachedCutoffConfig(settings);
+    const sssRate = getRateSetting(settings, "SSS_Rate", 0.12);
+    const phRate = getRateSetting(settings, "PhilHealth_Rate", 0.05);
+    const piRate = getRateSetting(settings, "PagIBIG_Rate", 0.02);
+    const otMult = getSetting(settings, "OT_Multiplier", 1.25);
+    const regHolidayPrem = getSetting(settings, "Regular_Holiday_Rate", 1.0);
+    const specHolidayPrem = getSetting(settings, "Special_Holiday_Rate", 0.3);
+    const isFirstCutoff = cutoffKey.endsWith("-01");
+    const templatesById = buildTemplatesById(templates);
+    const historyByEmp = buildHistoryByEmp(history);
+    const breaksByEmp = buildBreaksByEmp(breaks);
+    const holidayByDate = buildHolidayByDate(holidays);
+    const punchesByEmpDate = buildPunchesByEmpDate(timeEntries, cutoffStart, cutoffEnd);
+    const disputesByEmpDate = buildDisputesByEmpDate(disputes, cutoffStart, cutoffEnd);
+    const compByEmp = buildCompByEmp(compensation);
+    const otByEmp = buildOtByEmp(overtime, cutoffStart, cutoffEnd);
+    const active = employees.filter((e) => String(e.Status ?? "").trim() === "Active");
+    const rows = [];
+    for (const emp of active) {
+        const id = Number(emp["Employee ID"]);
+        const comps = compByEmp.get(id) ?? [];
+        let monthlyBasic = 0;
+        let semiMonthlyBasic = 0;
+        let dailyBasic = 0;
+        let periodAllowances = 0;
+        let dailyAllowanceRate = 0;
+        let otherDeductions = 0;
+        let dailyDeductionRate = 0;
+        for (const c of comps) {
+            const rawEff = String(c.Effective_Date ?? "").trim();
+            if (rawEff) {
+                const rangeParts = rawEff.split(/\s*[–—]\s*|\s+to\s+/i);
+                if (rangeParts.length === 2) {
+                    const effFrom = normalizeDate(rangeParts[0]);
+                    const effTo = normalizeDate(rangeParts[1]);
+                    if (effFrom && effFrom > cutoffEnd)
+                        continue;
+                    if (effTo && effTo < cutoffStart)
+                        continue;
+                }
+                else {
+                    const effDate = normalizeDate(rawEff);
+                    if (effDate && effDate > cutoffEnd)
+                        continue;
+                }
+            }
+            const amt = Number(c.Amount ?? 0);
+            if (!Number.isFinite(amt) || amt === 0)
+                continue;
+            const desc = String(c.Description ?? "").toLowerCase();
+            const freq = String(c.Frequency ?? "").trim().toLowerCase();
+            const type = normalizeComponentType(c.Type);
+            if (freq.includes("first") && !isFirstCutoff)
+                continue;
+            if (freq.includes("second") && isFirstCutoff)
+                continue;
+            const isPerCutoff = freq === "" ||
+                freq.includes("semi") ||
+                freq.includes("cutoff") ||
+                freq.includes("per pay") ||
+                freq.includes("first") ||
+                freq.includes("second");
+            const periodFactor = isPerCutoff ? 1 : freq.includes("daily") ? 0 : 0.5;
+            if (type === "DEDUCT") {
+                if (freq.includes("daily"))
+                    dailyDeductionRate += amt;
+                else
+                    otherDeductions += amt * periodFactor;
+                continue;
+            }
+            if (desc.includes("basic") || desc.includes("salary")) {
+                const isDailyBasic = freq.includes("daily") || (!freq.includes("semi") && !freq.includes("month") && amt < 3000);
+                if (isDailyBasic)
+                    dailyBasic += amt;
+                else if (isPerCutoff)
+                    semiMonthlyBasic += amt;
+                else
+                    monthlyBasic += amt;
+            }
+            else if (freq.includes("daily")) {
+                dailyAllowanceRate += amt;
+            }
+            else {
+                periodAllowances += amt * periodFactor;
+            }
+        }
+        if (monthlyBasic === 0 && semiMonthlyBasic === 0 && dailyBasic === 0 && comps.length > 0) {
+            let fallbackMonthly = 0;
+            for (const c of comps) {
+                if (normalizeComponentType(c.Type) !== "ADD")
+                    continue;
+                const amt = Number(c.Amount ?? 0);
+                if (!Number.isFinite(amt) || amt === 0)
+                    continue;
+                const freq = String(c.Frequency ?? "").trim().toLowerCase();
+                if (amt < 3000 && !freq.includes("semi") && !freq.includes("month")) {
+                    dailyBasic += amt;
+                }
+                else {
+                    fallbackMonthly += amt;
+                }
+            }
+            monthlyBasic = fallbackMonthly;
+            periodAllowances = 0;
+        }
+        let scheduledDays = 0;
+        let workedDays = 0;
+        let totalPenaltyMins = 0;
+        let holidayFactorTotal = 0;
+        let prevWorked = false;
+        for (let date = cutoffStart; date <= cutoffEnd; date = addDays(date, 1)) {
+            const schedule = resolveScheduleWindow(emp, date, templatesById, historyByEmp);
+            const dayDisputes = disputesByEmpDate.get(id)?.get(date) ?? [];
+            const isLeave = dayDisputes.some((r) => String(r.Remarks ?? "").trim().toUpperCase() === "LEAVE");
+            const correctionRows = dayDisputes.filter((r) => String(r.Remarks ?? "").trim().toUpperCase() === "CORRECTION");
+            const correctionTimes = [];
+            for (const row of correctionRows) {
+                for (let i = 1; i <= SLOT_COUNT; i++) {
+                    const val = row[`Time Entry ${i}`];
+                    if (val !== null && val !== undefined && String(val).trim() !== "") {
+                        correctionTimes.push(String(val));
+                    }
+                }
+            }
+            const rawTimes = punchesByEmpDate.get(id)?.get(date) ?? [];
+            const sourceTimes = correctionTimes.length > 0 ? correctionTimes : rawTimes;
+            const punches = applyAntiSpamFilter(sourceTimes.map(to24h).filter((t) => t.includes(":")).sort()).slice(0, SLOT_COUNT);
+            if (schedule)
+                scheduledDays += 1;
+            const isWorked = isLeave || punches.length > 0;
+            if (isWorked)
+                workedDays += 1;
+            const holidayArr = holidayByDate.get(date);
+            const holiday = holidayArr && holidayArr.length > 0 ? holidayArr[0] : null;
+            const holRule = String(holiday?.Rule ?? "").trim().toLowerCase();
+            const isEarlyDismissal = Boolean(holiday) && (holRule.includes("early dismissal") || holRule.includes("3:30"));
+            if (schedule && !isLeave && punches.length > 0) {
+                const lateMins = Math.max(0, timeToMinutes(punches[0]) - (schedule.startMinutes + schedule.graceMinutes));
+                let undertimeMins = 0;
+                if (!schedule.overnight) {
+                    const effectiveEndMins = isEarlyDismissal
+                        ? Math.min(schedule.endMinutes, 15 * 60 + 30)
+                        : schedule.endMinutes;
+                    undertimeMins = Math.max(0, effectiveEndMins - timeToMinutes(punches[punches.length - 1]));
+                }
+                const customBreak = resolveCustomBreak(id, date, breaksByEmp) ?? {
+                    break1Mins: DEFAULT_BREAK1_MINS,
+                    break2Mins: DEFAULT_BREAK2_MINS,
+                };
+                let overbreakMins = 0;
+                const breakPairs = [
+                    { outIndex: 1, inIndex: 2, allowed: customBreak.break1Mins },
+                    { outIndex: 3, inIndex: 4, allowed: customBreak.break2Mins },
+                ];
+                for (const pair of breakPairs) {
+                    const outPunch = punches[pair.outIndex];
+                    const inPunch = punches[pair.inIndex];
+                    if (outPunch === undefined || inPunch === undefined)
+                        continue;
+                    const over = timeToMinutes(inPunch) - timeToMinutes(outPunch) - pair.allowed;
+                    if (over > 0)
+                        overbreakMins += over;
+                }
+                // Paid break: the scheduled break (break1Mins/break2Mins) counts toward
+                // regular hours/pay and is never deducted. Excess overbreak minutes are
+                // still tracked above for DTR_Audit audit-flag visibility but are NOT
+                // deducted from pay here.
+                totalPenaltyMins += lateMins + undertimeMins;
+            }
+            if (holiday && !isEarlyDismissal) {
+                const holType = String(holiday.Type ?? "").trim().toLowerCase();
+                if (holType.includes("regular")) {
+                    if (punches.length > 0 && !isLeave)
+                        holidayFactorTotal += regHolidayPrem;
+                    else if (prevWorked)
+                        holidayFactorTotal += regHolidayPrem;
+                }
+                else if (holType.includes("special") && punches.length > 0 && !isLeave) {
+                    holidayFactorTotal += specHolidayPrem;
+                }
+            }
+            prevWorked = isWorked;
+        }
+        const fullCutoffBasic = semiMonthlyBasic > 0
+            ? semiMonthlyBasic
+            : monthlyBasic > 0
+                ? monthlyBasic / 2
+                : dailyBasic * scheduledDays;
+        const effectiveDailyRate = dailyBasic > 0
+            ? dailyBasic
+            : monthlyBasic > 0
+                ? monthlyBasic / STANDARD_WORK_DAYS_PER_MONTH
+                : scheduledDays > 0
+                    ? fullCutoffBasic / scheduledDays
+                    : 0;
+        const attendanceRatio = scheduledDays > 0 ? Math.min(1, workedDays / scheduledDays) : workedDays > 0 ? 1 : 0;
+        const basic = round2(dailyBasic > 0 ? dailyBasic * workedDays : fullCutoffBasic * attendanceRatio);
+        const hourlyRate = effectiveDailyRate / 8;
+        const otHours = otByEmp.get(id) ?? 0;
+        const otPay = round2(otHours * hourlyRate * otMult);
+        const holidayPay = round2(holidayFactorTotal * effectiveDailyRate);
+        const holidayOt = round2(holidayPay + otPay);
+        const allowances = round2(periodAllowances + dailyAllowanceRate * workedDays);
+        const gross = round2(basic + holidayOt + allowances);
+        const statutoryFlags = input.statutoryFlags;
+        const includeSSS = statutoryFlags ? statutoryFlags.includeSSS : true;
+        const includePhilHealth = statutoryFlags ? statutoryFlags.includePhilHealth : true;
+        const includePagIBIG = statutoryFlags ? statutoryFlags.includePagIBIG : true;
+        const sss = includeSSS ? round2(basic * sssRate) : 0;
+        const philhealth = includePhilHealth ? round2(basic * phRate) : 0;
+        const pagibig = includePagIBIG ? round2(basic * piRate) : 0;
+        const statutory = round2(sss + philhealth + pagibig);
+        const dtrMinuteDeduction = round2(totalPenaltyMins * (hourlyRate / 60));
+        const roundedOtherDed = round2(otherDeductions + dailyDeductionRate * workedDays);
+        const dtrDeduction = round2(dtrMinuteDeduction + roundedOtherDed);
+        const totalDeductions = round2(statutory + dtrDeduction);
+        const net = round2(gross - totalDeductions);
+        rows.push({
+            employeeId: id,
+            name: formatEmployeeName(emp.Name) || String(id),
+            days: workedDays,
+            scheduledDays,
+            basic,
+            holidayPay,
+            otPay,
+            holidayOt,
+            allowances,
+            gross,
+            sss,
+            philhealth,
+            pagibig,
+            statutory,
+            dtrMinuteDeduction,
+            otherDeductions: roundedOtherDed,
+            dtrDeduction,
+            totalDeductions,
+            net,
+            basicDaily: dailyBasic > 0 ? dailyBasic : effectiveDailyRate,
+        });
+    }
+    return rows;
+}
+exports.computeCutoffTotals = computeCutoffTotals; function computeCutoffTotals(rows) {
+    let gross = 0;
+    let statTotal = 0;
+    let dtrTotal = 0;
+    let deductions = 0;
+    let net = 0;
+    let daysPresent = 0;
+    let basic = 0;
+    let holiday = 0;
+    let ot = 0;
+    let allowances = 0;
+    let late = 0;
+    let otherDeductions = 0;
+    for (const r of rows) {
+        gross += r.basic + r.holidayOt + r.allowances;
+        statTotal += r.statutory;
+        dtrTotal += r.dtrDeduction;
+        deductions += r.statutory + r.dtrDeduction;
+        net += r.net;
+        daysPresent += r.days;
+        basic += r.basic;
+        holiday += r.holidayPay;
+        ot += r.otPay;
+        allowances += r.allowances;
+        late += r.dtrMinuteDeduction;
+        otherDeductions += r.otherDeductions;
+    }
+    return {
+        gross: round2(gross),
+        net: round2(net),
+        basic: round2(basic),
+        holiday: round2(holiday),
+        ot: round2(ot),
+        allowances: round2(allowances),
+        late: round2(late),
+        statutory: round2(statTotal),
+        otherDeductions: round2(otherDeductions),
+        daysPresent,
+    };
+}
+
+};
+mods["Header/Header.js"] = function(require, module, exports) {
+const { getSession } = require("shared/auth.js");
+const { getCurrentCutoffKey, getCutoffLabel, previousCutoffKey } = require("shared/payrollEngine.js");
+(() => {
+    const PERIOD_STORAGE_KEY = "ejdi_period";
+    const FALLBACK_HEADER_HTML = `
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="menu-toggle"
+          id="menuToggle"
+          aria-label="Toggle navigation"
+          aria-expanded="false"
+        >
+          Menu
+        </button>
+        <div class="topbar-heading">
+          <span class="eyebrow" id="headerEyebrow">EJDalanon Incorporated</span>
+          <h1 class="page-title" id="headerTitle">Payroll Dashboard</h1>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="period-control" id="periodControl">
+          <label for="periodSelect" class="sr-only">Select Pay Period</label>
+          <select id="periodSelect" class="period-select">
+            <option value="2026-12-01">Dec 1 – 15, 2026</option>
+          </select>
+        </div>
+        <div class="session-info" id="sessionInfo">
+          <span class="session-user" id="sessionUser"></span>
+          <span class="role-badge" id="roleBadge"></span>
+        </div>
+      </div>
+    </header>
+  `;
+    /**
+     * Reads the persisted pay cutoff value from sessionStorage.
+     */
+    function resolveSavedPeriod() {
+        try {
+            return sessionStorage.getItem(PERIOD_STORAGE_KEY) || "";
+        }
+        catch {
+            return "";
+        }
+    }
+    /**
+     * Rebuilds the period select with the most recent 12 semi-monthly cutoffs using cutoff keys as values.
+     */
+    function populatePeriodOptions(periodSelect) {
+        const keys = [];
+        let key = getCurrentCutoffKey();
+        for (let i = 0; i < 12; i++) {
+            keys.push(key);
+            key = previousCutoffKey(key);
+        }
+        periodSelect.innerHTML = "";
+        for (const cutoff of keys) {
+            const option = document.createElement("option");
+            option.value = cutoff;
+            option.textContent = getCutoffLabel(cutoff);
+            periodSelect.appendChild(option);
+        }
+    }
+    /**
+     * Hydrates header titles, restores synced cutoff and role state, and binds event dispatchers.
+     */
+    function initHeader(container) {
+        const eyebrow = container.dataset.eyebrow || "EJDalanon Incorporated";
+        const title = container.dataset.title || "Payroll Dashboard";
+        const showPeriod = container.dataset.showPeriod !== "false";
+        const session = getSession();
+        const activeRole = session?.permission ?? "HR";
+        const eyebrowEl = container.querySelector("#headerEyebrow");
+        const titleEl = container.querySelector("#headerTitle");
+        const periodControl = container.querySelector("#periodControl");
+        const periodSelect = container.querySelector("#periodSelect");
+        if (eyebrowEl)
+            eyebrowEl.textContent = eyebrow;
+        if (titleEl)
+            titleEl.textContent = title;
+        if (periodControl)
+            periodControl.hidden = !showPeriod;
+        const sessionUserEl = container.querySelector("#sessionUser");
+        const roleBadgeEl = container.querySelector("#roleBadge");
+        if (sessionUserEl) {
+            if (!session) {
+                sessionUserEl.textContent = "Not signed in";
+            }
+            else {
+                const name = session.user || session.email || session.name || "Signed in user";
+                const role = session.role || "User";
+                sessionUserEl.textContent = `${name} · ${role}`;
+            }
+        }
+        if (roleBadgeEl) {
+            roleBadgeEl.textContent = activeRole;
+            roleBadgeEl.hidden = !session;
+        }
+        if (periodSelect) {
+            populatePeriodOptions(periodSelect);
+            const savedPeriod = resolveSavedPeriod();
+            if (savedPeriod && Array.from(periodSelect.options).some((opt) => opt.value === savedPeriod)) {
+                periodSelect.value = savedPeriod;
+            }
+            document.addEventListener("cutoffconfigchange", () => {
+                const currentVal = periodSelect.value;
+                populatePeriodOptions(periodSelect);
+                if (currentVal && Array.from(periodSelect.options).some((opt) => opt.value === currentVal)) {
+                    periodSelect.value = currentVal;
+                }
+            });
+            if (showPeriod) {
+                periodSelect.addEventListener("change", () => {
+                    try {
+                        sessionStorage.setItem(PERIOD_STORAGE_KEY, periodSelect.value);
+                    }
+                    catch {
+                        document.dispatchEvent(new CustomEvent("periodchange", {
+                            detail: { period: periodSelect.value },
+                        }));
+                        return;
+                    }
+                    document.dispatchEvent(new CustomEvent("periodchange", {
+                        detail: { period: periodSelect.value },
+                    }));
+                });
+                document.dispatchEvent(new CustomEvent("headerready", {
+                    detail: { period: periodSelect.value, role: activeRole },
+                }));
+            }
+        }
+    }
+    /**
+     * Loads Header.html from basePath with an inline fallback for file:// or offline usage.
+     */
+    function mountHeader() {
+        const container = document.getElementById("header-container");
+        if (!container)
+            return;
+        const basePath = (container.dataset.basePath || "../..").replace(/\/+$/, "");
+        const headerUrl = `${basePath}/Header/Header.html`;
+        if (window.location.protocol === "file:" ||
+            Boolean(window.__GAS_APP_URL__)) {
+            container.innerHTML = FALLBACK_HEADER_HTML;
+            initHeader(container);
+            return;
+        }
+        fetch(headerUrl)
+            .then((response) => {
+            if (!response.ok) {
+                throw new Error("Failed to load Header.html");
+            }
+            return response.text();
+        })
+            .then((html) => {
+            container.innerHTML = html;
+            initHeader(container);
+        })
+            .catch(() => {
+            container.innerHTML = FALLBACK_HEADER_HTML;
+            initHeader(container);
+        });
+    }
+    mountHeader();
+})();
+
+};
+mods["shared/store.js"] = function(require, module, exports) {
+const { fetchSheetTable, postSheetMutation } = require("shared/sheetsApi.js");
+const { normalizeTimestamp } = require("shared/dateUtils.js");
+const { logoutAndRedirect, getSession } = require("shared/auth.js");
+const DB_NAME = "ejdi_payroll_cache_db";
+const STORE_NAME = "tables";
+/**
+ * Client-side cache and Google Sheets synchronization store backed by an
+ * in-memory Map and IndexedDB for persistent, quota-safe storage.
+ */
+class PayrollStoreManager {
+    constructor() {
+        this.memoryCache = new Map();
+        this.pendingTimestamps = null;
+        this.pendingFetches = new Map();
+    }
+    openIndexedDB() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, 1);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => resolve(request.result);
+            request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains(STORE_NAME)) {
+                    db.createObjectStore(STORE_NAME, { keyPath: "table" });
+                }
+            };
+        });
+    }
+    async readFromIndexedDB(tableName) {
+        try {
+            const db = await this.openIndexedDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readonly");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.get(tableName);
+                req.onsuccess = () => {
+                    const result = req.result;
+                    resolve(result ?? null);
+                };
+                req.onerror = () => reject(req.error);
+            });
+        }
+        catch {
+            return null;
+        }
+    }
+    async writeToIndexedDB(tableName, entry) {
+        try {
+            const db = await this.openIndexedDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.put({ table: tableName, ...entry });
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+        catch {
+            /* Ignore IndexedDB write failures in restricted contexts */
+        }
+    }
+    async deleteFromIndexedDB(tableName) {
+        try {
+            const db = await this.openIndexedDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, "readwrite");
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.delete(tableName);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+        catch {
+            /* Ignore IndexedDB delete failures in restricted contexts */
+        }
+    }
+    async fetchRemoteTimestamps() {
+        if (this.pendingTimestamps) {
+            return this.pendingTimestamps;
+        }
+        this.pendingTimestamps = (async () => {
+            try {
+                const rows = await fetchSheetTable("Updates");
+                const timestamps = new Map();
+                for (const row of rows) {
+                    if (row.Table) {
+                        timestamps.set(String(row.Table).trim(), String(row.TimeStamp ?? "").trim());
+                    }
+                }
+                return timestamps;
+            }
+            finally {
+                this.pendingTimestamps = null;
+            }
+        })();
+        return this.pendingTimestamps;
+    }
+    saveToCache(tableName, rows, timestamp) {
+        const entry = { timestamp, rows };
+        this.memoryCache.set(tableName, entry);
+        void this.writeToIndexedDB(tableName, entry);
+    }
+    async getTable(tableName, options = {}) {
+        const { forceRefresh = false, onRevalidated } = options;
+        if (!forceRefresh) {
+            const cached = this.memoryCache.get(tableName) ?? (await this.readFromIndexedDB(tableName));
+            if (cached) {
+                this.memoryCache.set(tableName, cached);
+                void this.revalidateInBackground(tableName, cached.timestamp, onRevalidated);
+                return cached.rows;
+            }
+        }
+        const existingPromise = this.pendingFetches.get(tableName);
+        if (existingPromise) {
+            return existingPromise;
+        }
+        const request = (async () => {
+            try {
+                const rows = await fetchSheetTable(tableName);
+                const timestamps = await this.fetchRemoteTimestamps();
+                const remoteTs = timestamps.get(tableName) ?? normalizeTimestamp(new Date());
+                this.saveToCache(tableName, rows, remoteTs);
+                return rows;
+            }
+            finally {
+                this.pendingFetches.delete(tableName);
+            }
+        })();
+        this.pendingFetches.set(tableName, request);
+        return request;
+    }
+    async revalidateInBackground(tableName, cachedTimestamp, onRevalidated) {
+        try {
+            const timestamps = await this.fetchRemoteTimestamps();
+            const remoteTs = timestamps.get(tableName);
+            if (remoteTs && remoteTs !== cachedTimestamp) {
+                const freshRows = await fetchSheetTable(tableName);
+                this.saveToCache(tableName, freshRows, remoteTs);
+                onRevalidated?.(freshRows);
+            }
+        }
+        catch {
+            /* Ignore background revalidation failures; cached data remains valid */
+        }
+    }
+    /**
+     * Mutates a Google Sheet tab via Apps Script with the active session token
+     * and invalidates the local cache for that table.
+     */
+    async mutateTable(payload) {
+        const token = (getSession()?.token ?? sessionStorage.getItem("ejdi_token")) || "";
+        try {
+            const result = await postSheetMutation({ ...payload, token });
+            this.invalidateTable(payload.table);
+            return result;
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (msg.includes("UNAUTHORIZED:")) {
+                void logoutAndRedirect();
+            }
+            throw err;
+        }
+    }
+    invalidateTable(tableName) {
+        this.memoryCache.delete(tableName);
+        void this.deleteFromIndexedDB(tableName);
+    }
+}
+const PayrollStore = exports.PayrollStore = new PayrollStoreManager();
+
+};
+mods["shared/tableSort.js"] = function(require, module, exports) {
+function toNumber(value) {
+    if (value == null)
+        return NaN;
+    const cleaned = String(value).replace(/[₱,\s]/g, "");
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : NaN;
+}
+function toDate(value) {
+    if (value == null)
+        return NaN;
+    const parsed = Date.parse(String(value));
+    return Number.isFinite(parsed) ? parsed : NaN;
+}
+function compareValues(a, b, type) {
+    if (type === "number") {
+        const an = toNumber(a);
+        const bn = toNumber(b);
+        const aEmpty = Number.isNaN(an);
+        const bEmpty = Number.isNaN(bn);
+        if (aEmpty && bEmpty)
+            return 0;
+        if (aEmpty)
+            return 1;
+        if (bEmpty)
+            return -1;
+        return an - bn;
+    }
+    if (type === "date") {
+        const ad = toDate(a);
+        const bd = toDate(b);
+        const aEmpty = Number.isNaN(ad);
+        const bEmpty = Number.isNaN(bd);
+        if (aEmpty && bEmpty)
+            return 0;
+        if (aEmpty)
+            return 1;
+        if (bEmpty)
+            return -1;
+        return ad - bd;
+    }
+    const as = String(a ?? "").trim().toLowerCase();
+    const bs = String(b ?? "").trim().toLowerCase();
+    if (as === "" && bs === "")
+        return 0;
+    if (as === "")
+        return 1;
+    if (bs === "")
+        return -1;
+    return as.localeCompare(bs, undefined, { numeric: true, sensitivity: "base" });
+}
+exports.sortRows = sortRows; function sortRows(rows, key, direction, type = "string") {
+    const getValue = typeof key === "function" ? key : (row) => row[key];
+    const sorted = [...rows].sort((a, b) => {
+        const cmp = compareValues(getValue(a), getValue(b), type);
+        return direction === "asc" ? cmp : -cmp;
+    });
+    return sorted;
+}
+exports.bindSortableHeaders = bindSortableHeaders; function bindSortableHeaders(tableEl, onSort) {
+    const headers = tableEl.querySelectorAll("th[data-sort-key]");
+    let activeKey = "";
+    let activeDir = "asc";
+    headers.forEach((th) => {
+        th.setAttribute("tabindex", "0");
+        th.setAttribute("role", "columnheader");
+        th.setAttribute("aria-sort", "none");
+        const updateIndicator = () => {
+            headers.forEach((h) => {
+                if (h !== th) {
+                    h.setAttribute("aria-sort", "none");
+                    const ind = h.querySelector(".sort-indicator");
+                    if (ind)
+                        ind.textContent = "⇅";
+                }
+            });
+            th.setAttribute("aria-sort", activeDir === "asc" ? "ascending" : "descending");
+            const ind = th.querySelector(".sort-indicator");
+            if (ind)
+                ind.textContent = activeDir === "asc" ? "▲" : "▼";
+        };
+        const handleSort = () => {
+            const key = th.dataset.sortKey || "";
+            if (activeKey === key) {
+                activeDir = activeDir === "asc" ? "desc" : "asc";
+            }
+            else {
+                activeKey = key;
+                activeDir = "asc";
+            }
+            updateIndicator();
+            onSort(activeKey, activeDir);
+        };
+        th.addEventListener("click", handleSort);
+        th.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                handleSort();
+            }
+        });
+    });
+}
+
+};
+mods["shared/theme.js"] = function(require, module, exports) {
+exports.initTheme = initTheme; function initTheme() {
+    const stored = localStorage.getItem("ejdi_theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const theme = stored === "dark" || stored === "light" ? stored : prefersDark ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", theme);
+    mountThemeToggle();
+    syncThemeToggle(theme);
+}
+exports.toggleTheme = toggleTheme; function toggleTheme() {
+    const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem("ejdi_theme", next);
+    syncThemeToggle(next);
+}
+exports.getActiveTheme = getActiveTheme; function getActiveTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+function syncThemeToggle(theme) {
+    const btn = document.getElementById("ejdi-global-theme-toggle");
+    if (btn) {
+        btn.textContent = theme === "dark" ? "LIGHT MODE" : "DARK MODE";
+        btn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+    }
+}
+function injectToggleStyle() {
+    if (document.getElementById("ejdi-theme-toggle-style"))
+        return;
+    const style = document.createElement("style");
+    style.id = "ejdi-theme-toggle-style";
+    style.textContent = "@media print { #ejdi-global-theme-toggle { display: none !important; } }";
+    document.head.appendChild(style);
+}
+function createFixed() {
+    if (document.getElementById("ejdi-global-theme-toggle"))
+        return;
+    const btn = document.createElement("button");
+    btn.id = "ejdi-global-theme-toggle";
+    btn.type = "button";
+    btn.setAttribute("data-theme-toggle", "");
+    btn.style.position = "fixed";
+    btn.style.top = "16px";
+    btn.style.right = "16px";
+    btn.style.zIndex = "9999";
+    btn.style.background = "var(--accent-fill, #0a0a0a)";
+    btn.style.color = "var(--accent-text, #ffffff)";
+    btn.style.border = "1px solid var(--border-strong, #0a0a0a)";
+    btn.style.padding = "8px 14px";
+    btn.style.fontSize = "11px";
+    btn.style.fontWeight = "700";
+    btn.style.letterSpacing = "0.08em";
+    btn.style.textTransform = "uppercase";
+    btn.style.cursor = "pointer";
+    document.body.appendChild(btn);
+    syncThemeToggle(getActiveTheme());
+}
+let themeToggleDelegationBound = false;
+let sidebarSyncBound = false;
+function mountThemeToggle() {
+    injectToggleStyle();
+    if (!themeToggleDelegationBound) {
+        themeToggleDelegationBound = true;
+        document.addEventListener("click", (event) => {
+            const target = event.target;
+            if (target && target.closest("[data-theme-toggle]")) {
+                toggleTheme();
+            }
+        });
+    }
+    if (!sidebarSyncBound) {
+        sidebarSyncBound = true;
+        document.addEventListener("ejdi:sidebar-mounted", () => {
+            syncThemeToggle(getActiveTheme());
+        });
+    }
+    const existing = document.getElementById("ejdi-global-theme-toggle");
+    if (existing) {
+        syncThemeToggle(getActiveTheme());
+        return;
+    }
+    if (document.getElementById("sidebar-container")) {
+        return;
+    }
+    if (document.body) {
+        createFixed();
+    }
+    else {
+        document.addEventListener("DOMContentLoaded", createFixed, { once: true });
+    }
+}
+const stored = localStorage.getItem("ejdi_theme");
+const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+const initial = stored === "dark" || stored === "light" ? stored : prefersDark ? "dark" : "light";
+document.documentElement.setAttribute("data-theme", initial);
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => mountThemeToggle(), { once: true });
+}
+else {
+    mountThemeToggle();
+}
+
+};
+mods["Modules/Attendance_DTR/biometricsSync.js"] = function(require, module, exports) {
+const { PayrollStore } = require("shared/store.js");
+/**
+ * Isolated placeholder hook invoked by the backend supervisor to fetch raw punches
+ * from the biometrics machine since the given timestamp.
+ */
+exports.fetchFromBiometricsMachine = fetchFromBiometricsMachine; async function fetchFromBiometricsMachine(lastSyncTimestamp) {
+    void lastSyncTimestamp;
+    return [];
+}
+/**
+ * Deduplicates incoming punches against Time_Entries.ID and updates PayrollStore.
+ */
+exports.runBiometricsSync = runBiometricsSync; async function runBiometricsSync() {
+    const existing = await PayrollStore.getTable("Time_Entries");
+    const existingIds = new Set(existing.map((row) => String(row.ID)));
+    const lastSync = existing.length ? existing[existing.length - 1]["Time Entry"] : undefined;
+    const incoming = await fetchFromBiometricsMachine(lastSync);
+    const newPunches = incoming.filter((punch) => !existingIds.has(String(punch.ID)));
+    if (newPunches.length === 0) {
+        return;
+    }
+    const merged = [...existing, ...newPunches];
+    await PayrollStore.mutateTable({
+        action: "replaceTable",
+        table: "Time_Entries",
+        rows: merged,
+        updatedBy: "Biometrics_Sync",
+    });
+}
+
+};
+mods["Modules/Attendance_DTR/Attendance_DTR.js"] = function(require, module, exports) {
+const { PayrollStore } = require("shared/store.js");
+const { requireAuth, getActorLabel } = require("shared/auth.js");
+const { sortRows, bindSortableHeaders } = require("shared/tableSort.js");
+const { normalizeDate, normalizeTime24, normalizeTimestamp, formatEmployeeName } = require("shared/dateUtils.js");
+const { getCutoffKey, getCutoffLabel } = require("shared/payrollEngine.js");
+const { initTheme } = require("shared/theme.js");
+const { runBiometricsSync } = require("Modules/Attendance_DTR/biometricsSync.js");
+const SLOT_COUNT = 6;
+/**
+ * Standard workday slot expectations: 8:00 AM time in, lunch out 12:00 PM and in 1:00 PM,
+ * afternoon break out 3:00 PM and in 3:20 PM, time out 5:00 PM.
+ */
+const SLOT_EXPECTED_TIMES = ["8:00 AM", "12:00 PM", "1:00 PM", "3:00 PM", "3:20 PM", "5:00 PM"];
+const ANTI_SPAM_MINUTES = 10;
+const PERIOD_STORAGE_KEY = "ejdi_period";
+const ROLE_STORAGE_KEY = "ejdi_preview_role";
+/**
+ * Escapes HTML special characters before rendering values into table markup.
+ */
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+/**
+ * Reads the active preview role from sessionStorage, defaulting to FINANCE.
+ */
+function getActiveRole() {
+    try {
+        const raw = (sessionStorage.getItem(ROLE_STORAGE_KEY) || "FINANCE").toUpperCase();
+        return raw === "HR" ? "HR" : "FINANCE";
+    }
+    catch {
+        return "FINANCE";
+    }
+}
+/**
+ * Returns the active user identifier for Updates sheet audit stamps.
+ */
+function getUpdatedBy() {
+    return getActorLabel();
+}
+/**
+ * Builds the composite Time_Entries primary key (EmployeeID + MMDDYYYY).
+ */
+function buildCompositePunchId(employeeId, dateStr) {
+    const clean = normalizeDate(dateStr);
+    if (clean.length < 10)
+        return `${employeeId}-RAW`;
+    const [y, m, d] = clean.split("-");
+    return `${employeeId}${m}${d}${y}`;
+}
+/**
+ * Converts an HH:mm:ss time string into total minutes since midnight.
+ */
+function timeToMinutes(time) {
+    const parts = time.split(":");
+    return Number(parts[0]) * 60 + Number(parts[1]);
+}
+/**
+ * Converts a 24-hour or 12-hour time string into civilian 12-hour clock format (h:mm AM/PM).
+ */
+function formatTime12h(value) {
+    const text = String(value ?? "");
+    const periodMatch = text.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)/i);
+    if (periodMatch) {
+        return `${Number(periodMatch[1])}:${periodMatch[2]} ${periodMatch[4].toUpperCase()}`;
+    }
+    const match = text.match(/(\d{1,2}):(\d{2})/);
+    if (!match)
+        return text;
+    let hours = Number(match[1]);
+    const suffix = hours >= 12 ? "PM" : "AM";
+    hours = hours % 12 || 12;
+    return `${hours}:${match[2]} ${suffix}`;
+}
+/**
+ * Formats a full date-time stamp for display with a normalized date and 12-hour civilian time.
+ */
+function formatDateTime12h(value) {
+    const normalized = normalizeTimestamp(String(value ?? ""));
+    if (!normalized)
+        return String(value ?? "");
+    const parts = normalized.split(" ");
+    return parts[1] ? `${parts[0]} ${formatTime12h(parts[1])}` : parts[0];
+}
+/**
+ * Removes consecutive punches that occur within the anti-spam window of the
+ * previously kept punch, returning chronologically ordered valid punches.
+ */
+function applyAntiSpamFilter(punches) {
+    const filtered = [];
+    let lastMinutes = null;
+    for (const punch of punches) {
+        const normalized = normalizeTime24(punch);
+        if (!normalized.includes(":"))
+            continue;
+        const minutes = timeToMinutes(normalized);
+        if (!Number.isFinite(minutes))
+            continue;
+        if (lastMinutes !== null && minutes - lastMinutes < ANTI_SPAM_MINUTES) {
+            continue;
+        }
+        filtered.push(normalized);
+        lastMinutes = minutes;
+    }
+    return filtered;
+}
+/**
+ * Groups raw punches by employee and date, applies the anti-spam filter, and
+ * maps valid punches into the 6 daily DTR slots.
+ */
+function pivotTimeEntries(entries, employees) {
+    const nameById = new Map();
+    for (const emp of employees) {
+        nameById.set(Number(emp["Employee ID"]), formatEmployeeName(emp.Name));
+    }
+    const grouped = new Map();
+    for (const entry of entries) {
+        const empId = Number(entry["Employee ID"]);
+        const date = normalizeDate(entry["Time Entry"]);
+        if (!Number.isFinite(empId) || !date)
+            continue;
+        const key = `${empId}|${date}`;
+        const bucket = grouped.get(key) ?? [];
+        bucket.push(entry);
+        grouped.set(key, bucket);
+    }
+    const rows = [];
+    for (const [key, group] of grouped) {
+        const [employeeIdStr, date] = key.split("|");
+        const employeeId = Number(employeeIdStr);
+        const name = nameById.get(employeeId) ?? String(group[0]?.name || employeeId);
+        const times = group
+            .map((entry) => normalizeTimestamp(entry["Time Entry"]))
+            .filter(Boolean)
+            .sort();
+        const filtered = applyAntiSpamFilter(times);
+        const slots = [null, null, null, null, null, null];
+        for (let i = 0; i < Math.min(filtered.length, SLOT_COUNT); i++) {
+            slots[i] = filtered[i];
+        }
+        const isIncomplete = filtered.length === 0 || filtered.length % 2 !== 0;
+        const state = isIncomplete ? "Incomplete" : "Complete";
+        rows.push({
+            employeeId,
+            name,
+            date,
+            t1: slots[0] ?? "",
+            t2: slots[1] ?? "",
+            t3: slots[2] ?? "",
+            t4: slots[3] ?? "",
+            t5: slots[4] ?? "",
+            t6: slots[5] ?? "",
+            slots,
+            state,
+        });
+    }
+    rows.sort((a, b) => a.date.localeCompare(b.date) || a.employeeId - b.employeeId);
+    return rows;
+}
+/**
+ * Parses uploaded CSV text into normalized RawTimeEntryRow records.
+ */
+function parseCsvTimeEntries(csvText, employees) {
+    const nameById = new Map();
+    for (const emp of employees) {
+        nameById.set(Number(emp["Employee ID"]), formatEmployeeName(emp.Name));
+    }
+    const lines = csvText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+    if (lines.length === 0)
+        return [];
+    const parsed = [];
+    const startIdx = /employee|id/i.test(lines[0]) ? 1 : 0;
+    for (let i = startIdx; i < lines.length; i++) {
+        const cols = lines[i].split(",").map((c) => c.replace(/^["']|["']$/g, "").trim());
+        if (cols.length < 2)
+            continue;
+        const empId = Number(cols[0]);
+        if (!Number.isFinite(empId))
+            continue;
+        let rawStamp = "";
+        if (cols.length >= 3 && /\d{1,2}:\d{2}/.test(cols[2])) {
+            const datePart = normalizeDate(cols[1]);
+            const timePart = normalizeTime24(cols[2]);
+            rawStamp = datePart && timePart ? `${datePart} ${timePart}` : `${cols[1]} ${cols[2]}`;
+        }
+        else {
+            rawStamp = cols[1];
+        }
+        const cleanDate = normalizeDate(rawStamp);
+        const cleanTime = normalizeTime24(rawStamp);
+        if (!cleanDate || !cleanTime.includes(":"))
+            continue;
+        parsed.push({
+            ID: buildCompositePunchId(empId, cleanDate),
+            "Employee ID": empId,
+            name: nameById.get(empId) ?? `Employee #${empId}`,
+            "Time Entry": `${cleanDate} ${cleanTime}`,
+        });
+    }
+    return parsed;
+}
+/**
+ * Initializes the Stage 2 Attendance & DTR module backed by live Google Sheets Time_Entries.
+ */
+async function initAttendanceDtr() {
+    const notice = document.getElementById("attendanceNotice");
+    const roleBadge = document.getElementById("attendanceRoleBadge");
+    const searchInput = document.getElementById("dtrSearch");
+    const rawSearchInput = document.getElementById("rawSearch");
+    const stateFilter = document.getElementById("dtrStateFilter");
+    const dateSelect = document.getElementById("dtrDateSelect");
+    const pivotedPageSizeSelect = document.getElementById("pivotedPageSize");
+    const pivotedPageInfo = document.getElementById("pivotedPageInfo");
+    const pivotedPageNum = document.getElementById("pivotedPageNum");
+    const pivotedFirstBtn = document.getElementById("pivotedFirstBtn");
+    const pivotedPrevBtn = document.getElementById("pivotedPrevBtn");
+    const pivotedNextBtn = document.getElementById("pivotedNextBtn");
+    const pivotedLastBtn = document.getElementById("pivotedLastBtn");
+    const rawPageSizeSelect = document.getElementById("rawPageSize");
+    const rawPageInfo = document.getElementById("rawPageInfo");
+    const rawPageNum = document.getElementById("rawPageNum");
+    const rawFirstBtn = document.getElementById("rawFirstBtn");
+    const rawPrevBtn = document.getElementById("rawPrevBtn");
+    const rawNextBtn = document.getElementById("rawNextBtn");
+    const rawLastBtn = document.getElementById("rawLastBtn");
+    const modalBackdrop = document.getElementById("attendanceModalBackdrop");
+    const modalTitle = document.getElementById("attendanceModalTitle");
+    const modalForm = document.getElementById("attendanceModalForm");
+    const modalClose = document.getElementById("attendanceModalClose");
+    let entries = [];
+    let employees = [];
+    let allPivotedRows = [];
+    let activeCutoff = "";
+    let lastSyncSource = "Google_Sheets";
+    let pivotSortKey = "date";
+    let pivotSortDir = "asc";
+    let pivotedPage = 1;
+    let pivotedPageSize = 25;
+    let pivotedTotalPages = 1;
+    let rawSortKey = "Time Entry";
+    let rawSortDir = "asc";
+    let rawPage = 1;
+    let rawPageSize = 25;
+    let rawTotalPages = 1;
+    const setNotice = (message) => {
+        if (notice)
+            notice.textContent = message;
+    };
+    /**
+     * Opens the reusable monochrome modal dialog with async submit support.
+     */
+    const openModal = (title, bodyHtml, onSubmit) => {
+        if (!modalBackdrop || !modalTitle || !modalForm)
+            return;
+        if (getActiveRole() === "HR") {
+            setNotice("HR role is read-only. Switch to FINANCE in the top bar to log or upload punches.");
+            return;
+        }
+        modalTitle.textContent = title;
+        modalForm.innerHTML = bodyHtml;
+        modalBackdrop.hidden = false;
+        modalForm.onsubmit = async (event) => {
+            event.preventDefault();
+            const submitBtn = modalForm.querySelector('button[type="submit"]');
+            const originalText = submitBtn?.textContent || "Save";
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = "Saving...";
+            }
+            try {
+                const formData = new FormData(modalForm);
+                await onSubmit(formData);
+                modalBackdrop.hidden = true;
+            }
+            catch (err) {
+                setNotice(`Write failed: ${err instanceof Error ? err.message : String(err)}`);
+            }
+            finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText;
+                }
+            }
+        };
+    };
+    const closeModal = () => {
+        if (modalBackdrop)
+            modalBackdrop.hidden = true;
+    };
+    modalClose?.addEventListener("click", closeModal);
+    modalBackdrop?.addEventListener("click", (event) => {
+        if (event.target === modalBackdrop)
+            closeModal();
+    });
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && modalBackdrop && !modalBackdrop.hidden) {
+            closeModal();
+        }
+    });
+    /**
+     * Enforces FINANCE vs HR role permissions on Stage 2 write buttons.
+     */
+    const applyRolePermissions = () => {
+        const isHr = getActiveRole() === "HR";
+        if (roleBadge) {
+            roleBadge.textContent = isHr ? "HR · READ-ONLY" : "FINANCE";
+        }
+        document
+            .querySelectorAll('[data-action="log-punch"], [data-action="upload-csv"], [data-action="sync-biometrics"]')
+            .forEach((btn) => {
+            btn.disabled = isHr;
+            btn.title = isHr ? "Read-only in HR preview mode" : "";
+        });
+    };
+    /**
+     * Rebuilds pivoted DTR rows and updates the sync source badge from live sheet data.
+     */
+    const rebuildPivotState = () => {
+        allPivotedRows = pivotTimeEntries(entries, employees);
+        const sourceEl = document.getElementById("lastSyncSourceValue");
+        if (sourceEl) {
+            sourceEl.textContent = lastSyncSource;
+        }
+    };
+    /**
+     * Synchronizes the header period selector with available cutoffs, defaulting to All Cutoffs.
+     */
+    const syncCutoffSelector = () => {
+        const cutoffSet = new Set();
+        for (const entry of entries) {
+            const key = getCutoffKey(normalizeDate(entry["Time Entry"]));
+            if (key)
+                cutoffSet.add(key);
+        }
+        const now = new Date();
+        const curMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        const cutoffs = Array.from(new Set([...cutoffSet, `${curMonth}-01`, `${curMonth}-16`])).sort().reverse();
+        const periodSelect = document.getElementById("periodSelect");
+        if (periodSelect && cutoffs.length > 0) {
+            periodSelect.innerHTML = [
+                `<option value="">All Cutoffs</option>`,
+                ...cutoffs.map((c) => `<option value="${c}">${getCutoffLabel(c)}</option>`),
+            ].join("");
+            periodSelect.value = activeCutoff;
+            if (periodSelect.dataset.stage2Bound !== "true") {
+                periodSelect.dataset.stage2Bound = "true";
+                periodSelect.addEventListener("change", () => {
+                    activeCutoff = periodSelect.value;
+                    pivotedPage = 1;
+                    rawPage = 1;
+                    try {
+                        sessionStorage.setItem(PERIOD_STORAGE_KEY, activeCutoff);
+                    }
+                    catch {
+                        populateDateFilter();
+                        renderAll();
+                        return;
+                    }
+                    populateDateFilter();
+                    renderAll();
+                });
+            }
+        }
+    };
+    /**
+     * Populates the work-date dropdown filter for the active cutoff.
+     */
+    const populateDateFilter = () => {
+        if (!dateSelect)
+            return;
+        const cutoffRows = allPivotedRows.filter((r) => !activeCutoff || getCutoffKey(r.date) === activeCutoff);
+        const dates = Array.from(new Set(cutoffRows.map((r) => r.date))).sort();
+        const prevValue = dateSelect.value;
+        dateSelect.innerHTML = [
+            `<option value="ALL">All Dates (${dates.length} days)</option>`,
+            ...dates.map((d) => `<option value="${d}">${d}</option>`),
+        ].join("");
+        if (prevValue !== "ALL" && dates.includes(prevValue)) {
+            dateSelect.value = prevValue;
+        }
+        else {
+            dateSelect.value = "ALL";
+        }
+    };
+    /**
+     * Formats a single punch slot cell with semantic color coding (Shift vs Break vs Missing).
+     */
+    const renderSlotCell = (value, slotIndex) => {
+        const expected = SLOT_EXPECTED_TIMES[slotIndex] ?? "";
+        if (!value) {
+            return `<td class="mono"><span class="slot-badge slot-missing">—</span><span class="slot-expected">${expected}</span></td>`;
+        }
+        const isBreak = slotIndex >= 1 && slotIndex <= 4;
+        const cls = isBreak ? "slot-badge slot-break" : "slot-badge slot-work";
+        return `<td class="mono"><span class="${cls}" title="Expected ${expected}">${escapeHtml(formatTime12h(value))}</span></td>`;
+    };
+    /**
+     * Updates the pagination footer controls and range readout for a paginated table.
+     */
+    const updatePaginationFooter = (totalItems, page, pageSize, infoEl, numEl, firstBtn, prevBtn, nextBtn, lastBtn) => {
+        const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+        const safePage = Math.min(Math.max(1, page), totalPages);
+        const startIdx = totalItems === 0 ? 0 : (safePage - 1) * pageSize;
+        const endIdx = Math.min(startIdx + pageSize, totalItems);
+        if (infoEl) {
+            infoEl.textContent =
+                totalItems === 0
+                    ? "Showing 0 of 0 records"
+                    : `Showing ${startIdx + 1}–${endIdx} of ${totalItems.toLocaleString()} records`;
+        }
+        if (numEl) {
+            numEl.textContent = `Page ${safePage} of ${totalPages}`;
+        }
+        if (firstBtn)
+            firstBtn.disabled = safePage <= 1;
+        if (prevBtn)
+            prevBtn.disabled = safePage <= 1;
+        if (nextBtn)
+            nextBtn.disabled = safePage >= totalPages;
+        if (lastBtn)
+            lastBtn.disabled = safePage >= totalPages;
+        return { safePage, totalPages, startIdx, endIdx };
+    };
+    /**
+     * Renders the data-sorted, paginated Pivoted Daily DTR table, Raw Time_Entries table, and KPI cards.
+     */
+    const renderAll = () => {
+        const cutoffPivoted = allPivotedRows.filter((r) => !activeCutoff || getCutoffKey(r.date) === activeCutoff);
+        const cutoffRaw = entries.filter((e) => !activeCutoff || getCutoffKey(normalizeDate(e["Time Entry"])) === activeCutoff);
+        const totalEl = document.getElementById("totalEntriesValue");
+        const totalSubEl = document.getElementById("totalEntriesSub");
+        const slotsEl = document.getElementById("slotsPerDayValue");
+        const incompleteEl = document.getElementById("incompleteDaysValue");
+        const tabPivotedBtn = document.getElementById("tabPivotedBtn");
+        const tabRawBtn = document.getElementById("tabRawBtn");
+        if (totalEl)
+            totalEl.textContent = cutoffRaw.length.toLocaleString();
+        if (totalSubEl) {
+            totalSubEl.textContent = `${entries.length.toLocaleString()} total across all cutoffs`;
+        }
+        if (slotsEl)
+            slotsEl.textContent = `${SLOT_COUNT} Slots`;
+        const incompleteCount = cutoffPivoted.filter((r) => r.state === "Incomplete").length;
+        if (incompleteEl)
+            incompleteEl.textContent = String(incompleteCount);
+        if (tabPivotedBtn) {
+            tabPivotedBtn.textContent = `Pivoted Daily DTR (${cutoffPivoted.length})`;
+        }
+        if (tabRawBtn) {
+            tabRawBtn.textContent = `Raw Time_Entries (${cutoffRaw.length.toLocaleString()})`;
+        }
+        const tbody = document.getElementById("pivotedDtrBody");
+        const pivotedTable = document.getElementById("pivotedDtrTable");
+        if (tbody) {
+            const query = (searchInput?.value || "").trim().toLowerCase();
+            const stateVal = stateFilter?.value || "ALL";
+            const dateVal = dateSelect?.value || "ALL";
+            const filtered = cutoffPivoted.filter((r) => {
+                const matchesQuery = !query ||
+                    String(r.employeeId).includes(query) ||
+                    r.name.toLowerCase().includes(query);
+                const matchesState = stateVal === "ALL" || r.state === stateVal;
+                const matchesDate = dateVal === "ALL" || r.date === dateVal;
+                return matchesQuery && matchesState && matchesDate;
+            });
+            const pivotSortType = pivotSortKey === "employeeId" ? "number" : pivotSortKey === "date" ? "date" : "string";
+            const sorted = sortRows(filtered, pivotSortKey, pivotSortDir, pivotSortType);
+            const pageMeta = updatePaginationFooter(sorted.length, pivotedPage, pivotedPageSize, pivotedPageInfo, pivotedPageNum, pivotedFirstBtn, pivotedPrevBtn, pivotedNextBtn, pivotedLastBtn);
+            pivotedPage = pageMeta.safePage;
+            pivotedTotalPages = pageMeta.totalPages;
+            const pageSlice = sorted.slice(pageMeta.startIdx, pageMeta.endIdx);
+            tbody.innerHTML =
+                pageSlice.length === 0
+                    ? `<tr><td colspan="10" class="empty-cell">No DTR records match the active filter.</td></tr>`
+                    : pageSlice
+                        .map((r) => `
+                <tr>
+                  <td class="mono">${escapeHtml(r.employeeId)}</td>
+                  <td><strong>${escapeHtml(r.name)}</strong></td>
+                  <td class="mono">${escapeHtml(r.date)}</td>
+                  ${r.slots.map((s, idx) => renderSlotCell(s, idx)).join("")}
+                  <td>
+                    <span class="pill ${r.state === "Complete" ? "pill-dark" : "pill-outline"}">${r.state}</span>
+                  </td>
+                </tr>`)
+                        .join("");
+            if (pivotedTable && pivotedTable.dataset.sortBound !== "true") {
+                pivotedTable.dataset.sortBound = "true";
+                pivotedTable.querySelectorAll("th[data-sort-key]").forEach((th) => {
+                    if (!th.querySelector(".sort-indicator")) {
+                        const indicator = document.createElement("span");
+                        indicator.className = "sort-indicator";
+                        indicator.textContent = "⇅";
+                        th.appendChild(indicator);
+                    }
+                });
+                bindSortableHeaders(pivotedTable, (key, dir) => {
+                    pivotSortKey = key;
+                    pivotSortDir = dir;
+                    pivotedPage = 1;
+                    renderAll();
+                });
+            }
+        }
+        const rawBody = document.getElementById("rawEntriesBody");
+        const rawTable = document.getElementById("rawEntriesTable");
+        if (rawBody) {
+            const rawQuery = (rawSearchInput?.value || "").trim().toLowerCase();
+            const filteredRaw = cutoffRaw.filter((r) => !rawQuery ||
+                String(r.ID).toLowerCase().includes(rawQuery) ||
+                String(r["Employee ID"]).includes(rawQuery) ||
+                String(r.name ?? "").toLowerCase().includes(rawQuery) ||
+                String(r["Time Entry"] ?? "").toLowerCase().includes(rawQuery));
+            const rawSortType = rawSortKey === "Employee ID" ? "number" : rawSortKey === "Time Entry" ? "date" : "string";
+            const sortedRaw = sortRows(filteredRaw, rawSortKey, rawSortDir, rawSortType);
+            const rawMeta = updatePaginationFooter(sortedRaw.length, rawPage, rawPageSize, rawPageInfo, rawPageNum, rawFirstBtn, rawPrevBtn, rawNextBtn, rawLastBtn);
+            rawPage = rawMeta.safePage;
+            rawTotalPages = rawMeta.totalPages;
+            const rawSlice = sortedRaw.slice(rawMeta.startIdx, rawMeta.endIdx);
+            rawBody.innerHTML =
+                rawSlice.length === 0
+                    ? `<tr><td colspan="4" class="empty-cell">No raw time entries found for this cutoff.</td></tr>`
+                    : rawSlice
+                        .map((r) => `
+                <tr>
+                  <td class="mono">${escapeHtml(r.ID)}</td>
+                  <td class="mono">${escapeHtml(r["Employee ID"])}</td>
+                  <td>${escapeHtml(r.name)}</td>
+                  <td class="mono">${escapeHtml(formatDateTime12h(String(r["Time Entry"] ?? "")))}</td>
+                </tr>`)
+                        .join("");
+            if (rawTable && rawTable.dataset.sortBound !== "true") {
+                rawTable.dataset.sortBound = "true";
+                rawTable.querySelectorAll("th[data-sort-key]").forEach((th) => {
+                    if (!th.querySelector(".sort-indicator")) {
+                        const indicator = document.createElement("span");
+                        indicator.className = "sort-indicator";
+                        indicator.textContent = "⇅";
+                        th.appendChild(indicator);
+                    }
+                });
+                bindSortableHeaders(rawTable, (key, dir) => {
+                    rawSortKey = key;
+                    rawSortDir = dir;
+                    rawPage = 1;
+                    renderAll();
+                });
+            }
+        }
+        applyRolePermissions();
+    };
+    /**
+     * Wires pagination buttons and page-size selectors for both tables.
+     */
+    const bindPaginationControls = () => {
+        pivotedPageSizeSelect?.addEventListener("change", () => {
+            pivotedPageSize = Number(pivotedPageSizeSelect.value) || 25;
+            pivotedPage = 1;
+            renderAll();
+        });
+        pivotedFirstBtn?.addEventListener("click", () => {
+            pivotedPage = 1;
+            renderAll();
+        });
+        pivotedPrevBtn?.addEventListener("click", () => {
+            if (pivotedPage > 1) {
+                pivotedPage -= 1;
+                renderAll();
+            }
+        });
+        pivotedNextBtn?.addEventListener("click", () => {
+            if (pivotedPage < pivotedTotalPages) {
+                pivotedPage += 1;
+                renderAll();
+            }
+        });
+        pivotedLastBtn?.addEventListener("click", () => {
+            pivotedPage = pivotedTotalPages;
+            renderAll();
+        });
+        rawPageSizeSelect?.addEventListener("change", () => {
+            rawPageSize = Number(rawPageSizeSelect.value) || 25;
+            rawPage = 1;
+            renderAll();
+        });
+        rawFirstBtn?.addEventListener("click", () => {
+            rawPage = 1;
+            renderAll();
+        });
+        rawPrevBtn?.addEventListener("click", () => {
+            if (rawPage > 1) {
+                rawPage -= 1;
+                renderAll();
+            }
+        });
+        rawNextBtn?.addEventListener("click", () => {
+            if (rawPage < rawTotalPages) {
+                rawPage += 1;
+                renderAll();
+            }
+        });
+        rawLastBtn?.addEventListener("click", () => {
+            rawPage = rawTotalPages;
+            renderAll();
+        });
+    };
+    /**
+     * Wires tab switching between Pivoted and Raw views.
+     */
+    const setupTabs = () => {
+        const tabButtons = document.querySelectorAll(".tab-btn[data-tab]");
+        const panels = document.querySelectorAll("[data-tab-panel]");
+        tabButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const target = btn.dataset.tab;
+                tabButtons.forEach((b) => {
+                    const isMatch = b.dataset.tab === target;
+                    b.classList.toggle("active", isMatch);
+                    b.setAttribute("aria-selected", String(isMatch));
+                });
+                panels.forEach((p) => {
+                    p.hidden = p.dataset.tabPanel !== target;
+                });
+            });
+        });
+    };
+    /**
+     * Wires manual punch logging, CSV file upload, biometrics sync, and clean pivot to Google Sheets.
+     */
+    const bindActions = () => {
+        document
+            .querySelector('[data-action="log-punch"]')
+            ?.addEventListener("click", () => {
+            const empOptions = employees
+                .slice()
+                .sort((a, b) => Number(a["Employee ID"]) - Number(b["Employee ID"]))
+                .map((e) => `<option value="${escapeHtml(e["Employee ID"])}">${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</option>`)
+                .join("");
+            const defaultDate = activeCutoff || normalizeDate(new Date());
+            openModal("Log Biometric Time Punch", `
+            <label class="modal-field">
+              <span>Employee</span>
+              <select name="employeeId" required>${empOptions}</select>
+            </label>
+            <label class="modal-field">
+              <span>Work Date</span>
+              <input type="date" name="workDate" value="${defaultDate}" required />
+            </label>
+            <label class="modal-field">
+              <span>Punch Time (24-Hour)</span>
+              <input type="time" name="punchTime" step="1" value="08:00:00" required />
+            </label>
+            <div class="modal-actions">
+              <button type="submit" class="btn-primary">Append Punch</button>
+            </div>
+          `, async (formData) => {
+                const employeeId = Number(formData.get("employeeId"));
+                const workDate = String(formData.get("workDate") || "").trim();
+                const punchTime = normalizeTime24(String(formData.get("punchTime") || ""));
+                if (!Number.isFinite(employeeId) || !workDate || !punchTime)
+                    return;
+                const matchedEmp = employees.find((e) => Number(e["Employee ID"]) === employeeId);
+                const empName = matchedEmp
+                    ? formatEmployeeName(matchedEmp.Name)
+                    : `Employee #${employeeId}`;
+                const newEntry = {
+                    ID: buildCompositePunchId(employeeId, workDate),
+                    "Employee ID": employeeId,
+                    name: empName,
+                    "Time Entry": `${workDate} ${punchTime}`,
+                };
+                setNotice(`Saving punch ${workDate} ${punchTime} for Employee #${employeeId}...`);
+                await PayrollStore.mutateTable({
+                    action: "appendRow",
+                    table: "Time_Entries",
+                    row: newEntry,
+                    updatedBy: getUpdatedBy(),
+                });
+                lastSyncSource = "Manual_Punch_Log";
+                await reload(true);
+                setNotice(`Logged punch ${workDate} ${punchTime} for Employee #${employeeId} in Google Sheets.`);
+            });
+        });
+        document
+            .querySelector('[data-action="upload-csv"]')
+            ?.addEventListener("click", () => {
+            if (getActiveRole() === "HR") {
+                setNotice("HR role is read-only. Switch to FINANCE to upload biometric logs.");
+                return;
+            }
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = ".csv,.txt";
+            input.addEventListener("change", async (event) => {
+                const file = event.target.files?.[0];
+                if (!file)
+                    return;
+                const text = await file.text();
+                const parsedRows = parseCsvTimeEntries(text, employees);
+                if (parsedRows.length === 0) {
+                    setNotice(`No valid rows found in "${file.name}". Expected columns: Employee ID, Time Entry (YYYY-MM-DD HH:mm:ss).`);
+                    return;
+                }
+                const previewHtml = parsedRows
+                    .slice(0, 8)
+                    .map((r) => `<tr><td class="mono">${escapeHtml(r["Employee ID"])}</td><td>${escapeHtml(r.name)}</td><td class="mono">${escapeHtml(formatDateTime12h(r["Time Entry"]))}</td></tr>`)
+                    .join("");
+                openModal(`CSV Upload Preview · ${file.name}`, `
+              <p class="modal-hint">Parsed <strong>${parsedRows.length}</strong> valid biometric punch records ready to append to Google Sheets.</p>
+              <div class="preview-table-wrap">
+                <table class="db-table">
+                  <thead>
+                    <tr>
+                      <th>Emp ID</th>
+                      <th>Employee</th>
+                      <th>Time Entry</th>
+                    </tr>
+                  </thead>
+                  <tbody>${previewHtml}</tbody>
+                </table>
+              </div>
+              <div class="modal-actions">
+                <button type="submit" class="btn-primary">Import ${parsedRows.length} Punches</button>
+              </div>
+            `, async () => {
+                    const updatedBy = getUpdatedBy();
+                    for (let i = 0; i < parsedRows.length; i++) {
+                        setNotice(`Importing punch ${i + 1} of ${parsedRows.length} from "${file.name}"...`);
+                        await PayrollStore.mutateTable({
+                            action: "appendRow",
+                            table: "Time_Entries",
+                            row: parsedRows[i],
+                            updatedBy,
+                        });
+                    }
+                    lastSyncSource = `CSV:${file.name}`;
+                    pivotedPage = 1;
+                    rawPage = 1;
+                    await reload(true);
+                    setNotice(`Imported ${parsedRows.length} punches from "${file.name}" into Google Sheets.`);
+                });
+            });
+            input.click();
+        });
+        document
+            .querySelector('[data-action="clean-pivot"]')
+            ?.addEventListener("click", () => {
+            rebuildPivotState();
+            populateDateFilter();
+            pivotedPage = 1;
+            renderAll();
+            setNotice(`Re-ran 10-minute anti-spam filter & 6-slot pivot across ${entries.length.toLocaleString()} raw entries.`);
+        });
+        document
+            .querySelector('[data-action="sync-biometrics"]')
+            ?.addEventListener("click", async () => {
+            if (getActiveRole() === "HR")
+                return;
+            setNotice("Syncing punches from biometrics device...");
+            try {
+                await runBiometricsSync();
+                lastSyncSource = "Biometrics_Sync";
+                await reload(true);
+                setNotice("Biometrics sync complete.");
+            }
+            catch (err) {
+                setNotice(err instanceof Error ? err.message : "Biometrics sync failed.");
+            }
+        });
+    };
+    /**
+     * Loads live Time_Entries and Employees via PayrollStore.
+     */
+    const reload = async (forceRefresh = false) => {
+        setNotice("Loading Time_Entries and Employees...");
+        try {
+            const [entryData, empData] = await Promise.all([
+                PayrollStore.getTable("Time_Entries", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        entries = freshRows;
+                        rebuildPivotState();
+                        syncCutoffSelector();
+                        populateDateFilter();
+                        renderAll();
+                    },
+                }),
+                PayrollStore.getTable("Employees", {
+                    forceRefresh,
+                    onRevalidated: (freshRows) => {
+                        employees = freshRows;
+                        rebuildPivotState();
+                        syncCutoffSelector();
+                        populateDateFilter();
+                        renderAll();
+                    },
+                }),
+            ]);
+            entries = entryData;
+            employees = empData;
+            rebuildPivotState();
+            syncCutoffSelector();
+            populateDateFilter();
+            renderAll();
+            const cutoffRows = allPivotedRows.filter((r) => !activeCutoff || getCutoffKey(r.date) === activeCutoff);
+            const incomplete = cutoffRows.filter((r) => r.state === "Incomplete").length;
+            setNotice(`Loaded ${cutoffRows.length} daily DTR rows for ${activeCutoff ? getCutoffLabel(activeCutoff) : "All Cutoffs"} (${incomplete} incomplete).`);
+        }
+        catch (err) {
+            setNotice(err instanceof Error ? err.message : "Failed to load Time_Entries or Employees.");
+        }
+    };
+    searchInput?.addEventListener("input", () => {
+        pivotedPage = 1;
+        renderAll();
+    });
+    rawSearchInput?.addEventListener("input", () => {
+        rawPage = 1;
+        renderAll();
+    });
+    stateFilter?.addEventListener("change", () => {
+        pivotedPage = 1;
+        renderAll();
+    });
+    dateSelect?.addEventListener("change", () => {
+        pivotedPage = 1;
+        renderAll();
+    });
+    document.addEventListener("headerready", () => {
+        syncCutoffSelector();
+        populateDateFilter();
+        renderAll();
+    });
+    document.addEventListener("periodchange", () => {
+        syncCutoffSelector();
+        populateDateFilter();
+        renderAll();
+    });
+    setupTabs();
+    bindPaginationControls();
+    bindActions();
+    await reload(false);
+}
+requireAuth();
+void initAttendanceDtr();
+initTheme();
+
+};
+  req("Sidebar/Sidebar.js");
+  req("Header/Header.js");
+  req("Modules/Attendance_DTR/Attendance_DTR.js");
+})();
+</script>
+  </body>
+</html>

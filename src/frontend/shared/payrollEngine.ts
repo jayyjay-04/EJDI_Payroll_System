@@ -763,7 +763,11 @@ export function computePayrollEngine(input: EngineInput): ComputedPayrollRow[] {
           if (over > 0) overbreakMins += over;
         }
 
-        totalPenaltyMins += lateMins + undertimeMins + overbreakMins;
+        // Paid break: the scheduled break (break1Mins/break2Mins) counts toward
+        // regular hours/pay and is never deducted. Excess overbreak minutes are
+        // still tracked above for DTR_Audit audit-flag visibility but are NOT
+        // deducted from pay here.
+        totalPenaltyMins += lateMins + undertimeMins;
       }
 
       if (holiday && !isEarlyDismissal) {

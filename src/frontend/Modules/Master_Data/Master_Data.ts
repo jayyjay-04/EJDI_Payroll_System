@@ -1,5 +1,6 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { fetchAccessTableSafe } from "../../shared/sheetsApi.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import {
   formatEmployeeName,
   normalizeComponentType,
@@ -149,11 +150,7 @@ function getActiveRole(): "FINANCE" | "HR" {
  * Returns the active user identifier for Updates sheet audit stamps.
  */
 function getUpdatedBy(): string {
-  try {
-    return sessionStorage.getItem("ejdi_user") || getActiveRole();
-  } catch {
-    return "System";
-  }
+  return getActorLabel();
 }
 
 /**
@@ -1783,6 +1780,14 @@ async function initMasterData(): Promise<void> {
    */
   const loadAllStage1Tables = async (forceRefresh = false): Promise<void> => {
     setNotice("Loading Stage 1 Master Data...");
+
+    // Access is loaded via the session-guarded, password-stripped safe endpoint.
+    // When unauthorized/unavailable it resolves to [] silently (no failure banner).
+    const accessPromise = (async (): Promise<AccessRow[]> => {
+      const rows = await fetchAccessTableSafe();
+      return (rows ?? []) as unknown as AccessRow[];
+    })();
+
     const settled = await Promise.allSettled([
       PayrollStore.getTable<EmployeeRow>("Employees", { forceRefresh }),
       PayrollStore.getTable<PayComponentRow>("Pay_Components", { forceRefresh }),
@@ -1792,7 +1797,7 @@ async function initMasterData(): Promise<void> {
       PayrollStore.getTable<CustomBreakRow>("Custom_Breaks", { forceRefresh }),
       PayrollStore.getTable<SettingRow>("Settings", { forceRefresh }),
       PayrollStore.getTable<HolidayRow>("Holidays", { forceRefresh }),
-      PayrollStore.getTable<AccessRow>("Access", { forceRefresh }),
+      accessPromise,
     ]);
     const tableLabels = [
       "Employees",

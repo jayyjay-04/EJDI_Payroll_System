@@ -84,7 +84,14 @@ import { getCurrentCutoffKey, getCutoffLabel, previousCutoffKey, } from "../shar
         const sessionUserEl = container.querySelector("#sessionUser");
         const roleBadgeEl = container.querySelector("#roleBadge");
         if (sessionUserEl) {
-            sessionUserEl.textContent = session ? `${session.user} · ${session.role}` : "Not signed in";
+            if (!session) {
+                sessionUserEl.textContent = "Not signed in";
+            }
+            else {
+                const name = session.user || session.email || session.name || "Signed in user";
+                const role = session.role || "User";
+                sessionUserEl.textContent = `${name} · ${role}`;
+            }
         }
         if (roleBadgeEl) {
             roleBadgeEl.textContent = activeRole;
@@ -133,7 +140,8 @@ import { getCurrentCutoffKey, getCutoffLabel, previousCutoffKey, } from "../shar
             return;
         const basePath = (container.dataset.basePath || "../..").replace(/\/+$/, "");
         const headerUrl = `${basePath}/Header/Header.html`;
-        if (window.location.protocol === "file:") {
+        if (window.location.protocol === "file:" ||
+            Boolean(window.__GAS_APP_URL__)) {
             container.innerHTML = FALLBACK_HEADER_HTML;
             initHeader(container);
             return;

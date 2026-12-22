@@ -1,5 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { formatEmployeeName, normalizeDate, normalizeTime24, normalizeTimestamp, } from "../../shared/dateUtils.js";
 import { getCurrentCutoffKey, getCutoffKey, getCutoffLabel, getCutoffRange, normalizePayableOtHours, } from "../../shared/payrollEngine.js";
@@ -249,12 +249,7 @@ function getActiveRole() {
  * Returns the active user identifier for Updates sheet audit stamps.
  */
 function getUpdatedBy() {
-    try {
-        return sessionStorage.getItem("ejdi_user") || getActiveRole();
-    }
-    catch {
-        return "System";
-    }
+    return getActorLabel();
 }
 /**
  * Reads a numeric Settings parameter, falling back when the row or value is absent.
@@ -665,24 +660,31 @@ async function initDtrAudit() {
         tbody.innerHTML =
             pageRows
                 .map((row) => {
-                const punchesHtml = SLOT_LABELS.map((label, i) => {
-                    const value = row.slots[i];
-                    return value
-                        ? `<span title="${escapeHtml(label)}: ${escapeHtml(formatTime12h(value))}">${escapeHtml(formatTime12h(value))}</span>`
-                        : `<span class="slot-missing" title="${escapeHtml(label)}">—</span>`;
-                }).join(" · ");
+                const punchesHtml = (() => {
+                    const lines = [];
+                    for (let i = 0; i < SLOT_LABELS.length; i += 2) {
+                        const pair = SLOT_LABELS.slice(i, i + 2).map((label, j) => {
+                            const value = row.slots[i + j];
+                            return value
+                                ? `<span class="punch-slot" title="${escapeHtml(label)}: ${escapeHtml(formatTime12h(value))}">${escapeHtml(label)} <b>${escapeHtml(formatTime12h(value))}</b></span>`
+                                : `<span class="punch-slot slot-missing" title="${escapeHtml(label)}">${escapeHtml(label)} —</span>`;
+                        });
+                        lines.push(pair.join(' <span class="punch-sep">·</span> '));
+                    }
+                    return lines.join("<br>");
+                })();
                 return `
             <tr>
-              <td class="mono">${row.employeeId}</td>
-              <td><strong>${escapeHtml(row.name)}</strong></td>
-              <td class="mono">${row.date}</td>
-              <td class="mono">${escapeHtml(row.scheduleLabel)}</td>
-              <td class="punches-cell mono">${punchesHtml}</td>
-              <td class="num">${row.lateMins > 0 ? row.lateMins : "—"}</td>
-              <td class="num">${row.undertimeMins > 0 ? row.undertimeMins : "—"}</td>
-              <td class="num">${row.overbreakMins > 0 ? row.overbreakMins : "—"}</td>
+              <td class="mono col-nowrap">${row.employeeId}</td>
+              <td class="col-nowrap"><strong>${escapeHtml(row.name)}</strong></td>
+              <td class="mono col-nowrap">${row.date}</td>
+              <td class="mono col-nowrap">${escapeHtml(row.scheduleLabel)}</td>
+              <td class="punches-cell mono col-punches">${punchesHtml}</td>
+              <td class="num col-nowrap">${row.lateMins > 0 ? row.lateMins : "—"}</td>
+              <td class="num col-nowrap">${row.undertimeMins > 0 ? row.undertimeMins : "—"}</td>
+              <td class="num col-nowrap">${row.overbreakMins > 0 ? row.overbreakMins : "—"}</td>
               <td><span class="pill ${statusPillClass(row.status)}">${row.status}</span></td>
-              <td>
+              <td class="col-action">
                 <button
                   type="button"
                   class="btn-outline btn-xs"
@@ -691,7 +693,7 @@ async function initDtrAudit() {
                   data-date="${row.date}"
                   ${isHr ? "disabled" : ""}
                 >
-                  Fix / Dispute
+                  Fix
                 </button>
               </td>
             </tr>`;

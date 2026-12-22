@@ -1,6 +1,6 @@
 import { fetchSheetTable, postSheetMutation } from "./sheetsApi.js";
 import { normalizeTimestamp } from "./dateUtils.js";
-import { logoutAndRedirect } from "./auth.js";
+import { logoutAndRedirect, getSession } from "./auth.js";
 
 export interface UpdateTrackerRow {
   Table: string;
@@ -190,7 +190,7 @@ class PayrollStoreManager {
     includePhilHealth?: boolean;
     includePagIBIG?: boolean;
   }): Promise<{ ok: boolean; timestamp: string }> {
-    const token = sessionStorage.getItem("ejdi_token") || "";
+    const token = (getSession()?.token ?? sessionStorage.getItem("ejdi_token")) || "";
     try {
       const result = await postSheetMutation({ ...payload, token });
       this.invalidateTable(payload.table);

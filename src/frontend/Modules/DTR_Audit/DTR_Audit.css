@@ -204,16 +204,93 @@ body {
   cursor: pointer;
 }
 
-#panel-flags .db-table,
 #panel-disputes .db-table,
 #panel-overtime .db-table {
   min-width: 0;
 }
 
+#panel-flags .db-table {
+  min-width: 980px;
+}
+
 .punches-cell {
-  white-space: normal;
-  min-width: 190px;
-  line-height: 1.55;
+  white-space: nowrap;
+  min-width: 0;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+
+.punch-slot {
+  white-space: nowrap;
+}
+
+.punch-sep {
+  color: var(--muted-light);
+  padding: 0 0.15rem;
+}
+
+.th-sub {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.92em;
+  color: var(--muted-light);
+}
+
+/* ---- DTR Audit flags table: compact columns, no clipping, sticky Action ---- */
+#flagsTable {
+  min-width: 980px;
+}
+
+#flagsTable thead th,
+#flagsTable tbody td {
+  padding: 0.42rem 0.6rem;
+}
+
+#flagsTable th,
+#flagsTable td {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+#flagsTable td.col-nowrap strong {
+  white-space: nowrap;
+}
+
+#flagsTable td.col-punches {
+  white-space: nowrap;
+  min-width: 0;
+}
+
+#flagsTable th.num,
+#flagsTable td.num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep the Action / Fix column fully visible on smaller laptop widths */
+#flagsTable th.col-action,
+#flagsTable td.col-action {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background-color: var(--bg-surface);
+  box-shadow: -1px 0 0 var(--border-subtle);
+}
+
+#flagsTable tbody td.col-action {
+  background-color: var(--white);
+}
+
+#flagsTable tbody tr:hover td.col-action {
+  background-color: var(--bg-elevated);
+}
+
+#flagsTable thead th.col-action {
+  z-index: 3;
+  background-color: var(--bg-surface);
 }
 
 .slot-missing {

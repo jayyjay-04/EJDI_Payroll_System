@@ -1,5 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders, SortDirection, SortType } from "../../shared/tableSort.js";
 import {
   computePayrollEngine,
@@ -38,8 +38,38 @@ interface LogRow {
   TimeStamp: string;
   ActionBy?: string;
   actionBy?: string;
+  "Action By"?: string;
+  "Performed By"?: string;
+  UpdatedBy?: string;
+  User?: string;
+  Email?: string;
   Type: string;
   Data: string;
+}
+
+/**
+ * Reads the Action By identity from a Logs row across all header aliases,
+ * never returning raw "undefined"/blank for an empty cell.
+ */
+function pickActor(row: LogRow): string {
+  const rec = row as unknown as Record<string, unknown>;
+  const keys = [
+    "ActionBy",
+    "actionBy",
+    "Action By",
+    "Performed By",
+    "PerformedBy",
+    "UpdatedBy",
+    "User",
+    "Email",
+  ];
+  for (const key of keys) {
+    const v = rec[key];
+    if (v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim().toLowerCase() !== "undefined") {
+      return String(v);
+    }
+  }
+  return "";
 }
 
 interface CompensationRow {
@@ -148,11 +178,7 @@ function escapeHtml(value: unknown): string {
 }
 
 function getUpdatedBy(): string {
-  try {
-    return sessionStorage.getItem("ejdi_user") || "Payroll Officer";
-  } catch {
-    return "Payroll Officer";
-  }
+  return getActorLabel();
 }
 
 /**
@@ -644,7 +670,7 @@ async function initReportsPayslips(): Promise<void> {
 
     const normalized = logs.map((r) => ({
       TimeStamp: r.TimeStamp,
-      actionBy: r.actionBy ?? r.ActionBy ?? "System",
+      actionBy: pickActor(r) || "—",
       Type: r.Type,
       Data: r.Data,
     }));

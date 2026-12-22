@@ -1,5 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders, SortDirection } from "../../shared/tableSort.js";
 import {
   normalizeDate,
@@ -83,11 +83,7 @@ function getActiveRole(): "FINANCE" | "HR" {
  * Returns the active user identifier for Updates sheet audit stamps.
  */
 function getUpdatedBy(): string {
-  try {
-    return sessionStorage.getItem("ejdi_user") || getActiveRole();
-  } catch {
-    return "System";
-  }
+  return getActorLabel();
 }
 
 /**

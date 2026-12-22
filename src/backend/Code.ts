@@ -1,5 +1,56 @@
 const SESSION_TTL_SECONDS = 21600; // 6 hours
 const WRITE_ALLOWED_ROLES = ["Admin", "Dev", "FINANCE"];
+const GAS_PAGE_MAP: Record<string, string> = {
+  Login: "Login",
+  Landing_Page: "Landing_Page",
+  Master_Data: "Master_Data",
+  Attendance_DTR: "Attendance_DTR",
+  DTR_Audit: "DTR_Audit",
+  Payroll_Generation: "Payroll_Generation",
+  Reports_Payslips: "Reports_Payslips",
+};
+
+/**
+ * Web App GET entry point: serves JSON table reads (?action=getTable|getAll)
+ * or renders the requested HTML page (?page=..., defaulting to Login).
+ */
+function doGet(
+  e: GoogleAppsScript.Events.DoGet
+): GoogleAppsScript.HTML.HtmlOutput | GoogleAppsScript.Content.TextOutput {
+  const action = String(e?.parameter?.action ?? "");
+  if (action === "getTable" || action === "getAll") {
+    return handleSheetReadRequest(e);
+  }
+
+  const rawPage = String(e?.parameter?.page ?? "Login").trim();
+  const pageFile = GAS_PAGE_MAP[rawPage] || "Login";
+  let gasAppUrl = "";
+  let sessionToken = "";
+  try {
+    gasAppUrl = ScriptApp.getService().getUrl() || "";
+  } catch {
+    gasAppUrl = "";
+  }
+
+  // Validate the URL ?token= against server-side CacheService and inject the full
+  // verified session (role, permission, email, employeeId, token) into the template.
+  const urlToken = String(e?.parameter?.token ?? "").trim();
+  const verifiedSession = urlToken && getSessionFromToken(urlToken) ? urlToken : "";
+  const verifiedPayload = verifiedSession ? getSessionFromToken(verifiedSession) : null;
+  const sessionJson = verifiedPayload
+    ? JSON.stringify({ ...verifiedPayload, token: verifiedSession, user: verifiedPayload.email })
+    : "null";
+
+  const template = HtmlService.createTemplateFromFile(pageFile);
+  (template as unknown as { gasAppUrl: string; sessionToken: string; sessionJson: string }).gasAppUrl = gasAppUrl;
+  (template as unknown as { gasAppUrl: string; sessionToken: string; sessionJson: string }).sessionToken = verifiedSession;
+  (template as unknown as { gasAppUrl: string; sessionToken: string; sessionJson: string }).sessionJson = sessionJson;
+  return template
+    .evaluate()
+    .setTitle("EJDI Payroll System")
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag("viewport", "width=device-width, initial-scale=1");
+}
 
 interface SessionPayload {
   role: string;
@@ -227,11 +278,83 @@ function stampUpdatesTable(table: string, updatedBy: string): void {
   }
 }
 
+const ACTION_BY_ALIASES = ["actionby", "performedby", "updatedby", "user", "email"];
+
+function normalizeHeader(value: unknown): string {
+  return String(value ?? "").trim().toLowerCase().replace(/\s+/g, "");
+}
+
+/**
+ * Finds the column that stores the audit "Action By" identity among common header
+ * spellings (Action By / ActionBy / Performed By / UpdatedBy / User / Email).
+ */
+function findActionByColumn(headers: string[]): number {
+  for (const p of ["actionby", "performedby"]) {
+    const idx = headers.findIndex((h) => normalizeHeader(h) === p);
+    if (idx !== -1) return idx;
+  }
+  for (const a of ACTION_BY_ALIASES) {
+    const idx = headers.findIndex((h) => normalizeHeader(h) === a);
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
+function isEmptyActionBy(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  const s = String(value).trim();
+  return s === "" || s.toLowerCase() === "undefined" || s.toLowerCase() === "null";
+}
+
+/**
+ * Reads the action-by value from a row, trying the exact header then common alias keys.
+ */
+function pickActionByValue(row: Record<string, unknown>, header: string): unknown {
+  if (header in row && !isEmptyActionBy(row[header])) return row[header];
+  for (const key of Object.keys(row)) {
+    if (ACTION_BY_ALIASES.indexOf(normalizeHeader(key)) !== -1) {
+      const v = row[key];
+      if (!isEmptyActionBy(v)) return v;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Resolves the Logs action-by value: honors a provided non-empty value, otherwise
+ * stamps the server-verified session identity (never "undefined"/blank).
+ */
+function resolveActionByValue(
+  row: Record<string, unknown>,
+  header: string,
+  actorLabel: string
+): unknown {
+  const provided = pickActionByValue(row, header);
+  return isEmptyActionBy(provided) ? actorLabel : provided;
+}
+
+/**
+ * Builds a safe "email (role)" label from the server-verified session.
+ */
+function sessionActorLabel(session: SessionPayload | null): string {
+  if (!session) return "System";
+  const email = String(session.email ?? "").trim();
+  const role = String(session.role ?? "").trim();
+  if (email) return `${email} (${role || "User"})`;
+  if (role) return role;
+  return "System";
+}
+
 /**
  * Applies an append, update, or replace mutation to a sheet by mapping
- * object keys onto the sheet header order.
+ * object keys onto the sheet header order. For the Logs table it stamps the
+ * Action By column with the server-verified actor when the incoming value is
+ * empty or "undefined".
  */
-function applySheetMutation(payload: Record<string, unknown>): { ok: boolean; error?: string } {
+function applySheetMutation(
+  payload: Record<string, unknown>,
+  actorLabel?: string
+): { ok: boolean; error?: string } {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const table = String(payload.table ?? "").trim();
   if (!table) return { ok: false, error: "Missing table" };
@@ -247,8 +370,17 @@ function applySheetMutation(payload: Record<string, unknown>): { ok: boolean; er
     .getValues()[0]
     .map((h) => String(h ?? "").trim());
 
+  const isLogs = table === "Logs";
+  const actionByCol = isLogs ? findActionByColumn(headers) : -1;
+  const useActor = Boolean(isLogs && actorLabel);
+
   const toRowValues = (row: Record<string, unknown>): unknown[] =>
-    headers.map((header) => (header in row ? row[header] : ""));
+    headers.map((header, col) => {
+      if (useActor && col === actionByCol) {
+        return resolveActionByValue(row, header, actorLabel as string);
+      }
+      return header in row ? row[header] : "";
+    });
 
   if (payload.action === "appendRow") {
     const row = (payload.row ?? {}) as Record<string, unknown>;
@@ -270,8 +402,13 @@ function applySheetMutation(payload: Record<string, unknown>): { ok: boolean; er
     for (let i = 0; i < values.length; i++) {
       if (String(values[i][keyIndex] ?? "") === String(keyValue ?? "")) {
         headers.forEach((header, col) => {
-          if (header in row) {
-            sheet.getRange(i + 2, col + 1).setValue(row[header] as string | number | boolean);
+          const isActionCol = useActor && col === actionByCol;
+          const provides = isActionCol ? true : header in row;
+          if (provides) {
+            const value = isActionCol
+              ? resolveActionByValue(row, header, actorLabel as string)
+              : row[header];
+            sheet.getRange(i + 2, col + 1).setValue(value as string | number | boolean);
           }
         });
         return { ok: true };
@@ -633,7 +770,7 @@ function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.Tex
         }
       }
 
-      const applied = applySheetMutation(payload);
+      const applied = applySheetMutation(payload, sessionActorLabel(session));
       if (!applied.ok) {
         output.setContent(JSON.stringify({ ok: false, error: applied.error ?? "Mutation failed" }));
         return output;
@@ -664,4 +801,207 @@ function isCutoffLocked(payload: Record<string, unknown>): { locked: boolean } {
     if (lockedKeys.has(key)) locked = true;
   });
   return { locked };
+}
+
+/**
+ * Validates a session token against server-side CacheService.
+ * Returns the session payload or null when invalid/expired.
+ */
+function validateServerSession(token: string): SessionPayload | null {
+  if (!token) return null;
+  return getSessionFromToken(token);
+}
+
+/**
+ * Server handler for google.script.run: fetches all Google Sheet tabs as JSON.
+ */
+function serverGetAll(token: string): { ok: boolean; data?: Record<string, unknown[]>; error?: string } {
+  const session = validateServerSession(token);
+  if (!session) {
+    return { ok: false, error: "UNAUTHORIZED: Session expired. Please log in again." };
+  }
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const data: Record<string, unknown[]> = {};
+    ss.getSheets().forEach((sheet) => {
+      if (sheet.getName() === "Access") return;
+      data[sheet.getName()] = sheetToRows(sheet);
+    });
+    return { ok: true, data };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * Server handler for google.script.run: fetches rows from one named sheet tab.
+ */
+function serverGetTable(
+  token: string,
+  tableName: string
+): { ok: boolean; table?: string; rows?: unknown[]; error?: string } {
+  const session = validateServerSession(token);
+  if (!session) {
+    return { ok: false, error: "UNAUTHORIZED: Session expired. Please log in again." };
+  }
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (String(tableName) === "Access") {
+      return { ok: false, error: "Access denied" };
+    }
+    const sheet = ss.getSheetByName(String(tableName));
+    if (!sheet) {
+      return { ok: false, error: `Sheet not found: ${tableName}` };
+    }
+    return { ok: true, table: String(tableName), rows: sheetToRows(sheet) };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * Server handler for google.script.run: fetches the Access sheet with the Password
+ * column stripped from every row. Session-guarded. Direct serverGetTable("Access")
+ * and serverGetAll() remain blocked; use this function for safe access-control reads.
+ */
+function serverGetAccessSafe(
+  token: string
+): { ok: boolean; table?: string; rows?: Record<string, unknown>[]; error?: string } {
+  const session = validateServerSession(token);
+  if (!session) {
+    return { ok: false, error: "UNAUTHORIZED: Session expired. Please log in again." };
+  }
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName("Access");
+    if (!sheet) {
+      return { ok: false, error: "Sheet not found: Access" };
+    }
+    const rows = sheetToRows(sheet) as Record<string, unknown>[];
+    // Strip the Password column so credentials are never exposed to the client.
+    const safeRows = rows.map((row) => {
+      const safe: Record<string, unknown> = {};
+      for (const key of Object.keys(row)) {
+        if (key === "Password") continue;
+        safe[key] = row[key];
+      }
+      return safe;
+    });
+    return { ok: true, table: "Access", rows: safeRows };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * Server handler for google.script.run: appends a row to a sheet tab.
+ */
+function serverAppendRow(
+  token: string,
+  payload: Record<string, unknown>
+): { ok: boolean; timestamp?: string; error?: string } {
+  const session = validateServerSession(token);
+  if (!session) {
+    return { ok: false, error: "UNAUTHORIZED: Session expired. Please log in again." };
+  }
+  try {
+    const table = String(payload.table ?? "");
+    if (table !== "Logs" && session.permission !== "FINANCE") {
+      return { ok: false, error: `FORBIDDEN: ${session.role} role has read-only access.` };
+    }
+    const guarded = ["Time_Entries", "TimeEntry_Dispute", "Overtime"];
+    if (guarded.indexOf(table) !== -1) {
+      if (isCutoffLocked(payload).locked) {
+        return { ok: false, error: "Cutoff Locked" };
+      }
+    }
+    const applied = applySheetMutation({ ...payload, action: "appendRow" }, sessionActorLabel(session));
+    if (!applied.ok) {
+      return { ok: false, error: applied.error ?? "Mutation failed" };
+    }
+    stampUpdatesTable(table, `${session.email} (${session.role})`);
+    return { ok: true, timestamp: formatManilaTimestamp(new Date()) };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * Server handler for google.script.run: updates a row in a sheet tab.
+ */
+function serverUpdateRow(
+  token: string,
+  payload: Record<string, unknown>
+): { ok: boolean; timestamp?: string; error?: string } {
+  const session = validateServerSession(token);
+  if (!session) {
+    return { ok: false, error: "UNAUTHORIZED: Session expired. Please log in again." };
+  }
+  try {
+    const table = String(payload.table ?? "");
+    if (table !== "Logs" && session.permission !== "FINANCE") {
+      return { ok: false, error: `FORBIDDEN: ${session.role} role has read-only access.` };
+    }
+    const guarded = ["Time_Entries", "TimeEntry_Dispute", "Overtime"];
+    if (guarded.indexOf(table) !== -1) {
+      if (isCutoffLocked(payload).locked) {
+        return { ok: false, error: "Cutoff Locked" };
+      }
+    }
+    const applied = applySheetMutation({ ...payload, action: "updateRow" }, sessionActorLabel(session));
+    if (!applied.ok) {
+      return { ok: false, error: applied.error ?? "Mutation failed" };
+    }
+    stampUpdatesTable(table, `${session.email} (${session.role})`);
+    return { ok: true, timestamp: formatManilaTimestamp(new Date()) };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * Server handler for google.script.run: replaces table contents in a sheet tab.
+ */
+function serverReplaceTable(
+  token: string,
+  payload: Record<string, unknown>
+): { ok: boolean; timestamp?: string; error?: string } {
+  const session = validateServerSession(token);
+  if (!session) {
+    return { ok: false, error: "UNAUTHORIZED: Session expired. Please log in again." };
+  }
+  try {
+    const table = String(payload.table ?? "");
+    if (table !== "Logs" && session.permission !== "FINANCE") {
+      return { ok: false, error: `FORBIDDEN: ${session.role} role has read-only access.` };
+    }
+    const guarded = ["Time_Entries", "TimeEntry_Dispute", "Overtime"];
+    if (guarded.indexOf(table) !== -1) {
+      if (isCutoffLocked(payload).locked) {
+        return { ok: false, error: "Cutoff Locked" };
+      }
+    }
+    const applied = applySheetMutation({ ...payload, action: "replaceTable" }, sessionActorLabel(session));
+    if (!applied.ok) {
+      return { ok: false, error: applied.error ?? "Mutation failed" };
+    }
+    stampUpdatesTable(table, `${session.email} (${session.role})`);
+    return { ok: true, timestamp: formatManilaTimestamp(new Date()) };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/**
+ * Server handler for google.script.run: invalidates a session token server-side.
+ */
+function serverLogout(token: string): { ok: boolean; error?: string } {
+  try {
+    if (token) {
+      CacheService.getScriptCache().remove(`session_${token}`);
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
 }

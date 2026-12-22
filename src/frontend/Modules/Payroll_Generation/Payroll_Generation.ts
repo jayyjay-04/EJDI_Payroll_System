@@ -1,5 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders, SortDirection, SortType } from "../../shared/tableSort.js";
 import {
   computePayrollEngine,
@@ -162,11 +162,7 @@ function getActiveRole(): "FINANCE" | "HR" {
 }
 
 function getUpdatedBy(): string {
-  try {
-    return sessionStorage.getItem("ejdi_user") || "Payroll Officer";
-  } catch {
-    return "Payroll Officer";
-  }
+  return getActorLabel();
 }
 
 function computeDraft(

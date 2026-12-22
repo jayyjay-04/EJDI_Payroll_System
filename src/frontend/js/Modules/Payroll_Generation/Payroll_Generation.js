@@ -1,5 +1,5 @@
 import { PayrollStore } from "../../shared/store.js";
-import { requireAuth } from "../../shared/auth.js";
+import { requireAuth, getActorLabel } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCutoffKey, getCurrentCutoffKey, round2, getRateSetting, setCachedCutoffConfig, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
@@ -26,12 +26,7 @@ function getActiveRole() {
     }
 }
 function getUpdatedBy() {
-    try {
-        return sessionStorage.getItem("ejdi_user") || "Payroll Officer";
-    }
-    catch {
-        return "Payroll Officer";
-    }
+    return getActorLabel();
 }
 function computeDraft(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffStart, cutoffEnd) {
     const cutoffKey = cutoffStart.endsWith("-01")

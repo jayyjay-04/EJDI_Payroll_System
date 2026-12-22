@@ -1,6 +1,6 @@
 import { fetchSheetTable, postSheetMutation } from "./sheetsApi.js";
 import { normalizeTimestamp } from "./dateUtils.js";
-import { logoutAndRedirect } from "./auth.js";
+import { logoutAndRedirect, getSession } from "./auth.js";
 const DB_NAME = "ejdi_payroll_cache_db";
 const STORE_NAME = "tables";
 /**
@@ -148,7 +148,7 @@ class PayrollStoreManager {
      * and invalidates the local cache for that table.
      */
     async mutateTable(payload) {
-        const token = sessionStorage.getItem("ejdi_token") || "";
+        const token = (getSession()?.token ?? sessionStorage.getItem("ejdi_token")) || "";
         try {
             const result = await postSheetMutation({ ...payload, token });
             this.invalidateTable(payload.table);
