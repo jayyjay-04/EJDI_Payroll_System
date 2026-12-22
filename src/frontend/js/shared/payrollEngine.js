@@ -266,6 +266,16 @@ function buildCompByEmp(compensation) {
     }
     return compByEmp;
 }
+/**
+ * Enforces a 1.0-hour minimum threshold and rounds eligible overtime (>= 1.0 hr)
+ * up to the nearest 0.5-hour increment (e.g., 0.8 -> 0, 1.0 -> 1.0, 1.2 -> 1.5, 1.6 -> 2.0).
+ */
+export function normalizePayableOtHours(rawHours) {
+    const hrs = Number(rawHours ?? 0);
+    if (!Number.isFinite(hrs) || hrs < 1.0)
+        return 0;
+    return Math.ceil(hrs * 2) / 2;
+}
 function buildOtByEmp(overtime, cutoffStart, cutoffEnd) {
     const otByEmp = new Map();
     for (const o of overtime) {
@@ -273,8 +283,8 @@ function buildOtByEmp(overtime, cutoffStart, cutoffEnd) {
         const date = normalizeDate(o.Date);
         if (!Number.isFinite(id) || !date || date < cutoffStart || date > cutoffEnd)
             continue;
-        const hrs = Number(o.Hours ?? 0);
-        if (Number.isFinite(hrs) && hrs > 0) {
+        const hrs = normalizePayableOtHours(o.Hours);
+        if (hrs > 0) {
             otByEmp.set(id, (otByEmp.get(id) ?? 0) + hrs);
         }
     }
@@ -310,9 +320,23 @@ export function computePayrollEngine(input) {
         let otherDeductions = 0;
         let dailyDeductionRate = 0;
         for (const c of comps) {
-            const effDate = normalizeDate(c.Effective_Date ?? "");
-            if (effDate && effDate > cutoffEnd)
-                continue;
+            const rawEff = String(c.Effective_Date ?? "").trim();
+            if (rawEff) {
+                const rangeParts = rawEff.split(/\s*[–—]\s*|\s+to\s+/i);
+                if (rangeParts.length === 2) {
+                    const effFrom = normalizeDate(rangeParts[0]);
+                    const effTo = normalizeDate(rangeParts[1]);
+                    if (effFrom && effFrom > cutoffEnd)
+                        continue;
+                    if (effTo && effTo < cutoffStart)
+                        continue;
+                }
+                else {
+                    const effDate = normalizeDate(rawEff);
+                    if (effDate && effDate > cutoffEnd)
+                        continue;
+                }
+            }
             const amt = Number(c.Amount ?? 0);
             if (!Number.isFinite(amt) || amt === 0)
                 continue;
@@ -399,11 +423,18 @@ export function computePayrollEngine(input) {
             const isWorked = isLeave || punches.length > 0;
             if (isWorked)
                 workedDays += 1;
+            const holidayArr = holidayByDate.get(date);
+            const holiday = holidayArr && holidayArr.length > 0 ? holidayArr[0] : null;
+            const holRule = String(holiday?.Rule ?? "").trim().toLowerCase();
+            const isEarlyDismissal = Boolean(holiday) && (holRule.includes("early dismissal") || holRule.includes("3:30"));
             if (schedule && !isLeave && punches.length > 0) {
                 const lateMins = Math.max(0, timeToMinutes(punches[0]) - (schedule.startMinutes + schedule.graceMinutes));
                 let undertimeMins = 0;
                 if (!schedule.overnight) {
-                    undertimeMins = Math.max(0, schedule.endMinutes - timeToMinutes(punches[punches.length - 1]));
+                    const effectiveEndMins = isEarlyDismissal
+                        ? Math.min(schedule.endMinutes, 15 * 60 + 30)
+                        : schedule.endMinutes;
+                    undertimeMins = Math.max(0, effectiveEndMins - timeToMinutes(punches[punches.length - 1]));
                 }
                 const customBreak = resolveCustomBreak(id, date, breaksByEmp) ?? {
                     break1Mins: DEFAULT_BREAK1_MINS,
@@ -425,9 +456,7 @@ export function computePayrollEngine(input) {
                 }
                 totalPenaltyMins += lateMins + undertimeMins + overbreakMins;
             }
-            const holidayArr = holidayByDate.get(date);
-            if (holidayArr && holidayArr.length > 0) {
-                const holiday = holidayArr[0];
+            if (holiday && !isEarlyDismissal) {
                 const holType = String(holiday.Type ?? "").trim().toLowerCase();
                 if (holType.includes("regular")) {
                     if (punches.length > 0 && !isLeave)

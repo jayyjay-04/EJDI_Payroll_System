@@ -276,3 +276,10 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.period-inline-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}

@@ -88,8 +88,10 @@ async function initPayrollGeneration() {
     let history = [];
     let breaks = [];
     let holidays = [];
+    let generatedPayroll = [];
     let draft = [];
     let cutoffKey = getCurrentCutoffKey();
+    let lastAppliedStatutoryCutoff = "";
     let range = getCutoffRange(cutoffKey);
     let cutoffStart = range.start;
     let cutoffEnd = range.end;
@@ -108,6 +110,42 @@ async function initPayrollGeneration() {
             return { ...row, statutory, net };
         });
     };
+    const findLockedRun = (key) => {
+        const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+        for (const g of generatedPayroll) {
+            const texts = [String(g.SSID ?? ""), String(g.Period ?? "")];
+            for (const text of texts) {
+                const iso = text.match(/(\d{4}-\d{2}-(01|16))/);
+                if (iso && iso[1] === key)
+                    return g;
+                const compact = text.match(/(\d{4})(\d{2})(01|16)/);
+                if (compact && `${compact[1]}-${compact[2]}-${compact[3]}` === key)
+                    return g;
+                const label = text.match(/([A-Za-z]{3})[a-z]*\s+(\d{1,2}).*?(\d{4})/);
+                if (label) {
+                    const monthIdx = monthNames.indexOf(label[1].toLowerCase());
+                    if (monthIdx >= 0) {
+                        const matchedKey = `${label[3]}-${String(monthIdx + 1).padStart(2, "0")}-${Number(label[2]) <= 15 ? "01" : "16"}`;
+                        if (matchedKey === key)
+                            return g;
+                    }
+                }
+            }
+        }
+        return null;
+    };
+    const applyCutoffStatutoryDefaults = (key) => {
+        const isFirstCutoff = key.endsWith("-01");
+        const sssBox = document.getElementById("toggleSSS");
+        const phBox = document.getElementById("togglePhilHealth");
+        const piBox = document.getElementById("togglePagIBIG");
+        if (sssBox)
+            sssBox.checked = isFirstCutoff;
+        if (phBox)
+            phBox.checked = isFirstCutoff;
+        if (piBox)
+            piBox.checked = !isFirstCutoff;
+    };
     const updateToggleLabels = () => {
         const sssPct = (getRateSetting(settings, "SSS_Rate", 0.12) * 100).toFixed(1);
         const phPct = (getRateSetting(settings, "PhilHealth_Rate", 0.05) * 100).toFixed(1);
@@ -116,11 +154,11 @@ async function initPayrollGeneration() {
         const phEl = document.getElementById("labelPhilHealth");
         const piEl = document.getElementById("labelPagIBIG");
         if (sssEl)
-            sssEl.textContent = `(${sssPct}%)`;
+            sssEl.textContent = `SSS (${sssPct}%)`;
         if (phEl)
-            phEl.textContent = `(${phPct}%)`;
+            phEl.textContent = `PhilHealth (${phPct}%)`;
         if (piEl)
-            piEl.textContent = `(${piPct}%)`;
+            piEl.textContent = `Pag-IBIG (${piPct}%)`;
     };
     const populateKpis = (displayRows) => {
         const activeEl = document.getElementById("activeEmployeesKpi");
@@ -128,7 +166,9 @@ async function initPayrollGeneration() {
         const dedEl = document.getElementById("totalDeductionsKpi");
         const dedSubEl = document.getElementById("totalDeductionsSub");
         const netEl = document.getElementById("netPayKpi");
+        const netSubEl = document.getElementById("netPaySub");
         const badgeEl = document.getElementById("payrollCutoffBadge");
+        const lockedRun = findLockedRun(cutoffKey);
         let gross = 0;
         let statTotal = 0;
         let dtrTotal = 0;
@@ -152,8 +192,16 @@ async function initPayrollGeneration() {
         }
         if (netEl)
             netEl.textContent = php(round2(net));
-        if (badgeEl)
-            badgeEl.textContent = getCutoffLabel(cutoffKey);
+        if (netSubEl) {
+            netSubEl.textContent = lockedRun
+                ? `Locked (${lockedRun.SSID || "Generated_Payroll"})`
+                : "Ready for verification";
+        }
+        if (badgeEl) {
+            badgeEl.textContent = lockedRun
+                ? `${getCutoffLabel(cutoffKey)} · LOCKED`
+                : getCutoffLabel(cutoffKey);
+        }
     };
     const renderRegister = (displayRows) => {
         const tbody = document.getElementById("payrollRegisterBody");
@@ -204,10 +252,12 @@ async function initPayrollGeneration() {
     };
     const applyRolePermissions = () => {
         const isHr = getActiveRole() === "HR";
+        const isLocked = Boolean(findLockedRun(cutoffKey));
         document
             .querySelectorAll('[data-action="lock-save-run"]')
             .forEach((btn) => {
-            btn.disabled = isHr;
+            btn.disabled = isHr || isLocked;
+            btn.textContent = isLocked ? "Run Locked" : "Lock & Save Run";
         });
     };
     const renderAll = () => {
@@ -255,6 +305,10 @@ async function initPayrollGeneration() {
         range = getCutoffRange(cutoffKey);
         cutoffStart = range.start;
         cutoffEnd = range.end;
+        if (lastAppliedStatutoryCutoff !== cutoffKey) {
+            applyCutoffStatutoryDefaults(cutoffKey);
+            lastAppliedStatutoryCutoff = cutoffKey;
+        }
         if (periodSelect && periodSelect.value !== cutoffKey) {
             const hasOption = Array.from(periodSelect.options).some((o) => o.value === cutoffKey);
             if (hasOption)
@@ -356,6 +410,13 @@ async function initPayrollGeneration() {
                         recomputeAndRender();
                     },
                 }),
+                PayrollStore.getTable("Generated_Payroll", {
+                    forceRefresh,
+                    onRevalidated: (fresh) => {
+                        generatedPayroll = fresh;
+                        renderAll();
+                    },
+                }),
             ]);
             const failedTables = [];
             const settledValue = (result, table) => {
@@ -374,6 +435,7 @@ async function initPayrollGeneration() {
             history = settledValue(settled[7], "Schedule_History");
             breaks = settledValue(settled[8], "Custom_Breaks");
             holidays = settledValue(settled[9], "Holidays");
+            generatedPayroll = settledValue(settled[10], "Generated_Payroll");
             syncCutoffPeriod();
             recomputeAndRender();
             if (failedTables.length > 0) {
@@ -433,6 +495,12 @@ async function initPayrollGeneration() {
             setNotice("HR preview mode is read-only. Switch to FINANCE to lock payroll runs.");
             return;
         }
+        const existingLock = findLockedRun(cutoffKey);
+        if (existingLock) {
+            setNotice(`Payroll run for ${getCutoffLabel(cutoffKey)} is already locked (${existingLock.SSID}).`);
+            applyRolePermissions();
+            return;
+        }
         const label = getCutoffLabel(cutoffKey);
         if (!window.confirm(`Lock and save payroll run for ${label} to Generated_Payroll?`))
             return;
@@ -442,8 +510,18 @@ async function initPayrollGeneration() {
         const netPay = round2(displayRows.reduce((s, r) => s + r.net, 0));
         const timeStamp = normalizeTimestamp(new Date());
         const runStamp = timeStamp.replace(/\D/g, "").slice(0, 12);
-        const runId = `RUN-${runStamp.slice(0, 8)}-${runStamp.slice(8, 12)}`;
+        const runId = `RUN-${cutoffKey}-${runStamp.slice(8, 12)}`;
         const actor = getUpdatedBy();
+        const newLockRow = {
+            TimeStamp: timeStamp,
+            SSID: runId,
+            actionBy: actor,
+            Period: label,
+            Employees: displayRows.length,
+            Gross: grossEarnings,
+            Deductions: totalDeductions,
+            NetPay: netPay,
+        };
         setNotice(`Locking payroll run for ${label} in Google Sheets...`);
         if (lockBtn)
             lockBtn.disabled = true;
@@ -451,19 +529,20 @@ async function initPayrollGeneration() {
             await PayrollStore.mutateTable({
                 action: "appendRow",
                 table: "Generated_Payroll",
-                row: {
-                    TimeStamp: timeStamp,
-                    SSID: runId,
-                    actionBy: actor,
-                    Period: label,
-                    Employees: displayRows.length,
-                    Gross: grossEarnings,
-                    Deductions: totalDeductions,
-                    NetPay: netPay,
-                },
+                row: newLockRow,
                 updatedBy: actor,
             });
-            setNotice(`Payroll run locked and saved to Google Sheets for ${label} (Net Pay: ${php(netPay)}).`);
+            generatedPayroll = [...generatedPayroll, newLockRow];
+            try {
+                generatedPayroll = await PayrollStore.getTable("Generated_Payroll", {
+                    forceRefresh: true,
+                });
+            }
+            catch {
+                /* Keep optimistic row if immediate re-fetch fails */
+            }
+            renderAll();
+            setNotice(`Payroll run locked and saved to Google Sheets for ${label} (${runId}, Net Pay: ${php(netPay)}).`);
         }
         catch (err) {
             setNotice(`Failed to lock payroll run in Google Sheets: ${err instanceof Error ? err.message : String(err)}`);

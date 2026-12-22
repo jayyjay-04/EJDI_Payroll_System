@@ -4,10 +4,12 @@ export type ComponentType = "ADD" | "DEDUCT";
 export type PayFrequency =
   | "Daily"
   | "Per Pay Period"
+  | "First Cutoff"
   | "Second Cutoff"
   | "Monthly"
   | "Once";
 export type HolidayType = "Regular" | "Special";
+export type HolidayRule = "Additional Compensation" | "Early Dismissal (3:30 PM Out)";
 
 export interface Employee {
   "Employee ID": number;
@@ -90,6 +92,7 @@ export interface HolidayRecord {
   Date: string;
   "Holiday Name": string;
   Type: HolidayType;
+  Rule?: HolidayRule | string;
 }
 
 export interface PayComponent {

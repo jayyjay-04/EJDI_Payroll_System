@@ -31,7 +31,7 @@
           data-base-path="../.."
           data-eyebrow="Stage 5 · Flow 1"
           data-title="Distribution & Reporting"
-          data-show-period="true"
+          data-show-period="false"
         ></div>
 
         <main class="content">
@@ -44,7 +44,6 @@
                 audit trail from Google Sheets.
               </p>
             </div>
-            <span class="stage-badge" id="reportsCutoffBadge">—</span>
           </section>
 
           <nav class="tab-bar" aria-label="Reports and System Tables">
@@ -77,12 +76,15 @@
                 Logs (Audit Trail)
               </button>
             </div>
-            <div class="toolbar-right">
+            <div class="toolbar-right" id="runsTabActions">
+              <label for="reportsPeriodSelect" class="period-inline-label">Pay Period:</label>
+              <select
+                id="reportsPeriodSelect"
+                class="filter-select"
+                aria-label="Select Pay Period"
+              ></select>
               <button type="button" class="btn-outline" data-action="export-gov-csv">
                 Export Gov Remittances
-              </button>
-              <button type="button" class="btn-primary" data-action="export-pdf-payslips">
-                Export PDF Payslips
               </button>
             </div>
           </nav>
@@ -135,10 +137,17 @@
                   ></select>
                   <button
                     type="button"
-                    class="btn-primary btn-xs"
+                    class="btn-outline btn-xs"
                     data-action="save-single-pdf"
                   >
-                    Save Payslip PDF
+                    Save Selected PDF
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-primary btn-xs"
+                    data-action="export-pdf-payslips"
+                  >
+                    Export All PDFs
                   </button>
                 </div>
               </div>

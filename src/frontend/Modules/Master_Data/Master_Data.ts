@@ -73,6 +73,7 @@ interface HolidayRow {
   Date: string;
   "Holiday Name": string;
   Type: "Regular" | "Special" | string;
+  Rule?: string;
 }
 
 interface AccessRow {
@@ -106,6 +107,23 @@ function formatPeso(amount: unknown): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+function formatEffectiveRange(rawFrom: unknown, rawTo?: unknown): string {
+  if (rawTo !== undefined) {
+    const from = normalizeDate(rawFrom);
+    const to = normalizeDate(rawTo);
+    return from && to ? `${from} – ${to}` : from || to || "—";
+  }
+  const text = String(rawFrom ?? "").trim();
+  if (!text) return "—";
+  const parts = text.split(/\s*[–—]\s*|\s+to\s+/i);
+  if (parts.length === 2) {
+    const from = normalizeDate(parts[0]);
+    const to = normalizeDate(parts[1]);
+    if (from && to) return `${from} – ${to}`;
+  }
+  return normalizeDate(text) || text;
 }
 
 /**
@@ -485,7 +503,7 @@ async function initMasterData(): Promise<void> {
               <td title="${escapeHtml(item.Description)}">${escapeHtml(item.Description)}</td>
               <td class="num">${formatPeso(item.Amount)}</td>
               <td>${escapeHtml(item.Frequency)}</td>
-              <td class="mono">${escapeHtml(normalizeDate(item.Effective_Date))}</td>
+              <td class="mono">${escapeHtml(formatEffectiveRange(item.Effective_Date))}</td>
             </tr>`;
         })
         .join("");
@@ -515,7 +533,8 @@ async function initMasterData(): Promise<void> {
   const renderSchedules = (): void => {
     const schedBody = document.getElementById("schedulesTableBody");
     const schedTable = document.getElementById("schedulesTable") as HTMLTableElement | null;
-    const overBody = document.getElementById("overridesTableBody");
+    const historyBody = document.getElementById("scheduleHistoryTableBody");
+    const breaksBody = document.getElementById("customBreaksTableBody");
 
     if (schedBody) {
       const schedSortType = schedSortKey === "Grace Period" ? "number" : "string";
@@ -552,30 +571,35 @@ async function initMasterData(): Promise<void> {
       }
     }
 
-    if (overBody) {
-      const historyHtml = scheduleHistory.map(
-        (h) => `
-          <tr>
-            <td><span class="schema-tag">Schedule_History</span></td>
-            <td class="mono">${escapeHtml(h["Employee ID"])}</td>
-            <td title="Schedule ID: ${escapeHtml(h["Schedule ID"])}">Schedule ID: <strong>${escapeHtml(h["Schedule ID"])}</strong></td>
-            <td class="mono">${escapeHtml(normalizeDate(h.Effective_From))}</td>
-            <td class="mono">${escapeHtml(normalizeDate(h.Effective_To))}</td>
-          </tr>`
-      );
+    if (historyBody) {
+      historyBody.innerHTML =
+        scheduleHistory
+          .map(
+            (h) => `
+            <tr>
+              <td class="mono">${escapeHtml(h["Employee ID"])}</td>
+              <td><strong>${escapeHtml(h["Schedule ID"])}</strong></td>
+              <td class="mono">${escapeHtml(formatEffectiveRange(h.Effective_From, h.Effective_To))}</td>
+            </tr>`
+          )
+          .join("") ||
+        `<tr><td colspan="3" class="empty-cell">No schedule overrides found.</td></tr>`;
+    }
 
-      const breakHtml = customBreaks.map(
-        (b) => `
-          <tr>
-            <td><span class="schema-tag">Custom_Breaks</span></td>
-            <td class="mono">${escapeHtml(b["Employee ID"])}</td>
-            <td title="Break 1: ${escapeHtml(b["Break 1 Mins"])}m · Break 2: ${escapeHtml(b["Break 2 Mins"])}m">Break 1: <strong>${escapeHtml(b["Break 1 Mins"])}m</strong> · Break 2: <strong>${escapeHtml(b["Break 2 Mins"])}m</strong></td>
-            <td class="mono">${escapeHtml(normalizeDate(b.Effective_From))}</td>
-            <td class="mono">${escapeHtml(normalizeDate(b.Effective_To))}</td>
-          </tr>`
-      );
-
-      overBody.innerHTML = [...historyHtml, ...breakHtml].join("");
+    if (breaksBody) {
+      breaksBody.innerHTML =
+        customBreaks
+          .map(
+            (b) => `
+            <tr>
+              <td class="mono">${escapeHtml(b["Employee ID"])}</td>
+              <td class="num">${escapeHtml(b["Break 1 Mins"])}</td>
+              <td class="num">${escapeHtml(b["Break 2 Mins"])}</td>
+              <td class="mono">${escapeHtml(formatEffectiveRange(b.Effective_From, b.Effective_To))}</td>
+            </tr>`
+          )
+          .join("") ||
+        `<tr><td colspan="4" class="empty-cell">No custom break rules found.</td></tr>`;
     }
   };
 
@@ -604,17 +628,25 @@ async function initMasterData(): Promise<void> {
               />
             </td>
             <td>${unit}</td>
+            <td></td>
           </tr>`;
       });
 
-      const holidayHtml = holidays.map((h) => {
+      const holidayHtml = holidays.map((h, idx) => {
         const isRegular = String(h.Type ?? "").trim() === "Regular";
+        const rule = String(h.Rule ?? "").trim() || "Additional Compensation";
         return `
           <tr>
             <td><span class="schema-tag">Holidays</span></td>
             <td class="mono">${escapeHtml(normalizeDate(h.Date))}</td>
             <td title="${escapeHtml(h["Holiday Name"])}">${escapeHtml(h["Holiday Name"])}</td>
-            <td><span class="pill ${isRegular ? "pill-dark" : "pill-outline"}">${escapeHtml(h.Type)} (${isRegular ? "+100%" : "+30%"})</span></td>
+            <td>
+              <span class="pill ${isRegular ? "pill-dark" : "pill-outline"}">${escapeHtml(h.Type)} (${isRegular ? "+100%" : "+30%"})</span>
+              <span class="schema-tag">${escapeHtml(rule)}</span>
+            </td>
+            <td>
+              <button type="button" class="btn-outline btn-xs" data-edit-holiday="${idx}">Edit</button>
+            </td>
           </tr>`;
       });
 
@@ -871,6 +903,7 @@ async function initMasterData(): Promise<void> {
             <select name="frequency" required>
               <option value="Daily">Daily</option>
               <option value="Per Pay Period">Per Pay Period</option>
+              <option value="First Cutoff">First Cutoff</option>
               <option value="Second Cutoff">Second Cutoff</option>
               <option value="Monthly">Monthly</option>
               <option value="Once">Once</option>
@@ -923,6 +956,8 @@ async function initMasterData(): Promise<void> {
             `<option value="${escapeHtml(c.Component_Name)}">${escapeHtml(c.Component_Name)} (${escapeHtml(normalizeComponentType(c.Type))})</option>`
         )
         .join("");
+      const firstFreq = String(components[0]?.Default_Frequency || "Per Pay Period").trim();
+      const today = normalizeDate(new Date());
 
       openModal(
         "Assign Compensation Item",
@@ -933,25 +968,26 @@ async function initMasterData(): Promise<void> {
           </label>
           <label class="modal-field">
             <span>Pay Component</span>
-            <select name="description" required>${compOptions}</select>
+            <select name="description" id="assignCompSelect" required>${compOptions}</select>
           </label>
+          <div class="modal-field">
+            <span>Inherited Frequency</span>
+            <div class="readonly-frequency-box">
+              <span>Auto-inherited from Pay Component</span>
+              <span class="pill pill-outline" id="assignCompInheritedFreq">${escapeHtml(firstFreq)}</span>
+            </div>
+            <input type="hidden" name="frequency" id="assignCompFrequencyHidden" value="${escapeHtml(firstFreq)}" />
+          </div>
           <label class="modal-field">
             <span>Amount (₱)</span>
             <input type="number" name="amount" step="0.01" required />
           </label>
           <label class="modal-field">
-            <span>Frequency</span>
-            <select name="frequency" required>
-              <option value="Daily">Daily</option>
-              <option value="Per Pay Period">Per Pay Period</option>
-              <option value="Second Cutoff">Second Cutoff</option>
-              <option value="Monthly">Monthly</option>
-              <option value="Once">Once</option>
-            </select>
-          </label>
-          <label class="modal-field">
-            <span>Effective Date</span>
-            <input type="date" name="effectiveDate" value="${normalizeDate(new Date())}" required />
+            <span>Effective Period (From – To)</span>
+            <div class="dual-input">
+              <input type="date" name="effectiveFrom" value="${today}" required aria-label="Effective From" />
+              <input type="date" name="effectiveTo" value="${today}" required aria-label="Effective To" />
+            </div>
           </label>
           <div class="modal-actions">
             <button type="submit" class="btn-primary">Assign Item</button>
@@ -961,9 +997,13 @@ async function initMasterData(): Promise<void> {
           const employeeId = Number(formData.get("employeeId"));
           const description = String(formData.get("description") || "").trim();
           const amount = Number(formData.get("amount") || 0);
-          const frequency = String(formData.get("frequency") || "Per Pay Period").trim();
-          const effectiveDate = String(formData.get("effectiveDate") || "").trim();
           const matched = components.find((c) => c.Component_Name === description);
+          const frequency = String(
+            matched?.Default_Frequency || formData.get("frequency") || "Per Pay Period"
+          ).trim();
+          const effectiveFrom = String(formData.get("effectiveFrom") || today).trim();
+          const effectiveTo = String(formData.get("effectiveTo") || effectiveFrom).trim();
+          const effectiveDate = `${effectiveFrom} – ${effectiveTo}`;
           const type = normalizeComponentType(matched?.Type || "ADD");
 
           setNotice(`Assigning ${description} to Employee #${employeeId}...`);
@@ -985,6 +1025,16 @@ async function initMasterData(): Promise<void> {
           setNotice(`Assigned ${description} (${formatPeso(amount)}) to Employee #${employeeId} in Google Sheets.`);
         }
       );
+
+      const compSelect = document.getElementById("assignCompSelect") as HTMLSelectElement | null;
+      const freqBadge = document.getElementById("assignCompInheritedFreq");
+      const freqHidden = document.getElementById("assignCompFrequencyHidden") as HTMLInputElement | null;
+      compSelect?.addEventListener("change", () => {
+        const matched = components.find((c) => c.Component_Name === compSelect.value);
+        const freq = String(matched?.Default_Frequency || "Per Pay Period").trim();
+        if (freqBadge) freqBadge.textContent = freq;
+        if (freqHidden) freqHidden.value = freq;
+      });
     });
 
     document.querySelector<HTMLButtonElement>('[data-action="bulk-assign"]')?.addEventListener("click", () => {
@@ -1023,6 +1073,7 @@ async function initMasterData(): Promise<void> {
             <select name="frequency" required>
               <option value="Per Pay Period">Per Pay Period</option>
               <option value="Daily">Daily</option>
+              <option value="First Cutoff">First Cutoff</option>
               <option value="Second Cutoff">Second Cutoff</option>
               <option value="Monthly">Monthly</option>
             </select>
@@ -1142,28 +1193,30 @@ async function initMasterData(): Promise<void> {
       );
     });
 
-    document.querySelector<HTMLButtonElement>('[data-action="add-schedule-override"]')?.addEventListener("click", () => {
-      const empOptions = employees
-        .map(
-          (e) =>
-            `<option value="${escapeHtml(e["Employee ID"])}">${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</option>`
-        )
-        .join("");
-      const schedOptions = schedules
-        .map((s) => `<option value="${escapeHtml(s["Schedule ID"])}">${escapeHtml(s["Schedule ID"])}</option>`)
-        .join("");
-      const today = normalizeDate(new Date());
+    document.querySelectorAll<HTMLButtonElement>('[data-action="add-schedule-override"]').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const defaultMode = btn.dataset.overrideMode === "BREAK" ? "BREAK" : "SCHEDULE";
+        const empOptions = employees
+          .map(
+            (e) =>
+              `<option value="${escapeHtml(e["Employee ID"])}">${escapeHtml(e["Employee ID"])} · ${escapeHtml(formatEmployeeName(e.Name))}</option>`
+          )
+          .join("");
+        const schedOptions = schedules
+          .map((s) => `<option value="${escapeHtml(s["Schedule ID"])}">${escapeHtml(s["Schedule ID"])}</option>`)
+          .join("");
+        const today = normalizeDate(new Date());
 
-      openModal(
-        "Add Schedule Override / Custom Break",
-        `
-          <label class="modal-field">
-            <span>Rule Type</span>
-            <select name="ruleType" required>
-              <option value="SCHEDULE">Schedule Override (Schedule_History)</option>
-              <option value="BREAK">Custom Break Allowance (Custom_Breaks)</option>
-            </select>
-          </label>
+        openModal(
+          defaultMode === "BREAK" ? "Add Custom Break" : "Add Schedule Override",
+          `
+            <label class="modal-field">
+              <span>Rule Type</span>
+              <select name="ruleType" required>
+                <option value="SCHEDULE" ${defaultMode === "SCHEDULE" ? "selected" : ""}>Schedule Override (Schedule_History)</option>
+                <option value="BREAK" ${defaultMode === "BREAK" ? "selected" : ""}>Custom Break Allowance (Custom_Breaks)</option>
+              </select>
+            </label>
           <label class="modal-field">
             <span>Employee</span>
             <select name="employeeId" required>${empOptions}</select>
@@ -1239,53 +1292,103 @@ async function initMasterData(): Promise<void> {
           );
         }
       );
+      });
     });
 
-    document.querySelector<HTMLButtonElement>('[data-action="add-holiday"]')?.addEventListener("click", () => {
+    const openHolidayModal = (existing?: HolidayRow): void => {
+      const isEdit = Boolean(existing);
+      const initialDate = existing ? normalizeDate(existing.Date) : normalizeDate(new Date());
+      const initialName = existing ? String(existing["Holiday Name"] ?? "") : "";
+      const initialType = existing ? String(existing.Type ?? "Regular").trim() : "Regular";
+      const initialRule =
+        existing && String(existing.Rule ?? "").trim()
+          ? String(existing.Rule).trim()
+          : "Additional Compensation";
+
       openModal(
-        "Add Holiday",
+        isEdit ? "Edit Holiday" : "Add Holiday",
         `
           <label class="modal-field">
             <span>Date</span>
-            <input type="date" name="date" value="${normalizeDate(new Date())}" required />
+            <input type="date" name="date" value="${escapeHtml(initialDate)}" required />
           </label>
           <label class="modal-field">
             <span>Holiday Name</span>
-            <input type="text" name="holidayName" placeholder="Special Non-Working Holiday" required />
+            <input type="text" name="holidayName" value="${escapeHtml(initialName)}" placeholder="Special Non-Working Holiday" required />
           </label>
           <label class="modal-field">
             <span>Holiday Type</span>
             <select name="type" required>
-              <option value="Regular">Regular (+100%)</option>
-              <option value="Special">Special (+30%)</option>
+              <option value="Regular" ${initialType === "Regular" ? "selected" : ""}>Regular (+100%)</option>
+              <option value="Special" ${initialType === "Special" ? "selected" : ""}>Special (+30%)</option>
+            </select>
+          </label>
+          <label class="modal-field">
+            <span>Holiday Rule</span>
+            <select name="rule" required>
+              <option value="Additional Compensation" ${initialRule === "Additional Compensation" ? "selected" : ""}>Additional Compensation</option>
+              <option value="Early Dismissal (3:30 PM Out)" ${initialRule === "Early Dismissal (3:30 PM Out)" ? "selected" : ""}>Early Dismissal (3:30 PM Out)</option>
             </select>
           </label>
           <div class="modal-actions">
-            <button type="submit" class="btn-primary">Save Holiday</button>
+            <button type="submit" class="btn-primary">${isEdit ? "Update Holiday" : "Save Holiday"}</button>
           </div>
         `,
         async (formData) => {
           const date = String(formData.get("date") || "").trim();
           const holidayName = String(formData.get("holidayName") || "").trim();
           const type = String(formData.get("type") || "Regular").trim();
+          const rule = String(formData.get("rule") || "Additional Compensation").trim();
           if (!date || !holidayName) return;
 
-          setNotice(`Saving holiday "${holidayName}"...`);
-          await PayrollStore.mutateTable({
-            action: "appendRow",
-            table: "Holidays",
-            row: {
-              Date: date,
-              "Holiday Name": holidayName,
-              Type: type,
-            },
-            updatedBy: getUpdatedBy(),
-          });
+          setNotice(`${isEdit ? "Updating" : "Saving"} holiday "${holidayName}"...`);
+          if (isEdit && existing) {
+            await PayrollStore.mutateTable({
+              action: "updateRow",
+              table: "Holidays",
+              keyColumn: "Holiday Name",
+              keyValue: existing["Holiday Name"],
+              row: {
+                Date: date,
+                "Holiday Name": holidayName,
+                Type: type,
+                Rule: rule,
+              },
+              updatedBy: getUpdatedBy(),
+            });
+          } else {
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Holidays",
+              row: {
+                Date: date,
+                "Holiday Name": holidayName,
+                Type: type,
+                Rule: rule,
+              },
+              updatedBy: getUpdatedBy(),
+            });
+          }
           holidays = await PayrollStore.getTable<HolidayRow>("Holidays", { forceRefresh: true });
           renderSettingsAndAccess();
-          setNotice(`Saved ${type} holiday "${holidayName}" (${date}) to Google Sheets.`);
+          setNotice(
+            `${isEdit ? "Updated" : "Saved"} ${type} holiday "${holidayName}" (${date} · ${rule}) to Google Sheets.`
+          );
         }
       );
+    };
+
+    document.querySelector<HTMLButtonElement>('[data-action="add-holiday"]')?.addEventListener("click", () => {
+      openHolidayModal();
+    });
+
+    document.getElementById("settingsTableBody")?.addEventListener("click", (event) => {
+      const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-edit-holiday]");
+      if (!btn || getActiveRole() === "HR") return;
+      const idx = Number(btn.dataset.editHoliday);
+      if (Number.isInteger(idx) && holidays[idx]) {
+        openHolidayModal(holidays[idx]);
+      }
     });
 
     document.querySelector<HTMLButtonElement>('[data-action="save-settings"]')?.addEventListener("click", async () => {
@@ -1464,6 +1567,22 @@ async function initMasterData(): Promise<void> {
         });
         panels.forEach((panel) => {
           panel.hidden = panel.dataset.tabPanel !== target;
+        });
+      });
+    });
+
+    const subtabButtons = document.querySelectorAll<HTMLButtonElement>(".subtab-btn[data-subtab]");
+    const subtabPanels = document.querySelectorAll<HTMLElement>("[data-subtab-panel]");
+    subtabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.subtab;
+        subtabButtons.forEach((b) => {
+          const isMatch = b.dataset.subtab === target;
+          b.classList.toggle("active", isMatch);
+          b.setAttribute("aria-selected", String(isMatch));
+        });
+        subtabPanels.forEach((panel) => {
+          panel.hidden = panel.dataset.subtabPanel !== target;
         });
       });
     });

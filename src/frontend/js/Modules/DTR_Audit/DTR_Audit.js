@@ -2,6 +2,7 @@ import { PayrollStore } from "../../shared/store.js";
 import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { formatEmployeeName, normalizeDate, normalizeTime24, normalizeTimestamp, } from "../../shared/dateUtils.js";
+import { normalizePayableOtHours } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 const ANTI_SPAM_MINUTES = 10;
 const SLOT_COUNT = 6;
@@ -614,8 +615,7 @@ async function initDtrAudit() {
             return date >= cutoffStart && date <= cutoffEnd;
         });
         const otHours = otInCutoff.reduce((sum, o) => {
-            const hours = Number(o.Hours ?? 0);
-            return sum + (Number.isFinite(hours) ? hours : 0);
+            return sum + normalizePayableOtHours(o.Hours);
         }, 0);
         if (exceptionEl)
             exceptionEl.textContent = String(auditRows.filter(isExceptionRow).length);
@@ -993,8 +993,8 @@ async function initDtrAudit() {
           <input type="date" name="date" value="${defaultDateInCutoff()}" required />
         </label>
         <label class="modal-field">
-          <span>Approved OT Hours</span>
-          <input type="number" name="hours" step="0.5" min="0.5" value="1" required />
+          <span>Approved OT Hours (min 1.0, 0.5-hr increments)</span>
+          <input type="number" name="hours" step="0.5" min="1" value="1" required />
         </label>
         <label class="modal-field">
           <span>Reason / Remarks</span>
@@ -1067,12 +1067,13 @@ async function initDtrAudit() {
     const saveOtForm = async (data) => {
         const empId = Number(String(data.get("employeeId") ?? ""));
         const date = String(data.get("date") ?? "").trim();
-        const hours = Number(String(data.get("hours") ?? ""));
+        const rawHours = Number(String(data.get("hours") ?? ""));
         const reason = String(data.get("reason") ?? "").trim();
-        if (!Number.isFinite(empId) || !date || !Number.isFinite(hours) || hours <= 0) {
-            setNotice("Overtime requires a valid employee, date, and hours above zero.");
+        if (!Number.isFinite(empId) || !date || !Number.isFinite(rawHours) || rawHours < 1.0) {
+            setNotice("Overtime requires a valid employee, date, and at least 1.0 hour.");
             return;
         }
+        const hours = normalizePayableOtHours(rawHours);
         setNotice(`Logging ${formatOvertimeHours(hours)} OT hours for Employee #${empId}...`);
         await PayrollStore.mutateTable({
             action: "appendRow",

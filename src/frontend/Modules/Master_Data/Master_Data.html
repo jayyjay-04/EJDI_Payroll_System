@@ -194,7 +194,7 @@
                       <th data-sort-key="Description" data-sort-type="string">Description</th>
                       <th class="num" data-sort-key="Amount" data-sort-type="number">Amount</th>
                       <th data-sort-key="Frequency" data-sort-type="string">Frequency</th>
-                      <th data-sort-key="Effective_Date" data-sort-type="date">Effective Date</th>
+                      <th data-sort-key="Effective_Date" data-sort-type="date">Effective (From – To)</th>
                     </tr>
                   </thead>
                   <tbody id="compensationTableBody"></tbody>
@@ -204,8 +204,38 @@
           </section>
 
           <!-- TAB 3: Schedules & Custom Breaks -->
-          <section class="split-grid" id="panel-schedules" data-tab-panel="schedules" hidden>
-            <article class="data-panel">
+          <section class="schedules-stack" id="panel-schedules" data-tab-panel="schedules" hidden>
+            <div class="subtab-bar" role="tablist" aria-label="Schedules &amp; Breaks Views">
+              <button
+                type="button"
+                class="subtab-btn active"
+                role="tab"
+                aria-selected="true"
+                data-subtab="templates"
+              >
+                Shift Templates (Schedules)
+              </button>
+              <button
+                type="button"
+                class="subtab-btn"
+                role="tab"
+                aria-selected="false"
+                data-subtab="history"
+              >
+                Schedule History
+              </button>
+              <button
+                type="button"
+                class="subtab-btn"
+                role="tab"
+                aria-selected="false"
+                data-subtab="breaks"
+              >
+                Custom Breaks
+              </button>
+            </div>
+
+            <article class="data-panel" data-subtab-panel="templates">
               <div class="panel-toolbar">
                 <div class="panel-title-group">
                   <h3>Shift Templates</h3>
@@ -231,28 +261,51 @@
               </div>
             </article>
 
-            <article class="data-panel">
+            <article class="data-panel" data-subtab-panel="history" hidden>
               <div class="panel-toolbar">
                 <div class="panel-title-group">
-                  <h3>Overrides &amp; Custom Breaks</h3>
-                  <span class="schema-tag">Schedule_History / Custom_Breaks</span>
+                  <h3>Employee Schedule History</h3>
+                  <span class="schema-tag">Sheet: Schedule_History</span>
                 </div>
-                <button type="button" class="btn-outline" data-action="add-schedule-override">
-                  + Override / Break
+                <button type="button" class="btn-outline" data-action="add-schedule-override" data-override-mode="SCHEDULE">
+                  + Schedule Override
                 </button>
               </div>
               <div class="table-scroll">
-                <table class="db-table" id="overridesTable">
+                <table class="db-table" id="scheduleHistoryTable">
                   <thead>
                     <tr>
-                      <th>Table</th>
                       <th>Employee ID</th>
-                      <th>Rule / Schedule</th>
-                      <th>Effective_From</th>
-                      <th>Effective_To</th>
+                      <th>Schedule ID</th>
+                      <th>Effective (From – To)</th>
                     </tr>
                   </thead>
-                  <tbody id="overridesTableBody"></tbody>
+                  <tbody id="scheduleHistoryTableBody"></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="data-panel" data-subtab-panel="breaks" hidden>
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Employee Custom Breaks</h3>
+                  <span class="schema-tag">Sheet: Custom_Breaks</span>
+                </div>
+                <button type="button" class="btn-outline" data-action="add-schedule-override" data-override-mode="BREAK">
+                  + Custom Break
+                </button>
+              </div>
+              <div class="table-scroll">
+                <table class="db-table" id="customBreaksTable">
+                  <thead>
+                    <tr>
+                      <th>Employee ID</th>
+                      <th class="num">Break 1 (mins)</th>
+                      <th class="num">Break 2 (mins)</th>
+                      <th>Effective (From – To)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="customBreaksTableBody"></tbody>
                 </table>
               </div>
             </article>
@@ -282,7 +335,8 @@
                       <th>Source</th>
                       <th>Parameter / Date</th>
                       <th>Value / Holiday Name</th>
-                      <th>Type / Unit</th>
+                      <th>Type / Rule</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
                   <tbody id="settingsTableBody"></tbody>

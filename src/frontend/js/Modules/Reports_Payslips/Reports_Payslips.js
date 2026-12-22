@@ -317,9 +317,6 @@ async function initReportsPayslips() {
     const rebuildPayslipDataset = () => {
         payslipRows = computePayslipRows(employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd);
         isLockedSource = hasLockedRunForCutoff(generated, cutoffKey);
-        const badge = document.getElementById("reportsCutoffBadge");
-        if (badge)
-            badge.textContent = getCutoffLabel(cutoffKey);
         const sourceTag = document.getElementById("payslipSourceTag");
         if (sourceTag) {
             sourceTag.textContent = isLockedSource ? "Locked Run · PDF Ready" : "Live Draft · PDF Ready";
@@ -428,8 +425,31 @@ async function initReportsPayslips() {
         populatePayslipSelect();
         renderPayslip();
     };
+    const populateReportsPeriodOptions = () => {
+        const reportsPeriodSelect = document.getElementById("reportsPeriodSelect");
+        if (!reportsPeriodSelect || reportsPeriodSelect.options.length > 0)
+            return;
+        const prevKey = (key) => {
+            const [y, m, d] = key.split("-").map(Number);
+            if (d === 16)
+                return `${y}-${String(m).padStart(2, "0")}-01`;
+            const prev = new Date(y, m - 2, 16);
+            return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
+        };
+        let key = getCurrentCutoffKey();
+        for (let i = 0; i < 12; i++) {
+            const opt = document.createElement("option");
+            opt.value = key;
+            opt.textContent = getCutoffLabel(key);
+            reportsPeriodSelect.appendChild(opt);
+            key = prevKey(key);
+        }
+    };
     const syncCutoffPeriod = (explicitPeriod, honorExplicit = false) => {
-        const periodSelect = document.getElementById("periodSelect");
+        populateReportsPeriodOptions();
+        const reportsPeriodSelect = document.getElementById("reportsPeriodSelect");
+        const periodSelect = reportsPeriodSelect ||
+            document.getElementById("periodSelect");
         let resolved = explicitPeriod && /^\d{4}-\d{2}-(01|16)$/.test(explicitPeriod) ? explicitPeriod : "";
         if (!resolved) {
             try {
@@ -504,6 +524,9 @@ async function initReportsPayslips() {
                 panels.forEach((p) => {
                     p.hidden = p.dataset.tabPanel !== target;
                 });
+                const runsActions = document.getElementById("runsTabActions");
+                if (runsActions)
+                    runsActions.hidden = target !== "runs";
             });
         });
     };
@@ -763,6 +786,16 @@ async function initReportsPayslips() {
         renderAll();
         setNotice(`Loaded ${payslipRows.length} employee payslips for ${getCutoffLabel(cutoffKey)}.`);
     };
+    document.getElementById("reportsPeriodSelect")?.addEventListener("change", (event) => {
+        const nextPeriod = event.target.value;
+        try {
+            sessionStorage.setItem(PERIOD_STORAGE_KEY, nextPeriod);
+        }
+        catch {
+            /* Ignore storage errors */
+        }
+        handlePeriod(nextPeriod, true);
+    });
     document.addEventListener("periodchange", (event) => {
         handlePeriod(event.detail?.period, true);
     });
