@@ -313,6 +313,81 @@
 
           <!-- TAB 4: Settings, Holidays & Access -->
           <section class="split-grid" id="panel-settings" data-tab-panel="settings" hidden>
+            <article class="data-panel cutoff-settings-panel" id="cutoffSettingsPanel">
+              <div class="panel-toolbar">
+                <div class="panel-title-group">
+                  <h3>Pay Cutoff Schedule</h3>
+                  <span class="schema-tag">Sheet: Settings</span>
+                </div>
+                <div class="toolbar-right">
+                  <button type="button" class="btn-outline" id="btnResetCutoffs">
+                    Reset to Default (11–25 / 26–10)
+                  </button>
+                  <button type="button" class="btn-primary" id="btnSaveCutoffs">
+                    Save Cutoffs
+                  </button>
+                </div>
+              </div>
+
+              <div class="cutoff-presets" role="group" aria-label="Cutoff Schedule Presets">
+                <span class="cutoff-presets-label">Quick Presets:</span>
+                <button
+                  type="button"
+                  class="preset-btn"
+                  data-cutoff-preset="11-25-26-10"
+                >
+                  11 – 25 / 26 – 10 <span class="preset-sub">(Company Default)</span>
+                </button>
+                <button
+                  type="button"
+                  class="preset-btn"
+                  data-cutoff-preset="1-15-16-31"
+                >
+                  1 – 15 / 16 – End <span class="preset-sub">(Standard Semi-Monthly)</span>
+                </button>
+              </div>
+
+              <div class="cutoff-cards-grid">
+                <div class="cutoff-card">
+                  <div class="cutoff-card-head">
+                    <strong>1st Cutoff</strong>
+                    <span class="pill pill-dark">SSS + PhilHealth</span>
+                  </div>
+                  <div class="cutoff-fields">
+                    <label class="cutoff-field">
+                      <span>Start Day</span>
+                      <select id="cutoff1Start" class="cutoff-day-select" aria-label="1st Cutoff Start Day"></select>
+                    </label>
+                    <label class="cutoff-field">
+                      <span>End Day</span>
+                      <select id="cutoff1End" class="cutoff-day-select" aria-label="1st Cutoff End Day"></select>
+                    </label>
+                  </div>
+                  <p class="cutoff-preview" id="cutoff1Preview">—</p>
+                </div>
+
+                <div class="cutoff-card">
+                  <div class="cutoff-card-head">
+                    <strong>2nd Cutoff</strong>
+                    <span class="pill pill-outline">Pag-IBIG</span>
+                  </div>
+                  <div class="cutoff-fields">
+                    <label class="cutoff-field">
+                      <span>Start Day</span>
+                      <select id="cutoff2Start" class="cutoff-day-select" aria-label="2nd Cutoff Start Day"></select>
+                    </label>
+                    <label class="cutoff-field">
+                      <span>End Day</span>
+                      <select id="cutoff2End" class="cutoff-day-select" aria-label="2nd Cutoff End Day"></select>
+                    </label>
+                  </div>
+                  <p class="cutoff-preview" id="cutoff2Preview">—</p>
+                </div>
+              </div>
+
+              <p class="cutoff-status" id="cutoffStatusMsg" role="status" aria-live="polite"></p>
+            </article>
+
             <article class="data-panel">
               <div class="panel-toolbar">
                 <div class="panel-title-group">

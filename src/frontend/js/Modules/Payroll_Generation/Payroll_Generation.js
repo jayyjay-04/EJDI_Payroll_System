@@ -1,7 +1,7 @@
 import { PayrollStore } from "../../shared/store.js";
 import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
-import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCurrentCutoffKey, round2, getRateSetting, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
+import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCutoffKey, getCurrentCutoffKey, round2, getRateSetting, setCachedCutoffConfig, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 const PERIOD_STORAGE_KEY = "ejdi_period";
 const ROLE_STORAGE_KEY = "ejdi_preview_role";
@@ -95,6 +95,7 @@ async function initPayrollGeneration() {
     let range = getCutoffRange(cutoffKey);
     let cutoffStart = range.start;
     let cutoffEnd = range.end;
+    let customRangeActive = false;
     let sortKey = "employeeId";
     let sortDir = "asc";
     let currentPage = 1;
@@ -198,9 +199,10 @@ async function initPayrollGeneration() {
                 : "Ready for verification";
         }
         if (badgeEl) {
-            badgeEl.textContent = lockedRun
-                ? `${getCutoffLabel(cutoffKey)} · LOCKED`
-                : getCutoffLabel(cutoffKey);
+            const baseLabel = customRangeActive
+                ? `${cutoffStart} – ${cutoffEnd}`
+                : getCutoffLabel(cutoffKey, settings);
+            badgeEl.textContent = lockedRun ? `${baseLabel} · LOCKED` : baseLabel;
         }
     };
     const renderRegister = (displayRows) => {
@@ -312,6 +314,7 @@ async function initPayrollGeneration() {
         renderAll();
     };
     const syncCutoffPeriod = (explicitPeriod, honorExplicit = false) => {
+        setCachedCutoffConfig(settings);
         const periodSelect = document.getElementById("periodSelect");
         let resolved = explicitPeriod && /^\d{4}-\d{2}-(01|16)$/.test(explicitPeriod) ? explicitPeriod : "";
         if (!resolved) {
@@ -331,7 +334,8 @@ async function initPayrollGeneration() {
             ? Array.from(new Set(timeEntries
                 .map((te) => normalizeDate(te["Time Entry"]))
                 .filter((d) => d.length >= 10)
-                .map((d) => Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`))).sort()
+                .map((d) => getCutoffKey(d, settings))
+                .filter((k) => k.length > 0))).sort()
             : [];
         const latestEntryCutoff = entryCutoffs[entryCutoffs.length - 1] ?? "";
         if (latestEntryCutoff &&
@@ -340,11 +344,18 @@ async function initPayrollGeneration() {
             resolved = latestEntryCutoff;
         }
         if (!resolved)
-            resolved = getCurrentCutoffKey();
+            resolved = getCurrentCutoffKey(settings);
         cutoffKey = resolved;
-        range = getCutoffRange(cutoffKey);
+        range = getCutoffRange(cutoffKey, settings);
         cutoffStart = range.start;
         cutoffEnd = range.end;
+        customRangeActive = false;
+        const fromInput = document.getElementById("customRangeFrom");
+        const toInput = document.getElementById("customRangeTo");
+        if (fromInput)
+            fromInput.value = cutoffStart;
+        if (toInput)
+            toInput.value = cutoffEnd;
         if (lastAppliedStatutoryCutoff !== cutoffKey) {
             applyCutoffStatutoryDefaults(cutoffKey);
             lastAppliedStatutoryCutoff = cutoffKey;
@@ -528,6 +539,19 @@ async function initPayrollGeneration() {
     const recomputeBtn = document.querySelector('[data-action="recompute-draft"]');
     recomputeBtn?.addEventListener("click", async () => {
         await reload(true);
+    });
+    document.getElementById("btnApplyCustomRange")?.addEventListener("click", () => {
+        const fromVal = document.getElementById("customRangeFrom")?.value || "";
+        const toVal = document.getElementById("customRangeTo")?.value || "";
+        if (!fromVal || !toVal || fromVal > toVal) {
+            setNotice("Custom range requires valid From and To dates (From <= To).");
+            return;
+        }
+        cutoffStart = fromVal;
+        cutoffEnd = toVal;
+        customRangeActive = true;
+        recomputeAndRender();
+        setNotice(`Applied custom payroll date range: ${cutoffStart} – ${cutoffEnd}.`);
     });
     const lockBtn = document.querySelector('[data-action="lock-save-run"]');
     lockBtn?.addEventListener("click", async () => {

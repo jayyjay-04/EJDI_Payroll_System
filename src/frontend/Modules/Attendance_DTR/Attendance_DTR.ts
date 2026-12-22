@@ -7,6 +7,7 @@ import {
   normalizeTimestamp,
   formatEmployeeName,
 } from "../../shared/dateUtils.js";
+import { getCutoffKey, getCutoffLabel } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 import { runBiometricsSync } from "./biometricsSync.js";
 
@@ -87,28 +88,6 @@ function getUpdatedBy(): string {
   } catch {
     return "System";
   }
-}
-
-/**
- * Computes the semi-monthly cutoff key (YYYY-MM-01 or YYYY-MM-16) for a YYYY-MM-DD date.
- */
-function getCutoffKey(dateStr: string): string {
-  if (!dateStr || dateStr.length < 10) return "";
-  const day = Number(dateStr.slice(8, 10));
-  if (!Number.isFinite(day)) return "";
-  return day <= 15 ? `${dateStr.slice(0, 7)}-01` : `${dateStr.slice(0, 7)}-16`;
-}
-
-/**
- * Formats a cutoff key into its display label.
- */
-function getCutoffLabel(key: string): string {
-  const [y, m, d] = key.split("-");
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const mi = Number(m) - 1;
-  if (d === "01") return `${months[mi]} 1 – 15, ${y}`;
-  const lastDay = new Date(Number(y), mi + 1, 0).getDate();
-  return `${months[mi]} 16 – ${lastDay}, ${y}`;
 }
 
 /**

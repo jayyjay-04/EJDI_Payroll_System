@@ -2,7 +2,7 @@ import { PayrollStore } from "../../shared/store.js";
 import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
 import { formatEmployeeName, normalizeDate, normalizeTime24, normalizeTimestamp, } from "../../shared/dateUtils.js";
-import { normalizePayableOtHours } from "../../shared/payrollEngine.js";
+import { getCurrentCutoffKey, getCutoffKey, getCutoffLabel, getCutoffRange, normalizePayableOtHours, } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 const ANTI_SPAM_MINUTES = 10;
 const SLOT_COUNT = 6;
@@ -218,26 +218,6 @@ function addDays(dateStr, delta) {
     return `${yy}-${mm}-${dd}`;
 }
 /**
- * Resolves the [start, end] date range of a semi-monthly cutoff key.
- */
-function getCutoffRange(key) {
-    const [y, m, d] = key.split("-");
-    const startDay = d === "01" ? 1 : 16;
-    const endDay = d === "01" ? 15 : new Date(Number(y), Number(m), 0).getDate();
-    return {
-        start: `${y}-${m}-${String(startDay).padStart(2, "0")}`,
-        end: `${y}-${m}-${String(endDay).padStart(2, "0")}`,
-    };
-}
-/**
- * Computes the semi-monthly cutoff key containing today (Asia/Manila date).
- */
-function getCurrentCutoffKey() {
-    const today = normalizeDate(new Date());
-    const day = Number(today.slice(8, 10));
-    return day <= 15 ? `${today.slice(0, 7)}-01` : `${today.slice(0, 7)}-16`;
-}
-/**
  * Reads the saved cutoff key from sessionStorage, defaulting to today's cutoff.
  */
 function resolveSavedCutoffKey() {
@@ -250,18 +230,6 @@ function resolveSavedCutoffKey() {
         return getCurrentCutoffKey();
     }
     return getCurrentCutoffKey();
-}
-/**
- * Formats a cutoff key into its display label.
- */
-function getCutoffLabel(key) {
-    const [y, m, d] = key.split("-");
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const mi = Number(m) - 1;
-    if (d === "01")
-        return `${months[mi]} 1 – 15, ${y}`;
-    const lastDay = new Date(Number(y), mi + 1, 0).getDate();
-    return `${months[mi]} 16 – ${lastDay}, ${y}`;
 }
 /**
  * Reads the active preview role from sessionStorage, defaulting to FINANCE.
@@ -1235,7 +1203,8 @@ async function initDtrAudit() {
             ? Array.from(new Set(timeEntries
                 .map((te) => normalizeDate(te["Time Entry"]))
                 .filter((d) => d.length >= 10)
-                .map((d) => Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`))).sort()
+                .map((d) => getCutoffKey(d))
+                .filter((k) => k.length > 0))).sort()
             : [];
         const latestEntryCutoff = entryCutoffs[entryCutoffs.length - 1] ?? "";
         if (latestEntryCutoff &&

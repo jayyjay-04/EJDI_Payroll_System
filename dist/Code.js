@@ -267,6 +267,69 @@ function applySheetMutation(payload) {
     }
     return { ok: false, error: `Unsupported action: ${String((_g = payload.action) !== null && _g !== void 0 ? _g : "")}` };
 }
+function getBackendCutoffConfig() {
+    var _a;
+    const cfg = { c1Start: 11, c1End: 25, c2Start: 26, c2End: 10 };
+    try {
+        const ss = SpreadsheetApp.getActiveSpreadsheet();
+        const sheet = ss.getSheetByName("Settings");
+        if (!sheet)
+            return cfg;
+        const clamp = (v, fb) => {
+            const n = Math.floor(Number(v));
+            return Number.isFinite(n) && n >= 1 && n <= 31 ? n : fb;
+        };
+        for (const row of sheetToRows(sheet)) {
+            const param = String((_a = row["Parameter"]) !== null && _a !== void 0 ? _a : "").trim();
+            if (param === "Cutoff_1_Start")
+                cfg.c1Start = clamp(row["Value"], cfg.c1Start);
+            else if (param === "Cutoff_1_End")
+                cfg.c1End = clamp(row["Value"], cfg.c1End);
+            else if (param === "Cutoff_2_Start")
+                cfg.c2Start = clamp(row["Value"], cfg.c2Start);
+            else if (param === "Cutoff_2_End")
+                cfg.c2End = clamp(row["Value"], cfg.c2End);
+        }
+    }
+    catch (err) {
+        void err;
+    }
+    return cfg;
+}
+function dateToBackendCutoffKey(dateStr, cfg) {
+    const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match)
+        return "";
+    const y = Number(match[1]);
+    const m = Number(match[2]);
+    const day = Number(match[3]);
+    if (cfg.c1End >= cfg.c1Start) {
+        if (day >= cfg.c1Start && day <= cfg.c1End)
+            return `${y}-${String(m).padStart(2, "0")}-01`;
+    }
+    else if (day >= cfg.c1Start) {
+        return `${y}-${String(m).padStart(2, "0")}-01`;
+    }
+    else if (day <= cfg.c1End) {
+        const prev = new Date(y, m - 2, 1);
+        return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-01`;
+    }
+    if (cfg.c2End >= cfg.c2Start) {
+        if (day >= cfg.c2Start && day <= cfg.c2End)
+            return `${y}-${String(m).padStart(2, "0")}-16`;
+    }
+    else {
+        if (day >= cfg.c2Start)
+            return `${y}-${String(m).padStart(2, "0")}-16`;
+        if (day <= cfg.c2End) {
+            const prev = new Date(y, m - 2, 1);
+            return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
+        }
+    }
+    return day < cfg.c2Start
+        ? `${y}-${String(m).padStart(2, "0")}-01`
+        : `${y}-${String(m).padStart(2, "0")}-16`;
+}
 /**
  * Collects the semi-monthly cutoff keys locked by Generated_Payroll runs,
  * reading both legacy SSID keys and human-readable Period labels.
@@ -279,6 +342,7 @@ function getLockedCutoffKeys() {
         const sheet = ss.getSheetByName("Generated_Payroll");
         if (!sheet)
             return keys;
+        const cfg = getBackendCutoffConfig();
         const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
         for (const row of sheetToRows(sheet)) {
             const texts = [String((_a = row["SSID"]) !== null && _a !== void 0 ? _a : ""), String((_b = row["Period"]) !== null && _b !== void 0 ? _b : "")];
@@ -293,8 +357,10 @@ function getLockedCutoffKeys() {
                 if (label) {
                     const monthIndex = monthNames.indexOf(label[1].toLowerCase());
                     if (monthIndex >= 0) {
-                        const day = Number(label[2]);
-                        keys.add(`${label[3]}-${String(monthIndex + 1).padStart(2, "0")}-${day <= 15 ? "01" : "16"}`);
+                        const startIso = `${label[3]}-${String(monthIndex + 1).padStart(2, "0")}-${String(Number(label[2])).padStart(2, "0")}`;
+                        const mapped = dateToBackendCutoffKey(startIso, cfg);
+                        if (mapped)
+                            keys.add(mapped);
                     }
                 }
             }
@@ -311,6 +377,7 @@ function getLockedCutoffKeys() {
  */
 function payloadCutoffKeys(payload) {
     const keys = new Set();
+    const cfg = getBackendCutoffConfig();
     const visit = (item) => {
         if (!item || typeof item !== "object")
             return;
@@ -328,8 +395,9 @@ function payloadCutoffKeys(payload) {
                 }
             }
             if (dateStr) {
-                const day = Number(dateStr.slice(8, 10));
-                keys.add(`${dateStr.slice(0, 7)}-${day <= 15 ? "01" : "16"}`);
+                const mapped = dateToBackendCutoffKey(dateStr, cfg);
+                if (mapped)
+                    keys.add(mapped);
             }
         }
     };

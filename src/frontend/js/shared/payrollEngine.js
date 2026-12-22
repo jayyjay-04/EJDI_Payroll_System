@@ -145,39 +145,151 @@ export function addDays(dateStr, delta) {
     const dd = String(date.getDate()).padStart(2, "0");
     return `${yy}-${mm}-${dd}`;
 }
-export function getCutoffRange(key) {
-    const [y, m, d] = key.split("-");
-    const startDay = d === "01" ? 1 : 16;
-    const endDay = d === "01" ? 15 : new Date(Number(y), Number(m), 0).getDate();
+const CUTOFF_CONFIG_STORAGE_KEY = "ejdi_cutoff_config";
+export const DEFAULT_CUTOFF_CONFIG = {
+    c1Start: 11,
+    c1End: 25,
+    c2Start: 26,
+    c2End: 10,
+};
+function clampDay(value, fallback) {
+    const num = Math.floor(Number(value));
+    return Number.isFinite(num) && num >= 1 && num <= 31 ? num : fallback;
+}
+function readCachedCutoffConfig() {
+    try {
+        const raw = localStorage.getItem(CUTOFF_CONFIG_STORAGE_KEY);
+        if (!raw)
+            return { ...DEFAULT_CUTOFF_CONFIG };
+        const parsed = JSON.parse(raw);
+        return {
+            c1Start: clampDay(parsed.c1Start, DEFAULT_CUTOFF_CONFIG.c1Start),
+            c1End: clampDay(parsed.c1End, DEFAULT_CUTOFF_CONFIG.c1End),
+            c2Start: clampDay(parsed.c2Start, DEFAULT_CUTOFF_CONFIG.c2Start),
+            c2End: clampDay(parsed.c2End, DEFAULT_CUTOFF_CONFIG.c2End),
+        };
+    }
+    catch {
+        return { ...DEFAULT_CUTOFF_CONFIG };
+    }
+}
+export function getCutoffConfig(settings) {
+    if (!settings || settings.length === 0) {
+        return readCachedCutoffConfig();
+    }
+    const map = new Map();
+    for (const s of settings) {
+        map.set(String(s.Parameter ?? "").trim(), Number(s.Value));
+    }
+    const base = readCachedCutoffConfig();
     return {
-        start: `${y}-${m}-${String(startDay).padStart(2, "0")}`,
-        end: `${y}-${m}-${String(endDay).padStart(2, "0")}`,
+        c1Start: map.has("Cutoff_1_Start") ? clampDay(map.get("Cutoff_1_Start"), base.c1Start) : base.c1Start,
+        c1End: map.has("Cutoff_1_End") ? clampDay(map.get("Cutoff_1_End"), base.c1End) : base.c1End,
+        c2Start: map.has("Cutoff_2_Start") ? clampDay(map.get("Cutoff_2_Start"), base.c2Start) : base.c2Start,
+        c2End: map.has("Cutoff_2_End") ? clampDay(map.get("Cutoff_2_End"), base.c2End) : base.c2End,
     };
 }
-export function getCurrentCutoffKey() {
-    const today = normalizeDate(new Date());
-    const day = Number(today.slice(8, 10));
-    return day <= 15 ? `${today.slice(0, 7)}-01` : `${today.slice(0, 7)}-16`;
+export function setCachedCutoffConfig(settings) {
+    const next = getCutoffConfig(settings);
+    try {
+        const prevRaw = localStorage.getItem(CUTOFF_CONFIG_STORAGE_KEY);
+        const nextRaw = JSON.stringify(next);
+        if (prevRaw !== nextRaw) {
+            localStorage.setItem(CUTOFF_CONFIG_STORAGE_KEY, nextRaw);
+            if (typeof document !== "undefined") {
+                document.dispatchEvent(new CustomEvent("cutoffconfigchange", { detail: next }));
+            }
+        }
+    }
+    catch {
+        /* Ignore storage errors */
+    }
+    return next;
 }
-export function getCutoffLabel(key) {
-    const [y, m, d] = key.split("-");
+function formatYmdClamped(year, month1Based, day) {
+    const d = new Date(year, month1Based - 1, 1);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const safeDay = Math.min(Math.max(1, day), lastDay);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(safeDay).padStart(2, "0")}`;
+}
+export function getCutoffRange(key, settings) {
+    const [yStr, mStr, dStr] = key.split("-");
+    const y = Number(yStr);
+    const m = Number(mStr);
+    const cfg = getCutoffConfig(settings);
+    const isFirst = dStr === "01";
+    const startDay = isFirst ? cfg.c1Start : cfg.c2Start;
+    const endDay = isFirst ? cfg.c1End : cfg.c2End;
+    const start = formatYmdClamped(y, m, startDay);
+    const crossesMonth = endDay < startDay;
+    const end = formatYmdClamped(y, crossesMonth ? m + 1 : m, endDay);
+    return { start, end };
+}
+export function previousCutoffKey(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    if (d === 16)
+        return `${y}-${String(m).padStart(2, "0")}-01`;
+    const prev = new Date(y, m - 2, 16);
+    return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
+}
+export function isFirstCutoffKey(key) {
+    return key.endsWith("-01");
+}
+export function getCurrentCutoffKey(settings) {
+    return getCutoffKey(normalizeDate(new Date()), settings);
+}
+export function getCutoffLabel(key, settings) {
+    const { start, end } = getCutoffRange(key, settings);
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const mi = Number(m) - 1;
-    if (d === "01")
-        return `${months[mi]} 1 – 15, ${y}`;
-    const lastDay = new Date(Number(y), mi + 1, 0).getDate();
-    return `${months[mi]} 16 – ${lastDay}, ${y}`;
+    const [sy, sm, sd] = start.split("-").map(Number);
+    const [ey, em, ed] = end.split("-").map(Number);
+    if (!sy || !ey)
+        return key;
+    if (sy === ey && sm === em) {
+        return `${months[sm - 1]} ${sd} – ${ed}, ${sy}`;
+    }
+    if (sy === ey) {
+        return `${months[sm - 1]} ${sd} – ${months[em - 1]} ${ed}, ${sy}`;
+    }
+    return `${months[sm - 1]} ${sd}, ${sy} – ${months[em - 1]} ${ed}, ${ey}`;
 }
-export function getCutoffKey(dateStr) {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime()))
+export function getCutoffKey(dateStr, settings) {
+    const iso = normalizeDate(dateStr);
+    if (!iso || iso.length < 10)
         return "";
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = d.getDate();
-    if (day <= 15)
-        return `${y}-${m}-01`;
-    return `${y}-${m}-16`;
+    const [y, m, day] = iso.split("-").map(Number);
+    const cfg = getCutoffConfig(settings);
+    // Check Cutoff 1 in current month (and previous month if Cutoff 1 crosses month)
+    if (cfg.c1End >= cfg.c1Start) {
+        if (day >= cfg.c1Start && day <= cfg.c1End) {
+            return `${y}-${String(m).padStart(2, "0")}-01`;
+        }
+    }
+    else if (day >= cfg.c1Start) {
+        return `${y}-${String(m).padStart(2, "0")}-01`;
+    }
+    else if (day <= cfg.c1End) {
+        const prev = new Date(y, m - 2, 1);
+        return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-01`;
+    }
+    // Check Cutoff 2 (may cross month boundary, e.g. 26 -> 10)
+    if (cfg.c2End >= cfg.c2Start) {
+        if (day >= cfg.c2Start && day <= cfg.c2End) {
+            return `${y}-${String(m).padStart(2, "0")}-16`;
+        }
+    }
+    else {
+        if (day >= cfg.c2Start) {
+            return `${y}-${String(m).padStart(2, "0")}-16`;
+        }
+        if (day <= cfg.c2End) {
+            const prev = new Date(y, m - 2, 1);
+            return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
+        }
+    }
+    return day < cfg.c2Start
+        ? `${y}-${String(m).padStart(2, "0")}-01`
+        : `${y}-${String(m).padStart(2, "0")}-16`;
 }
 function buildPunchesByEmpDate(timeEntries, cutoffStart, cutoffEnd) {
     const punchesByEmpDate = new Map();
@@ -292,6 +404,7 @@ function buildOtByEmp(overtime, cutoffStart, cutoffEnd) {
 }
 export function computePayrollEngine(input) {
     const { employees, compensation, settings, overtime, timeEntries, disputes, templates, history, breaks, holidays, cutoffKey, cutoffStart, cutoffEnd, } = input;
+    setCachedCutoffConfig(settings);
     const sssRate = getRateSetting(settings, "SSS_Rate", 0.12);
     const phRate = getRateSetting(settings, "PhilHealth_Rate", 0.05);
     const piRate = getRateSetting(settings, "PagIBIG_Rate", 0.02);

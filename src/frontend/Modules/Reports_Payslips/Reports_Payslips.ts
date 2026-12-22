@@ -5,7 +5,10 @@ import {
   computePayrollEngine,
   getCutoffRange,
   getCutoffLabel,
+  getCutoffKey,
   getCurrentCutoffKey,
+  previousCutoffKey,
+  setCachedCutoffConfig,
   normalizeDate,
   normalizeTimestamp,
   EngineInput,
@@ -717,26 +720,21 @@ async function initReportsPayslips(): Promise<void> {
     const reportsPeriodSelect = document.getElementById(
       "reportsPeriodSelect"
     ) as HTMLSelectElement | null;
-    if (!reportsPeriodSelect || reportsPeriodSelect.options.length > 0) return;
+    if (!reportsPeriodSelect) return;
+    reportsPeriodSelect.innerHTML = "";
 
-    const prevKey = (key: string): string => {
-      const [y, m, d] = key.split("-").map(Number);
-      if (d === 16) return `${y}-${String(m).padStart(2, "0")}-01`;
-      const prev = new Date(y, m - 2, 16);
-      return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
-    };
-
-    let key = getCurrentCutoffKey();
+    let key = getCurrentCutoffKey(settings);
     for (let i = 0; i < 12; i++) {
       const opt = document.createElement("option");
       opt.value = key;
-      opt.textContent = getCutoffLabel(key);
+      opt.textContent = getCutoffLabel(key, settings);
       reportsPeriodSelect.appendChild(opt);
-      key = prevKey(key);
+      key = previousCutoffKey(key);
     }
   };
 
   const syncCutoffPeriod = (explicitPeriod?: string, honorExplicit = false): void => {
+    setCachedCutoffConfig(settings);
     populateReportsPeriodOptions();
     const reportsPeriodSelect = document.getElementById(
       "reportsPeriodSelect"
@@ -767,9 +765,8 @@ async function initReportsPayslips(): Promise<void> {
               timeEntries
                 .map((te) => normalizeDate(te["Time Entry"]))
                 .filter((d) => d.length >= 10)
-                .map((d) =>
-                  Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`
-                )
+                .map((d) => getCutoffKey(d, settings))
+                .filter((k) => k.length > 0)
             )
           ).sort()
         : [];

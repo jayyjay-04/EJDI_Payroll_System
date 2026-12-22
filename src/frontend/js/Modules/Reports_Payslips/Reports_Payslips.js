@@ -1,7 +1,7 @@
 import { PayrollStore } from "../../shared/store.js";
 import { requireAuth } from "../../shared/auth.js";
 import { sortRows, bindSortableHeaders } from "../../shared/tableSort.js";
-import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCurrentCutoffKey, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
+import { computePayrollEngine, getCutoffRange, getCutoffLabel, getCutoffKey, getCurrentCutoffKey, previousCutoffKey, setCachedCutoffConfig, normalizeDate, normalizeTimestamp, } from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 const PERIOD_STORAGE_KEY = "ejdi_period";
 const php = (n) => `₱${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -482,25 +482,20 @@ async function initReportsPayslips() {
     };
     const populateReportsPeriodOptions = () => {
         const reportsPeriodSelect = document.getElementById("reportsPeriodSelect");
-        if (!reportsPeriodSelect || reportsPeriodSelect.options.length > 0)
+        if (!reportsPeriodSelect)
             return;
-        const prevKey = (key) => {
-            const [y, m, d] = key.split("-").map(Number);
-            if (d === 16)
-                return `${y}-${String(m).padStart(2, "0")}-01`;
-            const prev = new Date(y, m - 2, 16);
-            return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}-16`;
-        };
-        let key = getCurrentCutoffKey();
+        reportsPeriodSelect.innerHTML = "";
+        let key = getCurrentCutoffKey(settings);
         for (let i = 0; i < 12; i++) {
             const opt = document.createElement("option");
             opt.value = key;
-            opt.textContent = getCutoffLabel(key);
+            opt.textContent = getCutoffLabel(key, settings);
             reportsPeriodSelect.appendChild(opt);
-            key = prevKey(key);
+            key = previousCutoffKey(key);
         }
     };
     const syncCutoffPeriod = (explicitPeriod, honorExplicit = false) => {
+        setCachedCutoffConfig(settings);
         populateReportsPeriodOptions();
         const reportsPeriodSelect = document.getElementById("reportsPeriodSelect");
         const periodSelect = reportsPeriodSelect ||
@@ -523,7 +518,8 @@ async function initReportsPayslips() {
             ? Array.from(new Set(timeEntries
                 .map((te) => normalizeDate(te["Time Entry"]))
                 .filter((d) => d.length >= 10)
-                .map((d) => Number(d.slice(8, 10)) <= 15 ? `${d.slice(0, 7)}-01` : `${d.slice(0, 7)}-16`))).sort()
+                .map((d) => getCutoffKey(d, settings))
+                .filter((k) => k.length > 0))).sort()
             : [];
         const latestEntryCutoff = entryCutoffs[entryCutoffs.length - 1] ?? "";
         if (latestEntryCutoff &&

@@ -98,6 +98,13 @@
                   placeholder="Search ID or Name..."
                   aria-label="Search employee ID or name"
                 />
+                <div class="toggle-group" aria-label="Custom Date Override">
+                  <input type="date" id="customRangeFrom" class="toolbar-input" aria-label="Override From Date" />
+                  <input type="date" id="customRangeTo" class="toolbar-input" aria-label="Override To Date" />
+                  <button type="button" class="btn-outline btn-xs" id="btnApplyCustomRange">
+                    Apply Range
+                  </button>
+                </div>
               </div>
               <div class="toolbar-right">
                 <button type="button" class="btn-outline" data-action="recompute-draft">

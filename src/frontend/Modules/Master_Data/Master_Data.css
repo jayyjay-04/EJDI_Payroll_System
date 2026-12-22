@@ -583,6 +583,127 @@ body {
   color: var(--text-secondary);
 }
 
+.cutoff-settings-panel {
+  grid-column: 1 / -1;
+}
+
+.cutoff-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem 0.25rem;
+}
+
+.cutoff-presets-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.preset-btn {
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 0.35rem 0.7rem;
+  border-radius: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preset-btn .preset-sub {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.preset-btn.active {
+  background-color: var(--accent-fill);
+  color: var(--accent-text);
+  border-color: var(--accent-fill);
+}
+
+.preset-btn.active .preset-sub {
+  color: var(--accent-text);
+  opacity: 0.85;
+}
+
+.preset-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cutoff-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+  padding: 0.65rem 1rem 0.75rem;
+}
+
+.cutoff-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background-color: var(--bg-elevated);
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.cutoff-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+.cutoff-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.cutoff-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cutoff-day-select {
+  padding: 0.38rem 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.cutoff-preview {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.cutoff-status {
+  padding: 0 1rem 0.75rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  min-height: 1.2rem;
+}
+
+.cutoff-status.is-error {
+  color: #dc2626;
+}
+
+.cutoff-status.is-success {
+  color: #16a34a;
+}
+
 @media (max-width: 768px) {
   .app-shell {
     grid-template-columns: 1fr;

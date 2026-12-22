@@ -275,7 +275,10 @@ function sheetLockedRunMap(): Map<string, number | null> {
       } else if (label) {
         const monthIndex = monthNames.indexOf(label[1].toLowerCase());
         if (monthIndex >= 0) {
-          key = `${label[3]}-${String(monthIndex + 1).padStart(2, "0")}-${Number(label[2]) <= 15 ? "01" : "16"}`;
+          const startIso = `${label[3]}-${String(monthIndex + 1).padStart(2, "0")}-${String(
+            Number(label[2])
+          ).padStart(2, "0")}`;
+          key = getCutoffKey(startIso);
         }
       }
       if (key && (!map.has(key) || map.get(key) == null)) {

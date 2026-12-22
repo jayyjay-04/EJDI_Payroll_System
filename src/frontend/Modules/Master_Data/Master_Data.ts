@@ -7,6 +7,13 @@ import {
   normalizeTimestamp,
 } from "../../shared/dateUtils.js";
 import { bindSortableHeaders, SortDirection, sortRows } from "../../shared/tableSort.js";
+import {
+  DEFAULT_CUTOFF_CONFIG,
+  getCutoffConfig,
+  getCutoffLabel,
+  getCutoffRange,
+  setCachedCutoffConfig,
+} from "../../shared/payrollEngine.js";
 import { initTheme } from "../../shared/theme.js";
 
 interface EmployeeRow {
@@ -603,6 +610,153 @@ async function initMasterData(): Promise<void> {
     }
   };
 
+  const populateCutoffSelectOptions = (select: HTMLSelectElement | null, isEnd: boolean): void => {
+    if (!select || select.options.length > 0) return;
+    for (let day = 1; day <= 31; day++) {
+      const opt = document.createElement("option");
+      opt.value = String(day);
+      opt.textContent = isEnd && day === 31 ? "31 (End)" : String(day);
+      select.appendChild(opt);
+    }
+  };
+
+  const expandDaySet = (start: number, end: number): Set<number> => {
+    const days = new Set<number>();
+    if (start <= end) {
+      for (let d = start; d <= end; d++) days.add(d);
+    } else {
+      for (let d = start; d <= 31; d++) days.add(d);
+      for (let d = 1; d <= end; d++) days.add(d);
+    }
+    return days;
+  };
+
+  const validateCutoffValues = (
+    c1Start: number,
+    c1End: number,
+    c2Start: number,
+    c2End: number
+  ): string | null => {
+    const vals = [c1Start, c1End, c2Start, c2End];
+    if (vals.some((v) => !Number.isInteger(v) || v < 1 || v > 31)) {
+      return "All cutoff days must be whole numbers between 1 and 31.";
+    }
+    if (c1Start === c1End || c2Start === c2End) {
+      return "Start Day and End Day cannot be the same day.";
+    }
+    const set1 = expandDaySet(c1Start, c1End);
+    const set2 = expandDaySet(c2Start, c2End);
+    for (const d of set1) {
+      if (set2.has(d)) {
+        return `1st Cutoff and 2nd Cutoff overlap on day ${d}. Please adjust the ranges.`;
+      }
+    }
+    return null;
+  };
+
+  const updateCutoffPreviewAndValidation = (statusOverride?: {
+    text: string;
+    kind: "success" | "error" | "";
+  }): void => {
+    const c1StartEl = document.getElementById("cutoff1Start") as HTMLSelectElement | null;
+    const c1EndEl = document.getElementById("cutoff1End") as HTMLSelectElement | null;
+    const c2StartEl = document.getElementById("cutoff2Start") as HTMLSelectElement | null;
+    const c2EndEl = document.getElementById("cutoff2End") as HTMLSelectElement | null;
+    const p1El = document.getElementById("cutoff1Preview");
+    const p2El = document.getElementById("cutoff2Preview");
+    const statusEl = document.getElementById("cutoffStatusMsg");
+    const saveBtn = document.getElementById("btnSaveCutoffs") as HTMLButtonElement | null;
+
+    const c1Start = Number(c1StartEl?.value || DEFAULT_CUTOFF_CONFIG.c1Start);
+    const c1End = Number(c1EndEl?.value || DEFAULT_CUTOFF_CONFIG.c1End);
+    const c2Start = Number(c2StartEl?.value || DEFAULT_CUTOFF_CONFIG.c2Start);
+    const c2End = Number(c2EndEl?.value || DEFAULT_CUTOFF_CONFIG.c2End);
+
+    const previewSettings: SettingRow[] = [
+      { Parameter: "Cutoff_1_Start", Value: c1Start },
+      { Parameter: "Cutoff_1_End", Value: c1End },
+      { Parameter: "Cutoff_2_Start", Value: c2Start },
+      { Parameter: "Cutoff_2_End", Value: c2End },
+    ];
+
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const c1Key = `${ym}-01`;
+    const c2Key = `${ym}-16`;
+    const c1Range = getCutoffRange(c1Key, previewSettings);
+    const c2Range = getCutoffRange(c2Key, previewSettings);
+    const c1Cross = c1Range.start.slice(0, 7) !== c1Range.end.slice(0, 7);
+    const c2Cross = c2Range.start.slice(0, 7) !== c2Range.end.slice(0, 7);
+    const c2YearRoll = c2Range.start.slice(0, 4) !== c2Range.end.slice(0, 4);
+
+    if (p1El) {
+      p1El.textContent = `1st Cutoff preview: ${getCutoffLabel(c1Key, previewSettings)}${
+        c1Cross ? " (crosses month)" : ""
+      }`;
+    }
+    if (p2El) {
+      const note = c2YearRoll
+        ? " (crosses month & Dec → Jan year rollover)"
+        : c2Cross
+          ? " (crosses month)"
+          : "";
+      p2El.textContent = `2nd Cutoff preview: ${getCutoffLabel(c2Key, previewSettings)}${note}`;
+    }
+
+    const activePresetKey = `${c1Start}-${c1End}-${c2Start}-${c2End}`;
+    document.querySelectorAll<HTMLButtonElement>("[data-cutoff-preset]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.cutoffPreset === activePresetKey);
+    });
+
+    const isHr = getActiveRole() === "HR";
+    const validationError = validateCutoffValues(c1Start, c1End, c2Start, c2End);
+    if (saveBtn) saveBtn.disabled = isHr || Boolean(validationError);
+
+    if (statusEl) {
+      statusEl.classList.remove("is-error", "is-success");
+      if (validationError) {
+        statusEl.textContent = validationError;
+        statusEl.classList.add("is-error");
+      } else if (statusOverride && statusOverride.text) {
+        statusEl.textContent = statusOverride.text;
+        if (statusOverride.kind === "error") statusEl.classList.add("is-error");
+        else if (statusOverride.kind === "success") statusEl.classList.add("is-success");
+      } else {
+        statusEl.textContent = isHr ? "Read-only in HR mode." : "";
+      }
+    }
+  };
+
+  const renderCutoffCard = (): void => {
+    const c1StartEl = document.getElementById("cutoff1Start") as HTMLSelectElement | null;
+    const c1EndEl = document.getElementById("cutoff1End") as HTMLSelectElement | null;
+    const c2StartEl = document.getElementById("cutoff2Start") as HTMLSelectElement | null;
+    const c2EndEl = document.getElementById("cutoff2End") as HTMLSelectElement | null;
+    const resetBtn = document.getElementById("btnResetCutoffs") as HTMLButtonElement | null;
+
+    populateCutoffSelectOptions(c1StartEl, false);
+    populateCutoffSelectOptions(c1EndEl, true);
+    populateCutoffSelectOptions(c2StartEl, false);
+    populateCutoffSelectOptions(c2EndEl, true);
+
+    const cfg = getCutoffConfig(settings);
+    if (c1StartEl) c1StartEl.value = String(cfg.c1Start);
+    if (c1EndEl) c1EndEl.value = String(cfg.c1End);
+    if (c2StartEl) c2StartEl.value = String(cfg.c2Start);
+    if (c2EndEl) c2EndEl.value = String(cfg.c2End);
+
+    const isHr = getActiveRole() === "HR";
+    [c1StartEl, c1EndEl, c2StartEl, c2EndEl].forEach((el) => {
+      if (el) el.disabled = isHr;
+    });
+    if (resetBtn) resetBtn.disabled = isHr;
+    document.querySelectorAll<HTMLButtonElement>("[data-cutoff-preset]").forEach((btn) => {
+      btn.disabled = isHr;
+    });
+
+    updateCutoffPreviewAndValidation();
+  };
+
   /**
    * Renders editable Settings inputs, Holidays, and Access Control rows.
    */
@@ -611,20 +765,28 @@ async function initMasterData(): Promise<void> {
     const accessBody = document.getElementById("accessTableBody");
 
     if (settingsBody) {
-      const settingsHtml = settings.map((s) => {
-        const unit = s.Parameter === "OT_Multiplier" ? "×" : "%";
+      setCachedCutoffConfig(settings);
+      const isHr = getActiveRole() === "HR";
+      const nonCutoffSettings = settings.filter(
+        (s) => !String(s.Parameter ?? "").trim().startsWith("Cutoff_")
+      );
+
+      const settingsHtml = nonCutoffSettings.map((s) => {
+        const param = String(s.Parameter ?? "").trim();
+        const unit = param === "OT_Multiplier" ? "×" : "%";
         return `
           <tr>
             <td><span class="schema-tag">Settings</span></td>
-            <td class="mono">${escapeHtml(s.Parameter)}</td>
+            <td class="mono">${escapeHtml(param)}</td>
             <td class="num">
               <input
                 type="number"
                 step="0.01"
                 class="inline-rate-input"
-                data-setting-param="${escapeHtml(s.Parameter)}"
+                data-setting-param="${escapeHtml(param)}"
                 value="${escapeHtml(s.Value)}"
-                aria-label="${escapeHtml(s.Parameter)} value"
+                aria-label="${escapeHtml(param)} value"
+                ${isHr ? "disabled" : ""}
               />
             </td>
             <td>${unit}</td>
@@ -652,6 +814,8 @@ async function initMasterData(): Promise<void> {
 
       settingsBody.innerHTML = [...settingsHtml, ...holidayHtml].join("");
     }
+
+    renderCutoffCard();
 
     if (accessBody) {
       accessBody.innerHTML = accessRows
@@ -1391,6 +1555,108 @@ async function initMasterData(): Promise<void> {
       }
     });
 
+    ["cutoff1Start", "cutoff1End", "cutoff2Start", "cutoff2End"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("change", () => {
+        updateCutoffPreviewAndValidation();
+      });
+    });
+
+    const applyCutoffPreset = (c1s: number, c1e: number, c2s: number, c2e: number): void => {
+      const c1StartEl = document.getElementById("cutoff1Start") as HTMLSelectElement | null;
+      const c1EndEl = document.getElementById("cutoff1End") as HTMLSelectElement | null;
+      const c2StartEl = document.getElementById("cutoff2Start") as HTMLSelectElement | null;
+      const c2EndEl = document.getElementById("cutoff2End") as HTMLSelectElement | null;
+      if (c1StartEl) c1StartEl.value = String(c1s);
+      if (c1EndEl) c1EndEl.value = String(c1e);
+      if (c2StartEl) c2StartEl.value = String(c2s);
+      if (c2EndEl) c2EndEl.value = String(c2e);
+      updateCutoffPreviewAndValidation();
+    };
+
+    document.querySelectorAll<HTMLButtonElement>("[data-cutoff-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (getActiveRole() === "HR") return;
+        const parts = (btn.dataset.cutoffPreset || "").split("-").map(Number);
+        if (parts.length === 4) {
+          applyCutoffPreset(parts[0], parts[1], parts[2], parts[3]);
+        }
+      });
+    });
+
+    document.getElementById("btnResetCutoffs")?.addEventListener("click", () => {
+      if (getActiveRole() === "HR") return;
+      applyCutoffPreset(
+        DEFAULT_CUTOFF_CONFIG.c1Start,
+        DEFAULT_CUTOFF_CONFIG.c1End,
+        DEFAULT_CUTOFF_CONFIG.c2Start,
+        DEFAULT_CUTOFF_CONFIG.c2End
+      );
+    });
+
+    document.getElementById("btnSaveCutoffs")?.addEventListener("click", async () => {
+      if (getActiveRole() === "HR") return;
+      const c1Start = Number((document.getElementById("cutoff1Start") as HTMLSelectElement | null)?.value);
+      const c1End = Number((document.getElementById("cutoff1End") as HTMLSelectElement | null)?.value);
+      const c2Start = Number((document.getElementById("cutoff2Start") as HTMLSelectElement | null)?.value);
+      const c2End = Number((document.getElementById("cutoff2End") as HTMLSelectElement | null)?.value);
+
+      const errMsg = validateCutoffValues(c1Start, c1End, c2Start, c2End);
+      if (errMsg) {
+        updateCutoffPreviewAndValidation({ text: errMsg, kind: "error" });
+        return;
+      }
+
+      const saveBtn = document.getElementById("btnSaveCutoffs") as HTMLButtonElement | null;
+      if (saveBtn) saveBtn.disabled = true;
+      const updatedBy = getUpdatedBy();
+      const cutoffEntries: { param: string; value: number }[] = [
+        { param: "Cutoff_1_Start", value: c1Start },
+        { param: "Cutoff_1_End", value: c1End },
+        { param: "Cutoff_2_Start", value: c2Start },
+        { param: "Cutoff_2_End", value: c2End },
+      ];
+
+      try {
+        for (let i = 0; i < cutoffEntries.length; i++) {
+          const item = cutoffEntries[i];
+          const existsInSheet = settings.some(
+            (s) => String(s.Parameter ?? "").trim() === item.param
+          );
+          setNotice(`Saving ${item.param} (${i + 1}/4)...`);
+          if (existsInSheet) {
+            await PayrollStore.mutateTable({
+              action: "updateRow",
+              table: "Settings",
+              keyColumn: "Parameter",
+              keyValue: item.param,
+              row: { Value: item.value },
+              updatedBy,
+            });
+          } else {
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Settings",
+              row: { Parameter: item.param, Value: item.value },
+              updatedBy,
+            });
+          }
+        }
+        settings = await PayrollStore.getTable<SettingRow>("Settings", { forceRefresh: true });
+        setCachedCutoffConfig(settings);
+        renderSettingsAndAccess();
+        updateCutoffPreviewAndValidation({ text: "Saved — cutoffs updated", kind: "success" });
+        setNotice("Saved — cutoffs updated in Google Sheets.");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        updateCutoffPreviewAndValidation({ text: `Failed to save: ${msg}`, kind: "error" });
+        setNotice(`Failed to save cutoffs: ${msg}`);
+      } finally {
+        const isHr = getActiveRole() === "HR";
+        const err = validateCutoffValues(c1Start, c1End, c2Start, c2End);
+        if (saveBtn) saveBtn.disabled = isHr || Boolean(err);
+      }
+    });
+
     document.querySelector<HTMLButtonElement>('[data-action="save-settings"]')?.addEventListener("click", async () => {
       if (getActiveRole() === "HR") return;
       const saveBtn = document.querySelector<HTMLButtonElement>('[data-action="save-settings"]');
@@ -1417,17 +1683,31 @@ async function initMasterData(): Promise<void> {
       const updatedBy = getUpdatedBy();
       try {
         for (let i = 0; i < updates.length; i++) {
-          setNotice(`Saving setting ${updates[i].param} (${i + 1}/${updates.length})...`);
-          await PayrollStore.mutateTable({
-            action: "updateRow",
-            table: "Settings",
-            keyColumn: "Parameter",
-            keyValue: updates[i].param,
-            row: { Value: updates[i].value },
-            updatedBy,
-          });
+          const item = updates[i];
+          const existsInSheet = settings.some(
+            (s) => String(s.Parameter ?? "").trim() === item.param
+          );
+          setNotice(`Saving setting ${item.param} (${i + 1}/${updates.length})...`);
+          if (existsInSheet) {
+            await PayrollStore.mutateTable({
+              action: "updateRow",
+              table: "Settings",
+              keyColumn: "Parameter",
+              keyValue: item.param,
+              row: { Value: item.value },
+              updatedBy,
+            });
+          } else {
+            await PayrollStore.mutateTable({
+              action: "appendRow",
+              table: "Settings",
+              row: { Parameter: item.param, Value: item.value },
+              updatedBy,
+            });
+          }
         }
         settings = await PayrollStore.getTable<SettingRow>("Settings", { forceRefresh: true });
+        setCachedCutoffConfig(settings);
         renderSettingsAndAccess();
         setNotice(`Saved ${updates.length} updated setting(s) to Google Sheets.`);
       } catch (err) {
